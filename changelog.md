@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-28 — The wiki is control's catalog: stop proposals, rename the roadmap
+
+Two briefs from control, applied in pair mode with jef:
+`brief-2026-11-28-stop-wiki-proposals.md` and
+`brief-2026-11-28-rename-roadmap.md`.
+
+- Retired wiki proposals. `AGENTS.md` no longer asks for them in any mode: the
+  modes intro, the containment bullet and the whole Wiki section now describe
+  `~/wiki/` as the orchestrator's catalog, and say lasting knowledge goes in
+  `notes/` or the unsupervised summary's "For the catalog" section. "Never
+  write to `~/wiki/`" survives in all three places. `notes/wiki-proposals/`
+  keeps its three files until catalog migration step 3 absorbs them.
+- Renamed `roadmap.md` to `ROADMAP.md` with `git mv`, updating the references in
+  `AGENTS.md` and `README.md`. agentd's snapshot allowlist matches the
+  top-level name exactly, so the lowercase file was never copied and control's
+  catalog card could not see the next roadmap step.
+- Tidied `AGENTS.md`'s System layout: dropped the `notes/wiki-proposals/` entry
+  and the ingestion-procedure pointer (proposals are retired; the three files
+  on disk stay until catalog migration step 3 absorbs them), and replaced the
+  retired `color-squares.png` with the current module and spritesheet list.
+  The Project summary now says the renderer covers all eight views.
+
 ## 2026-11-01 — Roadmap Step 3: authored tile sampling
 
 - Adopted the flower generator output: 16 variants × 8 compass views, with

@@ -16,26 +16,26 @@ concepts live in the wiki fundamentals and the implementation specifics in
 
 Current state: a WebGPU learning implementation — a two-stage renderer
 (internal buffer + integer-scale nearest-neighbor blit) rendering pixel-art
-tiles at a diagonal view, built up through the roadmap (see `roadmap.md`).
+tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
 
 ## System layout
 
 - `www/` — the document root: the only directory that is ever served
-- `www/index.html`, `www/demo.js`, `www/shader.wgsl`, `www/color-squares.png` —
-  the WebGPU renderer implementation
+- `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
+  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
+  are the pure modules behind it, and `www/assets/flowers/` the authored
+  per-view spritesheets
 - **Never serve the repo root.** `git-askpass.sh` lives there and reads the
   PAT; serving the root puts it, and `.git`, on the network. The only local
   fallback is `python3 -m http.server --directory www`.
-- `roadmap.md` — the learning-session roadmap (steps, current state)
+- `ROADMAP.md` — the learning-session roadmap (steps, current state)
 - `README.md` — human-facing: how to run it, git workflow, agent credentials, containment
 - `git-askpass.sh` — supplies the repo-scoped PAT to git (see Containment)
 - `.devcontainer/` — the containment boundary; read its Dockerfile comment
   before changing any mount
-- `notes/wiki-proposals/` — dated proposals for `~/wiki/` updates, awaiting human
-  promotion; see the Wiki section
 - `notes/` — working scratch: brainstorms, plans, drafts. Volatile; freely
-  edited during work. Ingested into `~/wiki/` only via the ingestion procedure
-  when settled — see `~/wiki/AGENTS.md`.
+  edited during work. Lasting knowledge stays here; the orchestrator reads
+  it through its snapshot and carries it into the wiki catalog.
 
 ## Modes of work
 
@@ -55,9 +55,10 @@ in pair, a task in tdd, a whole feature or goal in unsupervised. Stepping up is
 jef's call, not mine — if a task needs many writes, say so and suggest `tdd`
 rather than quietly widening the loop.
 
-This is a passion project, so the wiki *is* updated with committed work. Work
-happens inside the devcontainer, where the containment below is enforced by the
-environment rather than by good intentions — see **Containment**.
+Lasting knowledge goes in `notes/`; the orchestrator carries it into the
+wiki catalog (see the Wiki section). Work happens inside the devcontainer,
+where the containment below is enforced by the environment rather than by
+good intentions — see **Containment**.
 
 ### Pair mode (default)
 
@@ -69,7 +70,7 @@ without checking in between steps.
 
 Freely, without asking:
 
-- read files, search the repo (`rg`, `find`, `grep`), read `notes/`, `roadmap.md`
+- read files, search the repo (`rg`, `find`, `grep`), read `notes/`, `ROADMAP.md`
   and the wiki
 - non-destructive inspection: `ls`, `cat`, `head`, `tail`, `wc`, `git status`,
   `git log`, `git diff`, and the project's read-only checks — look at the
@@ -134,9 +135,9 @@ independently — e.g. an overnight job, or a large translation effort like
    `notify-jef --status done|blocked|cap-exceeded --subject "…" --spend <USD>
    --body-file <summary>`: it drops one message in `~/outbox`, and agentd on
    the host validates, rate-limits and mails it. The run is expected to report
-   itself that way rather than leave someone to go looking in a branch. Note
-   in the summary what would have gone to `~/wiki/` had the session been
-   supervised.
+   itself that way rather than leave someone to go looking in a branch. Put
+   anything the catalog should know in the summary's "For the catalog"
+   section.
 
 Never merge the branch, never push to `dev` or `main`, never mark a PR ready.
 Leave the branch and stop.
@@ -176,9 +177,9 @@ properties of the environment, not promises about behaviour.
   `notify-jef` (from `~/tools/bin-container`, read-only).
 - **No `~/.aws`, `~/.azure`, or host tool directory**, and of `~/.config/lab-bot`
   only the single auth file above — not the directory.
-- **`~/wiki/` is mounted read-only** — full read access to the knowledge base,
-  including other projects' pages, with no ability to write. Wiki updates go
-  through `notes/wiki-proposals/` and a human promotes them.
+- **`~/wiki/` is mounted read-only** — full read access to the project
+  catalog, including other projects' cards, with no ability to write. The
+  orchestrator maintains it; nothing in this repo writes to it.
 - **`~/tools/llm-instructions/`, agent-kit's worker skills and
   `~/tools/spend.py` are mounted read-only**,
   so the rules this session is operating under cannot be edited mid-session.
@@ -265,48 +266,21 @@ The container bounds the *filesystem* and the *credentials*. It does not bound:
 
 ## Wiki
 
-The knowledge base at `~/wiki/` is **mounted read-only in the devcontainer**.
-Read it freely — that is the point of the mount:
+`~/wiki/` is **mounted read-only**. It is the estate's project catalog,
+maintained by the orchestrator (control) for agents: a card for each repo
+and concept pages for ideas that cross repos. Read and search it freely,
+above all **when a decision has cross-project implications**: the other
+passion projects and the lab experiments share vocabulary with this one,
+and reading them is how a decision gets made consistent with the rest of
+the estate rather than merely locally plausible.
 
-- `~/wiki/kb/` — the distilled fundamentals (Pixel-Math, Pixel-Perfect-Rendering,
-  Camera-Snapping-and-Scrolling, View-Transitions). Read these for the *why*
-  behind the rendering approach.
-- `~/wiki/projects/pixel-world/` — implementation specifics for this project.
-- `~/wiki/projects/<other>/` — **when a decision has cross-project
-  implications.** Architectural choices here do not exist in isolation; the
-  other passion projects and the lab experiments share vocabulary with this
-  one, and reading them is how a decision gets made consistent with the rest of
-  the estate rather than merely locally plausible.
+Until the catalog migration lands, the old layout is still in place:
+`~/wiki/kb/` holds the rendering fundamentals (Pixel-Math,
+Pixel-Perfect-Rendering, Camera-Snapping-and-Scrolling, View-Transitions)
+and `~/wiki/projects/pixel-world/` the implementation specifics.
 
-**You cannot write to `~/wiki/`, and must not try.** No edit, no create, no
-delete, no `git` command aimed at it.
-
-### Proposing an update
-
-At the end of a work chunk, if the wiki would have changed, write a **proposal**
-to `notes/wiki-proposals/YYYY-MM-DD-short-topic.md` (this directory does not
-exist yet — create it). Structure it as the change itself, not as a summary of
-your session:
-
-- the exact target paths under `~/wiki/`,
-- for each, the full new text or a precise before/after,
-- anything `~/wiki/AGENTS.md` requires that the proposal would need — new
-  inbound links, index updates, a matching edit to
-  `kb/Projects-Summary.md`, cross-links to related pages.
-
-So that promoting it is mechanical for a human, not a research project. Commit
-the proposal with the rest of the item, and point at it in the end-of-chunk
-summary.
-
-**Never promote a proposal yourself**, in any mode. Applying it is the human
-gate; producing it is your entire job. The reasoning: the wiki is the one place
-in this estate where an undetected error gets *stronger with use* rather than
-caught, because prose has no failing test and a wrong architectural claim is
-absorbed into the next session's plan and becomes more entrenched each time it
-is read. It is also the step most prone to confident synthesis error — turning
-notes into "the cleanest path through the material" is exactly where a model
-writes something fluent and wrong.
-
-**While unsupervised, do not propose either.** Note in the summary what would
-have been proposed and stop. `~/wiki/` is a separate repository on the personal
-account, and an unmonitored agent must not touch it at all.
+**Never write to `~/wiki/`, and don't write wiki proposals**, in any mode:
+no edit, no create, no delete, no `git` command aimed at it. Things worth
+keeping go in `notes/` (the `close-chunk` skill); unsupervised runs put them
+in the summary's "For the catalog" section. The orchestrator reads both
+through its snapshot and updates the catalog with jef.
