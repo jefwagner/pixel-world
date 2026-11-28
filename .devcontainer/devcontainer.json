@@ -9,18 +9,28 @@
   "workspaceFolder": "/workspace",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
 
-  "//": "Read the comment in .devcontainer/Dockerfile first. Containment here is a function of what is NOT mounted and NOT installed, and every mount below is a hole in that boundary — adding one is a security decision, not a convenience one. Before adding a mount, ask: does this need to be writable, does it carry a credential, and is there a path that does not require it? For the history: this list started deliberately short, but agent use of this repo has grown since, and the mounting style has converged on the bot-owned lab projects in ~/lab — msmtp so an unsupervised run can send its summary, the read-only instruction and spend files, the wiki, and the lab-bot Pi auth file for model calls. What it still does not inherit from them is the lab-bot git PAT (git here uses the repo-scoped PAT), the host tool directory, or the docker socket; the only file it can write outside the container remains a push to this repository.",
+  "//": "Read the comment in .devcontainer/Dockerfile first. Containment here is a function of what is NOT mounted and NOT installed, and every mount below is a hole in that boundary — adding one is a security decision, not a convenience one. Before adding a mount, ask: does this need to be writable, does it carry a credential, and is there a path that does not require it? The layout follows agent-kit's `project` + `unsupervised` profiles (agent-kit notes/design-v1.md), hand-applied as in the termcanvas pilot until agentkit renders it.",
+
+  "//initializeCommand": "Runs on the HOST before the container starts. A bind mount whose source is missing makes `devcontainer up` fail, so this creates an empty mode-600 PAT placeholder (harmless if the real token is already there) and this repo's outbox (new/ for the container, sent/ and rejected/ for agentd), so Docker does not create bind sources root-owned. The project name is the directory basename, the same value the outbox mount uses and the one agentd tags mail with.",
+  "initializeCommand": "mkdir -p \"$HOME/.config/jef\" && touch \"$HOME/.config/jef/pixel-world-pat\" && chmod 600 \"$HOME/.config/jef/pixel-world-pat\" && mkdir -p \"$HOME/.local/state/agentd/outbox/${localWorkspaceFolderBasename}/new\" \"$HOME/.local/state/agentd/outbox/${localWorkspaceFolderBasename}/sent\" \"$HOME/.local/state/agentd/outbox/${localWorkspaceFolderBasename}/rejected\"",
 
   "mounts": [
     "source=${localEnv:HOME}/.config/jef/pixel-world-pat,target=/home/vscode/.config/jef/pixel-world-pat,type=bind,readonly",
-    "source=${localEnv:HOME}/.msmtprc,target=/home/vscode/.msmtprc,type=bind,readonly",
     "source=${localEnv:HOME}/tools/spend.py,target=/home/vscode/tools/spend.py,type=bind,readonly",
-    "source=${localEnv:HOME}/tools/llm-instructions,target=/home/vscode/tools/llm-instructions,type=bind,readonly",
+    "source=${localEnv:HOME}/tools/agent-kit/instructions,target=/home/vscode/tools/llm-instructions,type=bind,readonly",
+    "source=${localEnv:HOME}/tools/agent-kit/skills/worker,target=/home/vscode/.claude/skills,type=bind,readonly",
+    "source=${localEnv:HOME}/tools/agent-kit/skills/worker,target=/home/vscode/.pi/agent/skills,type=bind,readonly",
+    "source=${localEnv:HOME}/.local/state/agentd/outbox/${localWorkspaceFolderBasename}/new,target=/home/vscode/outbox,type=bind",
+    "source=${localEnv:HOME}/tools/bin-container,target=/home/vscode/tools/bin-container,type=bind,readonly",
     "source=${localEnv:HOME}/wiki,target=/home/vscode/wiki,type=bind,readonly",
-    "source=${localEnv:HOME}/.config/lab-bot/pi-auth.json,target=/home/vscode/.pi/agent/auth.json,type=bind,readonly"
+    "source=${localEnv:HOME}/.config/lab-bot/pi-auth.json,target=/home/vscode/.pi/agent/auth.json,type=bind,readonly",
+    "source=pixel-world-claude-config,target=/home/vscode/.claude,type=volume"
   ],
 
-  "//mounts-why": "Six mounts, all read-only, and each is deliberate. (1) the repo-scoped GitHub PAT, at the same relative path it has on the host so git-askpass.sh needs no container-specific variant — NOT the ~/.config/jef directory, which would also expose the jefscad PAT once it exists. (2) ~/.msmtprc, so an unsupervised run can send its summary email. (3) spend.py, read-only because an agent that can edit its own cap check has no cap. (4) ~/tools/llm-instructions, the generic working instructions for pair, tdd and unsupervised mode, read-only for the same class of reason: the rules a session operates under must not be editable by that session. (5) the wiki: the agent reads the distilled kb fundamentals, this project's implementation pages, and other projects' pages when a decision has cross-project implications — but cannot write, because the wiki is the one tier where an undetected error compounds instead of being caught. Proposals go to notes/wiki-proposals/ and a human promotes them (see wiki-sync.md). (6) the lab-bot agent's Pi auth file, ~/.config/lab-bot/pi-auth.json, which is the OpenRouter key — agent-scoped rather than repo-scoped: it is the bot's own credential, shared with the other sessions that use it, not one cut for this repo. NOT ~/.ssh (the personal key reaches every repo on the account, including the wiki), NOT the rest of ~/.config/lab-bot (only that one file is mounted), NOT ~/.aws or ~/.azure, NOT the host tool directory, NOT the docker socket (this repo builds nothing locally — its images, if any, are not its business).",
+  "//mounts-why": "Ten mounts, each deliberate. (1) the repo-scoped GitHub PAT, at the same relative path it has on the host so git-askpass.sh needs no container-specific variant — NOT the ~/.config/jef directory, which would also expose the other repos' PATs. (2) spend.py, read-only because an agent that can edit its own cap check has no cap. (3) agent-kit's instructions/ (AGENTS.global.md plus the generated legacy pair.md etc.), at the old ~/tools/llm-instructions path, and (4, 5) agent-kit's worker skills where Claude Code and pi each look for them — all read-only, because the rules a session operates under must not be editable by that session. (6) this repo's outbox new/, the only writable mount besides the workspace: notify-jef drops one message there and the host's agentd validates it, rate-limits it and mails it to jef. The container never sees ~/.msmtprc, a recipient, or the outbox's sent/ and rejected/. (7) ~/tools/bin-container, read-only and on PATH, for notify-jef. (8) the wiki, read-only: the agent reads it, above all when a decision has cross-project implications, but cannot write, because the wiki is the one tier where an undetected error compounds instead of being caught. It is becoming a catalog maintained by the orchestrator; things worth keeping go in notes/. (9) the lab-bot agent's Pi auth file — the OpenRouter key, agent-scoped rather than repo-scoped and shared with the other agents capable of unsupervised runs, bounded by its own spend limit. (10) a named volume for Claude Code's login and state (run `claude` once and sign in); NOT the host ~/.claude. `docker volume rm pixel-world-claude-config` discards it. NOT ~/.msmtprc (mail goes through agentd), NOT ~/.ssh (the personal key reaches every repo on the account, including the wiki), NOT the rest of ~/.config/lab-bot, NOT ~/.aws or ~/.azure, NOT the rest of ~/tools, NOT the docker socket (this repo builds nothing locally).",
+
+  "//postStartCommand": "Links the global instructions into place for both agents. The links point into the read-only directory mount, not a single-file bind, which would pin the inode and go stale when the host file is edited. ~/.claude is the named volume, so its link persists there; -sfn makes re-running harmless.",
+  "postStartCommand": "mkdir -p /home/vscode/.pi/agent && ln -sfn /home/vscode/tools/llm-instructions/AGENTS.global.md /home/vscode/.pi/agent/AGENTS.md && ln -sfn /home/vscode/tools/llm-instructions/AGENTS.global.md /home/vscode/.claude/CLAUDE.md",
 
   "runArgs": [
     "--memory=8g",
@@ -29,8 +39,10 @@
     "--security-opt=no-new-privileges:true"
   ],
 
+  "//features": "No features at all, in particular no docker-in-docker (it forces --privileged).",
+
   "remoteEnv": {
-    "PATH": "${containerEnv:PATH}:/home/vscode/.cargo/bin:/workspace/node_modules/.bin",
+    "PATH": "${containerEnv:PATH}:/home/vscode/.cargo/bin:/home/vscode/tools/bin-container",
     "SHELL": "/bin/bash",
 
     "//git": "GIT_ASKPASS points at the tracked script that reads the mounted PAT. GIT_TERMINAL_PROMPT=0 stops a failed lookup from falling back to an interactive prompt, which in an unattended run hangs until the run is killed. GIT_SSH_COMMAND=/bin/false is a second line of defence behind the missing ssh binary: even if one is added later, git cannot silently fall back to SSH.",
@@ -41,10 +53,13 @@
 
     "UV_LINK_MODE": "copy",
     "UV_COMPILE_BYTECODE": "1",
-    "UV_PROJECT_ENVIRONMENT": "/workspace/.venv",
     "RUSTUP_HOME": "/home/vscode/.rustup",
-    "CARGO_HOME": "/home/vscode/.cargo"
+    "CARGO_HOME": "/home/vscode/.cargo",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    "DISABLE_AUTOUPDATER": "1"
   },
+
+  "//identity": "Commit identity comes from the repo-local git config, as on the host, so no GIT_AUTHOR_* here. No postCreateCommand: nothing here needs a venv provisioned.",
 
   "customizations": {
     "vscode": {

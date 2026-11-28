@@ -146,13 +146,17 @@ The container is the security boundary, and it is worth knowing what it does:
 |---|---|
 | `~/.ssh/id_ed25519` | your personal key — reaches **every** repo you own, including the wiki |
 | `ssh`, `scp`, `sftp`, `ssh-agent`, `rsync` | with no ssh binary, git has **no SSH transport at all** and cannot fall back to the key |
-| the `jefscad` PAT | the git credential is the pixel-world PAT alone, mounted read-only |
+| other repos' PATs | the git credential is the pixel-world PAT alone, mounted read-only |
+| `msmtp`, `~/.msmtprc` | mail goes out only via `notify-jef` → `~/outbox` → agentd on the host, which holds the mail config and recipient |
 | `~/.aws`, `~/.azure`, host tool dir, the rest of `~/.config/lab-bot` | — |
 | write access to `~/tools/llm-instructions/` | the agent cannot edit the rules it is working under |
 
-Two credentials are mounted, not one: the pixel-world PAT for git, and the
-lab-bot OpenRouter key (`~/.config/lab-bot/pi-auth.json`) that model calls go
-out on. The second is agent-scoped — **every agent capable of unsupervised runs
+Three credentials are present: the pixel-world PAT for git, the lab-bot
+OpenRouter key (`~/.config/lab-bot/pi-auth.json`) that pi's model calls go out
+on, and the Claude Code login, kept in the named Docker volume
+`pixel-world-claude-config` rather than the host `~/.claude` (run `claude` once
+and sign in; `docker volume rm pixel-world-claude-config` discards it). The
+OpenRouter key is agent-scoped — **every agent capable of unsupervised runs
 shares it**, and its spend limit lives at OpenRouter, not here, so an overrun
 eats the other agents' budget rather than running unbounded.
 
@@ -160,8 +164,9 @@ Plus `--cap-drop=ALL` and `--security-opt=no-new-privileges`.
 
 The practical result: nothing outside this repository is **modifiable**, and the
 worst realistic outcome of a bad unattended run is **junk commits and branches
-inside pixel-world** — plus spend on the shared key and any mail it sends, which
-are the two ways content or money leaves the container.
+inside pixel-world** — plus spend on the shared key and any message it sends
+through `notify-jef`, which are the two ways content or money leaves the
+container.
 
 The one thing to understand before changing anything: the `.devcontainer/`
 mount list is short *on purpose*. Every mount is a hole in the boundary. The
@@ -190,17 +195,22 @@ docker run --rm -u vscode -e HOME=/home/vscode \
   -v "$PWD:/workspace" \
   -v ~/.config/jef/pixel-world-pat:/home/vscode/.config/jef/pixel-world-pat:ro \
   -v ~/tools/spend.py:/home/vscode/tools/spend.py:ro \
-  -v ~/tools/llm-instructions:/home/vscode/tools/llm-instructions:ro \
+  -v ~/tools/agent-kit/instructions:/home/vscode/tools/llm-instructions:ro \
+  -v ~/tools/bin-container:/home/vscode/tools/bin-container:ro \
   -e GIT_ASKPASS=/workspace/git-askpass.sh -e GIT_TERMINAL_PROMPT=0 \
   -e GIT_SSH_COMMAND=/bin/false \
   $(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^vsc-pixel-world' | head -1) \
   bash -lc 'echo "ssh: $(command -v ssh || echo ABSENT)"
             echo "key: $(test -e ~/.ssh && echo PRESENT || echo ABSENT)"
             echo "pat: $(ls ~/.config/jef/)"
-            echo "ro:  $(touch ~/tools/llm-instructions/CANARY 2>/dev/null && echo WRITABLE || echo read-only)"'
+            echo "ro:  $(touch ~/tools/llm-instructions/CANARY 2>/dev/null && echo WRITABLE || echo read-only)"
+            echo "mail: $(command -v msmtp || echo ABSENT)"
+            echo "notify: $(~/tools/bin-container/notify-jef --help >/dev/null 2>&1 && echo ok || echo BROKEN)"
+            echo "claude: $(claude --version 2>/dev/null || echo MISSING)"'
 ```
 
-Expected: `ssh: ABSENT`, `key: ABSENT`, `pat: pixel-world-pat`, `ro: read-only`.
+Expected: `ssh: ABSENT`, `key: ABSENT`, `pat: pixel-world-pat`, `ro: read-only`,
+`mail: ABSENT`, `notify: ok`, and a `claude:` version.
 
 And separately, on the host, that the token is scoped as intended — this check
 is independent of any git remote, which is what makes it trustworthy:

@@ -29,8 +29,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
     ddgr \
-    msmtp \
-    msmtp-mta \
     && rm -rf /var/lib/apt/lists/*
 
 # Strip every openssh component, not just the client, so nothing can be
@@ -71,13 +69,14 @@ ENV RUSTUP_HOME=/home/vscode/.rustup \
 RUN curl https://sh.rustup.rs -sSf | sh -s -- -y --default-toolchain stable --profile default
 ENV PATH=/home/vscode/.cargo/bin:$PATH
 
-# Node.js (NodeSource LTS) + pi coding agent, installed natively in the image
-# (reproducible; no host mounts for the binary).
+# Node.js (NodeSource LTS) + pi + Claude Code, installed natively in the image
+# (reproducible; no host mounts for the binaries). Claude Code's autoupdater is
+# off (DISABLE_AUTOUPDATER in devcontainer.json): the version is the image's.
 USER root
 RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g @earendil-works/pi-coding-agent
+    && npm install -g @earendil-works/pi-coding-agent @anthropic-ai/claude-code
 
 # pi agent config dir. devcontainer.json mounts the lab-bot agent's Pi auth
 # file (~/.config/lab-bot/pi-auth.json) at ~/.pi/agent/auth.json — agent-scoped,
@@ -100,18 +99,20 @@ RUN mkdir -p /home/vscode/.pi/agent \
          '}' > /home/vscode/.pi/agent/settings.json \
     && chown -R vscode:vscode /home/vscode/.pi
 
+# Claude Code config dir: target of a named Docker volume (NOT the host
+# ~/.claude). Pre-created so the volume is seeded vscode-owned on first use.
+RUN mkdir -p /home/vscode/.claude && chown -R vscode:vscode /home/vscode/.claude
+
 # Create workspace mountpoint
 RUN mkdir -p /workspace && chown vscode:vscode /workspace
 
 USER vscode
 WORKDIR /workspace
 
-# msmtp (installed above, alongside msmtp-mta) plus the ~/.msmtprc mount is how
-# an unsupervised run sends its summary email — see AGENTS.md, Unsupervised mode
-# step 5. It is here deliberately: mail is the one path by which content leaves
-# the container, so it is the pair (package + mount) that has to be reviewed
-# together. If the summary email is ever dropped, remove both in the same change
-# rather than leaving the binary without the config or the config without a
-# reason.
+# No msmtp and no ~/.msmtprc. The one outbound message per unsupervised run
+# goes through notify-jef (mounted from ~/tools/bin-container), which only
+# drops a file in ~/outbox; agentd on the host holds the mail config and the
+# recipient, and validates and rate-limits what it sends. Do not add msmtp
+# back here.
 
 CMD ["sleep", "infinity"]
