@@ -16,13 +16,15 @@ concepts live in the wiki fundamentals and the implementation specifics in
 
 Current state: a WebGPU learning implementation — a two-stage renderer
 (internal buffer + integer-scale nearest-neighbor blit) rendering pixel-art
-tiles at a diagonal view, built up through the roadmap (see `ROADMAP.md`).
+tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
 
 ## System layout
 
 - `www/` — the document root: the only directory that is ever served
-- `www/index.html`, `www/demo.js`, `www/shader.wgsl`, `www/color-squares.png` —
-  the WebGPU renderer implementation
+- `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
+  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
+  are the pure modules behind it, and `www/assets/flowers/` the authored
+  per-view spritesheets
 - **Never serve the repo root.** `git-askpass.sh` lives there and reads the
   PAT; serving the root puts it, and `.git`, on the network. The only local
   fallback is `python3 -m http.server --directory www`.
@@ -31,11 +33,9 @@ tiles at a diagonal view, built up through the roadmap (see `ROADMAP.md`).
 - `git-askpass.sh` — supplies the repo-scoped PAT to git (see Containment)
 - `.devcontainer/` — the containment boundary; read its Dockerfile comment
   before changing any mount
-- `notes/wiki-proposals/` — dated proposals for `~/wiki/` updates, awaiting human
-  promotion; see the Wiki section
 - `notes/` — working scratch: brainstorms, plans, drafts. Volatile; freely
-  edited during work. Ingested into `~/wiki/` only via the ingestion procedure
-  when settled — see `~/wiki/AGENTS.md`.
+  edited during work. Lasting knowledge stays here; the orchestrator reads
+  it through its snapshot and carries it into the wiki catalog.
 
 ## Modes of work
 
