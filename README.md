@@ -24,7 +24,7 @@ Roadmap Step 3 (authored per-view textures and 1:1 sampling) is complete. Still
 missing: input/character movement, view transitions, and instancing. Next up is
 Step 4, instancing a tile grid.
 
-`roadmap.md` is the plan; `notes/open-questions.md` holds the unresolved
+`ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at
 `~/wiki/kb/` (fundamentals) and `~/wiki/projects/pixel-world/` (implementation).
 
@@ -93,7 +93,7 @@ it is exposed over HTTP.
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/flowers/` | authored cardinal/diagonal spritesheets + `flowers.json` manifest |
 | `notes/flowers-output-format.md` | the flower generator's output contract |
-| `roadmap.md` | learning-session roadmap and current state |
+| `ROADMAP.md` | learning-session roadmap and current state |
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
 | `backlog.md` | persistent idea parking lot |
 | `notes/` | working scratch; only distilled into `~/wiki/` when settled |

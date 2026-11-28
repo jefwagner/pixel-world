@@ -16,7 +16,7 @@ concepts live in the wiki fundamentals and the implementation specifics in
 
 Current state: a WebGPU learning implementation — a two-stage renderer
 (internal buffer + integer-scale nearest-neighbor blit) rendering pixel-art
-tiles at a diagonal view, built up through the roadmap (see `roadmap.md`).
+tiles at a diagonal view, built up through the roadmap (see `ROADMAP.md`).
 
 ## System layout
 
@@ -26,7 +26,7 @@ tiles at a diagonal view, built up through the roadmap (see `roadmap.md`).
 - **Never serve the repo root.** `git-askpass.sh` lives there and reads the
   PAT; serving the root puts it, and `.git`, on the network. The only local
   fallback is `python3 -m http.server --directory www`.
-- `roadmap.md` — the learning-session roadmap (steps, current state)
+- `ROADMAP.md` — the learning-session roadmap (steps, current state)
 - `README.md` — human-facing: how to run it, git workflow, agent credentials, containment
 - `git-askpass.sh` — supplies the repo-scoped PAT to git (see Containment)
 - `.devcontainer/` — the containment boundary; read its Dockerfile comment
@@ -70,7 +70,7 @@ without checking in between steps.
 
 Freely, without asking:
 
-- read files, search the repo (`rg`, `find`, `grep`), read `notes/`, `roadmap.md`
+- read files, search the repo (`rg`, `find`, `grep`), read `notes/`, `ROADMAP.md`
   and the wiki
 - non-destructive inspection: `ls`, `cat`, `head`, `tail`, `wc`, `git status`,
   `git log`, `git diff`, and the project's read-only checks — look at the
