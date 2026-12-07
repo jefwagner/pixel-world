@@ -1,0 +1,7 @@
+name = "pixel-world"
+profile = "project"
+agents = ["pi", "claude"]
+extras = ["python-notebook", "rust"]
+unsupervised = true
+wiki = true
+vscode_extensions = ["ms-vscode.live-server", "github.vscode-github-actions"]
