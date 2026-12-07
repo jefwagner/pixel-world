@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-07 — The devcontainer is rendered by agentkit
+
+Brief: `brief-2026-12-06-migrate-hand-moved.md` (control's migration wave 2),
+done with jef in tdd mode on `agent/migrate-agentkit`.
+
+- Added `agentkit.toml` (project, pi + claude, unsupervised, extras
+  `python-notebook` and `rust`) and replaced the hand-written
+  `.devcontainer/` with `agentkit render`'s output on `agent-base`. The
+  mounts, limits and containment are unchanged; the outbox path no longer
+  depends on an unresolved `${localWorkspaceFolderBasename}`, which was the
+  repo's only audit finding. `agentkit audit` now reports `managed`, 0
+  findings.
+- `.devcontainer/` is generated and never hand-edited (`AGENTS.md` says so).
+  The one repo-specific image step, pi's startup-model pin, lives in
+  `.devcontainer/Dockerfile.local`, which render appends.
+- `git-askpass.sh` moved from the repo root into `.devcontainer/`.
+- The login shell is zsh. postCreate builds a Python venv in `.venv/` (the
+  `python-notebook` extra); it and the `pyproject.toml`/`uv.lock` it writes
+  are git-ignored, since pixel-world has no Python of its own.
+- Checked from inside the rebuilt container: every check in the brief passes
+  (`notes/2026-12-07-agentkit-migration-checks.md`, which also lists four
+  small agent-kit issues to send upstream).
+
 ## 2026-11-28 — The wiki is control's catalog: stop proposals, rename the roadmap
 
 Two briefs from control, applied in pair mode with jef:

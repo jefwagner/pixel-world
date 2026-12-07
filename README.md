@@ -97,7 +97,8 @@ it is exposed over HTTP.
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
 | `backlog.md` | persistent idea parking lot |
 | `notes/` | working scratch; only distilled into `~/wiki/` when settled |
-| `git-askpass.sh` | supplies the agent's scoped PAT to git (see below) |
+| `agentkit.toml` | the devcontainer's definition; `agentkit render` generates `.devcontainer/` from it |
+| `.devcontainer/git-askpass.sh` | supplies the agent's scoped PAT to git (see below) |
 
 ## Git workflow
 
@@ -197,7 +198,7 @@ docker run --rm -u vscode -e HOME=/home/vscode \
   -v ~/tools/spend.py:/home/vscode/tools/spend.py:ro \
   -v ~/tools/agent-kit/instructions:/home/vscode/tools/llm-instructions:ro \
   -v ~/tools/bin-container:/home/vscode/tools/bin-container:ro \
-  -e GIT_ASKPASS=/workspace/git-askpass.sh -e GIT_TERMINAL_PROMPT=0 \
+  -e GIT_ASKPASS=/workspace/.devcontainer/git-askpass.sh -e GIT_TERMINAL_PROMPT=0 \
   -e GIT_SSH_COMMAND=/bin/false \
   $(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^vsc-pixel-world' | head -1) \
   bash -lc 'echo "ssh: $(command -v ssh || echo ABSENT)"

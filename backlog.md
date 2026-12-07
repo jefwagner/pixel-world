@@ -4,6 +4,11 @@ Raw ideas and mid-session discoveries. Never directly worked — triaged
 (promoted to `todo.md`, merged, or deleted) during planning sessions.
 See `AGENTS.md` for the two-file planning model.
 
+- Refresh README's "Verifying containment" block for the rendered
+  devcontainer: it still runs a hand-maintained `docker run` (the
+  `vsc-pixel-world` image grep, mounts listed by hand). Point it at
+  `agentkit audit` and the in-container checks in
+  `notes/2026-12-07-agentkit-migration-checks.md` instead.
 - Move `www/projection.test.mjs` and `www/snapshotPixels.test.mjs` out of the
   document root; they are currently served over HTTP even though only
   `node --test` loads them.
