@@ -23,6 +23,10 @@ __marimo__/
 .venv/
 __pycache__/
 *.py[cod]
+# setup-python.sh also writes these at the root on every rebuild. pixel-world
+# has no Python of its own; remove these two lines if it ever does.
+/pyproject.toml
+/uv.lock
 
 # pi session logs (PI_CODING_AGENT_SESSION_DIR)
 .pi-sessions/

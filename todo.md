@@ -28,7 +28,7 @@ Steps marked *jef, host* are jef's (`agentkit` commands, rebuild).
     `.devcontainer/` is generated from `agentkit.toml` and never hand-edited.
   - Pushed with `GIT_ASKPASS=/workspace/.devcontainer/git-askpass.sh`.
     PR into `dev`.
-- [ ] **Record the in-container checks after the rebuild**, so the migration
+- [x] **Record the in-container checks after the rebuild**, so the migration
   is verified from inside. *jef, host:* `agentkit audit` → `managed`, clean;
   `devcontainer build`, then rebuild.
   - Common checks: umask 0644/0755; `~/wiki` readable, not writable; skills
