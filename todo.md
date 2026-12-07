@@ -14,7 +14,7 @@ Steps marked *jef, host* are jef's (`agentkit` commands, rebuild).
     (base image / `python-notebook`), `SHELL` (dropped, decision 6),
     the 17 Dockerfile lines (base image), `ddgr` (dropped), the Pi
     `defaultModel` pin (kept, see next item).
-- [ ] **Commit the rendered `.devcontainer/` with the repo-side edits**, so
+- [x] **Commit the rendered `.devcontainer/` with the repo-side edits**, so
   the container is generated from `agentkit.toml`. *jef, host:*
   `agentkit render ~/projects/pixel-world --adopt-existing` first.
   - `git diff .devcontainer/` reviewed with jef. Every difference is on

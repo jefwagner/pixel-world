@@ -25,14 +25,17 @@ tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
   are the pure modules behind it, and `www/assets/flowers/` the authored
   per-view spritesheets
-- **Never serve the repo root.** `git-askpass.sh` lives there and reads the
-  PAT; serving the root puts it, and `.git`, on the network. The only local
-  fallback is `python3 -m http.server --directory www`.
+- **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
+  (which reads the PAT) live under it; serving the root puts them on the
+  network. The only local fallback is `python3 -m http.server --directory www`.
 - `ROADMAP.md` — the learning-session roadmap (steps, current state)
 - `README.md` — human-facing: how to run it, git workflow, agent credentials, containment
-- `git-askpass.sh` — supplies the repo-scoped PAT to git (see Containment)
-- `.devcontainer/` — the containment boundary; read its Dockerfile comment
-  before changing any mount
+- `agentkit.toml` — the container's definition: profile, agents, extras
+- `.devcontainer/` — the containment boundary, **generated from
+  `agentkit.toml` by `agentkit render`; never hand-edited**. Change the toml
+  (or `.devcontainer/Dockerfile.local`, for a repo-specific image step) and
+  re-render. Its `git-askpass.sh` supplies the repo-scoped PAT to git (see
+  Containment); its `devcontainer.json` explains each mount
 - `notes/` — working scratch: brainstorms, plans, drafts. Volatile; freely
   edited during work. Lasting knowledge stays here; the orchestrator reads
   it through its snapshot and carries it into the wiki catalog.
@@ -206,7 +209,7 @@ permission list for the PAT are in
 `~/.config/jef/pixel-world-pat` (mode 600, outside the repo), mounted into the
 container at the same relative path.
 
-`git-askpass.sh` (tracked, at the repo root) reads it at call time.
+`.devcontainer/git-askpass.sh` (tracked, generated) reads it at call time.
 `devcontainer.json` sets `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT=0`, and
 `GIT_SSH_COMMAND=/bin/false`. If a git command prompts interactively, something
 is misconfigured — stop and say so rather than working around it.

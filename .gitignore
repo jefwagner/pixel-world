@@ -17,3 +17,12 @@ node_modules/
 
 # marimo editor session caches
 __marimo__/
+
+# Python: the venv postCreate's setup-python.sh builds (python-notebook
+# extra), and bytecode caches
+.venv/
+__pycache__/
+*.py[cod]
+
+# pi session logs (PI_CODING_AGENT_SESSION_DIR)
+.pi-sessions/
