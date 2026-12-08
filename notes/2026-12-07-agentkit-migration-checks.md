@@ -43,9 +43,10 @@ the container rebuilt from `e0d151f` (rendered from `agentkit.toml`,
   `vscode` user's login shell in `/etc/passwd` is still `/bin/bash`, and
   the rendered VS Code `terminal.integrated.defaultProfile.linux` is `bash`.
   Nothing in pixel-world depends on either.
-- **`setup-python.sh` has template leftovers.** It registers the Jupyter
-  kernel as `rust-py-dev`, and `uv init` names the project `workspace`.
-  Both should be the repo's name.
+- ~~**`setup-python.sh` has template leftovers.**~~ Fixed in kit 6e42965
+  (2026-12-08): the kernel is `pixel-world`. Its `--name` for `uv init`
+  only applies on a fresh checkout; an existing `pyproject.toml` keeps
+  `name = "workspace"` until it is deleted and the script re-run.
 - **`render`'s output names only `devcontainer.json`, `Dockerfile` and
   `git-askpass.sh`**, though it also writes `setup-python.sh`.
 - **`libssl-dev`, `cmake` and `ddgr`** are in `agent-base` for every

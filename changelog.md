@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-08 — Re-rendered .devcontainer/ on agentkit kit 6e42965
+
+Done by jef on `jef/agentkit-update`, closed in pair mode.
+
+- `agentkit render` with kit 6e42965 changed only the four generated
+  `.devcontainer/` files. The meaningful change is in `setup-python.sh`:
+  it no longer writes to an existing `pyproject.toml` or `uv.lock` (it
+  syncs from the lock and installs the notebook tools into the venv), and
+  the Jupyter kernel is now `pixel-world` rather than the template's
+  `rust-py-dev`. This fixes one of the four agent-kit issues recorded in
+  `notes/2026-12-07-agentkit-migration-checks.md`.
+- Checked after the rebuild: `agentkit audit` passes (jef), the venv
+  imports all eight notebook tools, the only kernel registered is
+  `pixel-world`, and `node --test` passes 109/109.
+
 ## 2026-12-07 — The devcontainer is rendered by agentkit
 
 Brief: `brief-2026-12-06-migrate-hand-moved.md` (control's migration wave 2),
