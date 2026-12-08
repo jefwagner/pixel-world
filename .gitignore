@@ -23,8 +23,9 @@ __marimo__/
 .venv/
 __pycache__/
 *.py[cod]
-# setup-python.sh also writes these at the root on every rebuild. pixel-world
-# has no Python of its own; remove these two lines if it ever does.
+# setup-python.sh creates these at the root when no pyproject.toml exists
+# (a fresh checkout). pixel-world has no Python of its own; remove these two
+# lines if it ever does.
 /pyproject.toml
 /uv.lock
 
