@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-11 — Started by agentkit up, on the installed kit
+
+Brief: `brief-2026-12-11-rerender-wave.md` (control's re-render wave), done
+with jef in pair mode on `agent/rerender-wave`.
+
+- Re-rendered `.devcontainer/` on kit e6c0317. The diff was only what the
+  brief expected: `kit:` mounts now come from the installed kit at
+  `~/.local/share/agent-kit/` rather than agent-kit's working tree,
+  `SHELL=/bin/bash`, the askpass comment names the PAT's real scope, and
+  `initializeCommand` refuses a plain `devcontainer up`. `agentkit.toml`
+  is unchanged.
+- The container now starts with `agentkit up` and is entered with
+  `agentkit shell`; `AGENTS.md` and `README.md` say so. `AGENTS.md` also
+  records that jef works on the host in a separate clone,
+  `~/src/pixel-world`, never in this working tree.
+- Checked in the new container: bash shell, read-only kit mounts, wiki
+  read-only, outbox and `notify-jef`, venv imports, `node --test` 109/109.
+  Details in `notes/2026-12-11-rerender-wave-checks.md`.
+
 ## 2026-12-08 — Re-rendered .devcontainer/ on agentkit kit 6e42965
 
 Done by jef on `jef/agentkit-update`, closed in pair mode.
