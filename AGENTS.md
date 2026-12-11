@@ -147,9 +147,11 @@ Leave the branch and stop.
 
 ## Containment
 
-**Work inside the devcontainer.** Open this repo in a devcontainer (VS Code
-"Reopen in Container", or `devcontainer up`) and do agent sessions there. The
-containment below is enforced by the container, not by this file — running a
+**Work inside the devcontainer.** On the host, start it with `agentkit up` in
+the repo and attach with `agentkit shell` (`agentkit shell -- claude` or
+`agentkit shell -- pi` to start an agent), and do agent sessions there. A plain
+`devcontainer up` or VS Code "Reopen in Container" is refused: the container
+starts only through `agentkit up`. The containment below is enforced by the container, not by this file — running a
 session on the host puts an agent on your personal SSH key and defeats all of
 it. If a session is somehow running outside the container, say so before doing
 anything else.
@@ -266,6 +268,14 @@ The container bounds the *filesystem* and the *credentials*. It does not bound:
   beyond that are the `agent/*` work branches above.
 - History note: the original Bevy/WASM prototype lives on `abandoned`; it is
   also why `dev` had lost its `.gitignore` (restored alongside these changes).
+
+**jef's host clone.** On the host, jef does his own git and test work in a
+separate clone, `~/src/pixel-world`, never in this working tree
+(`~/projects/pixel-world`), which the container can write. Agent work reaches
+his clone only as a pushed branch he has reviewed. So nothing in `.git/` here
+(hooks, config) ever runs on the host, and a change is "done" when it is
+pushed, not when it is in this working tree. Why: agent-kit's `SECURITY.md`,
+"jef's host practice".
 
 ## Wiki
 

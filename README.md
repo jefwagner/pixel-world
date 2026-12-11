@@ -137,9 +137,11 @@ of damage structurally impossible rather than merely discouraged.
 
 ## Working inside the devcontainer
 
-**Open this repo in a devcontainer** (VS Code "Reopen in Container", or
-`devcontainer up`) and run agent sessions there. Agent sessions should happen
-inside the container, not on the host.
+**Start the devcontainer with `agentkit up`** (on the host, in the repo) and
+attach with `agentkit shell` (`agentkit shell -- claude` or
+`agentkit shell -- pi` to start an agent). A plain `devcontainer up` or VS Code
+"Reopen in Container" is refused. Agent sessions should happen inside the
+container, not on the host.
 
 The container is the security boundary, and it is worth knowing what it does:
 
