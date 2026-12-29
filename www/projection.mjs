@@ -329,12 +329,21 @@ export function createWindowRect(originX, originY) {
  * sub-pixel remainder. Keeping this composition here means the crop-origin
  * sign is pinned by a unit test rather than by the renderer.
  *
+ * With `snap: false` the camera sits exactly at the target and the window
+ * stays centred. That is only for showing what goes wrong without snapping.
+ *
  * @param {View} view
  * @param {ArrayLike<number>} target  world [x, y, z]; y ignored
+ * @param {{snap?: boolean}} [options]
  * @returns {PlacedCamera}
  */
-export function placeCamera(view, target) {
-  const { renderPos, cropOffset } = snapCamera(view, target);
+export function placeCamera(view, target, { snap = true } = {}) {
+  const { renderPos, cropOffset } = snap
+    ? snapCamera(view, target)
+    : {
+        renderPos: new Float32Array([target[0], 0, target[2]]),
+        cropOffset: { x: 0, y: 0 },
+      };
   return {
     cameraView: {
       center: renderPos,

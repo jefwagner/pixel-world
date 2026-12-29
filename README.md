@@ -18,10 +18,11 @@ through the eight `VIEWS` with `V`, snapping each frame to the Ch3 constraint
 grid and sliding the crop window by the sub-pixel remainder. The scene pass
 samples the per-view tile spritesheets 1:1 for the current view; `T` cycles the
 floor layouts: one filled with each of the five tiles, then a fixed random mix.
+`S` turns the camera snapping off, which spoils the seams in diagonal views.
 `window.snapshot()` reads the internal buffer back as a pixel fingerprint, and
 `verifyFloor()` compares every pixel with a predicted frame.
 
-Next is POC step 1, an instanced floor grid. Still to come after that: walls,
+Next is POC step 2, vertical walls and a depth buffer. Still to come after that:
 sprites, walking and view transitions, then a public demo and write-up. A
 Rust/wgpu version follows the proof of concept.
 

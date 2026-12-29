@@ -14,11 +14,11 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU proof of concept in vanilla JavaScript. It draws one
-floor tile exactly in all eight views, through a two-stage renderer (internal
-buffer, then an integer-scale nearest-neighbor blit). Next is POC step 1, an
-instanced floor grid; walls, sprites, walking and view transitions follow, then
-a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
+Current state: a WebGPU proof of concept in vanilla JavaScript. It draws
+an instanced 8×8 floor exactly in all eight views, through a two-stage renderer
+(internal buffer, then an integer-scale nearest-neighbor blit). Next is POC
+step 2, vertical walls and a depth buffer; sprites, walking and view transitions
+follow, then a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 

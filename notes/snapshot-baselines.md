@@ -37,4 +37,12 @@ for (let i = 0; i < 8; i++) {
 }
 ```
 
+## With snapping off
+
+`S` turns camera snapping off. At startup, on the random mix, `verifyFloor()`
+should then pass in N, E, S and W and fail in the diagonal views. **Predicted in
+Node, not yet recorded from a browser:** NE 1205, SE 1208, SW 1171 and NW 1146
+differing pixels. A GPU may give other counts, because at this camera position
+texels are sampled right on their borders.
+
 The single-tile baselines from before the floor are in this file's git history.

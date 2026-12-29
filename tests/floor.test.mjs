@@ -11,6 +11,7 @@ import {
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
+import { diffRgb } from '../www/snapshotPixels.mjs';
 import {
   normaliseRect, sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth,
 } from '../www/tiles.mjs';
@@ -253,5 +254,16 @@ test('composeFloor clips tiles outside the buffer', () => {
     assertSameImage(
       compose(cameraView), shadeFloor(cameraView, random), `corner at ${view.azimuth}`,
     );
+  }
+});
+
+test('an unsnapped camera breaks diagonal views only', () => {
+  for (const view of VIEWS) {
+    const { cameraView } = placeCamera(view, [3.93, 0, 4.21], { snap: false });
+    const { count } = diffRgb(
+      shadeFloor(cameraView, random).data, compose(cameraView).data, BUFFER_WIDTH,
+    );
+    if (view.kind === 'cardinal') assert.equal(count, 0, `${view.azimuth}`);
+    else assert.ok(count > 0, `${view.azimuth}`);
   }
 });

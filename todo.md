@@ -42,7 +42,7 @@ unsnapped is wrong or black pixels along the seams, in diagonal views only.
     eight views, and new baselines are in `notes/snapshot-baselines.md`. jef
     runs the browser check.
 
-- [ ] **4. Add a snap on/off key**, to show why snapping matters.
+- [x] **4. Add a snap on/off key**, to show why snapping matters.
   - `S` turns camera snapping off and on; the console says which.
   - Done when, on the random mix, `verifyFloor()` fails in diagonal views with
     snapping off and passes again with it on. Record the counts.

@@ -766,3 +766,13 @@ test("every cardinal view snaps to the 14x7 rectangle", () => {
     assert.equal(coverage.rows, "14,14,14,14,14,14,14", `azimuth ${view.azimuth}`);
   }
 });
+
+test("placeCamera can leave the camera unsnapped", () => {
+  const target = [3.93, 0, 4.21];
+  for (const view of VIEWS) {
+    const { cameraView, cropOffset, windowRect } = placeCamera(view, target, { snap: false });
+    assert.deepEqual([...cameraView.center], target.map(Math.fround), `${view.azimuth}`);
+    assert.deepEqual(cropOffset, { x: 0, y: 0 });
+    assert.deepEqual(windowRect, createWindowRect(CROP_ORIGIN_X, CROP_ORIGIN_Y));
+  }
+});

@@ -8,12 +8,12 @@ unsupervised.
 **POC goal:** a small public demo, and a write-up a person can follow, showing
 texel-perfect terrain, buildings and sprites in all eight views.
 
-**Now:** the foundations below are built. **Next:** POC step 1, the instanced
-floor grid.
+**Now:** POC step 1, the floor grid, is built. **Next:** POC step 2, vertical
+walls and a depth buffer.
 
 ## Built so far
 
-One textured floor tile, drawn exactly in all eight views.
+An 8×8 floor, drawn exactly in all eight views.
 
 - **Render loop and readback.** GPU resources are created once, and each frame
   only encodes and submits. `snapshot()` reads the internal buffer back as a
@@ -21,7 +21,11 @@ One textured floor tile, drawn exactly in all eight views.
 - **Camera.** `VIEWS` holds the eight views. `placeCamera()` snaps the camera to
   the view's pixel grid and returns the leftover as a crop offset.
 - **1:1 sampling.** Each view samples its own pre-drawn cell from a tilesheet.
-  `verifyTile()` compares the rendered cell with the cell in the sheet.
+- **The floor grid (POC step 1).** One instanced call draws 64 tiles from a shared
+  quad. An instance is x, z and a tile number; a small buffer, rewritten for
+  each view, gives every tile's place in the sheet. `verifyFloor()` compares
+  each pixel with a frame that `composeFloor()` builds without the shader's UV
+  maths.
 
 Later steps rely on these facts:
 
@@ -31,10 +35,15 @@ Later steps rely on these facts:
   4, 8, 12, 16, 20, 16, 12, 8, 4 pixels, which tile cleanly. The 20×10 diamond
   is only the theoretical outline, so diagonal cells are 20×9. Whole-pixel y
   gives a 10-row shape instead, which doesn't tile cleanly.
+- **Unsnapped seams.** A flat floor never has gaps, because neighbouring tiles
+  share exact edges. In diagonal views an unsnapped camera instead samples
+  outside the cells, which puts wrong or black pixels along the seams. Cardinal
+  views stay correct. Press `S` in the demo to see it.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
-  window of it is shown at 4×. The window slides while the tiles stay put. With
-  nearest sampling it can only move by whole buffer pixels (4 screen pixels);
-  the fraction is just carried along.
+  window of it is shown at 4×. The window slides while the tiles stay put. It
+  can move by single screen pixels, a quarter of a buffer pixel, and stay
+  sharp: every buffer pixel is still 4 screen pixels wide, except where the
+  window's edge cuts one off.
 - **The UV orientation map.** The quad's UVs turn with the camera, but the cells
   are already turned, so each view first reorients its UVs
   (`viewUvOrientation()` in `www/tiles.mjs`). The UV square is mirrored as seen
@@ -51,22 +60,9 @@ a step, and record new ones when a step changes the picture on purpose.
 Only horizontal and vertical surfaces are required. Walking and view transitions
 are both required.
 
-### POC step 1: instanced floor grid
+### POC step 1: instanced floor grid (built 2026-12-29)
 
-**Goal.** Draw many floor tiles from one shared quad.
-
-- One vertex buffer for the unit quad, and one instance buffer
-  (`stepMode: 'instance'`) with each tile's position and which tile it is. Check
-  the `arrayStride` alignment rules.
-- The atlas cell now varies per instance, so it can no longer come only from the
-  one scene uniform.
-- A small fixed grid, 4×4 or 8×8, mixing tiles from the sheet.
-
-**Verify.** Every tile matches its cell exactly. At snapped camera positions the
-seams are clean in all eight views; at unsnapped ones, slivers appear.
-`tiled_blocks_odd.gif` (clean) and `tiled_blocks_even.gif` (slivers) in
-`~/wiki/kb/assets/` show the difference. `verifyTile()` finds a tile by its
-non-black pixels, so it needs another way to find one tile in a grid.
+See "Built so far".
 
 ### POC step 2: vertical walls and a depth buffer
 
@@ -85,7 +81,10 @@ largest unproven part.
 - Decide the wall height V (see Open questions).
 
 **Verify.** Wall cells match exactly, as floor tiles do. Check the edges where
-walls meet floors and other walls, in all eight views.
+walls meet floors and other walls, in all eight views. With walls behind the
+floor, a wrong snap can show slivers of wall at the seams:
+`tiled_blocks_odd.gif` (clean) and `tiled_blocks_even.gif` (slivers) in
+`~/wiki/kb/assets/` show the difference.
 
 ### POC step 3: world description in JSON
 
@@ -121,7 +120,7 @@ edges, and are hidden correctly by walls in front of them.
 - Simple blocking at walls.
 
 **Verify.** While walking, tiles never change their pixels; the picture slides by
-whole buffer pixels. The sprite and the world should not jitter against each
+single screen pixels. The sprite and the world should not jitter against each
 other. Walls stop the character in all eight views.
 
 ### POC step 6: view transitions
@@ -191,9 +190,7 @@ a plan to follow.
 - **Terrain textures in a transition:** crossfade the cardinal and diagonal
   cells, or swap halfway like the billboards? Control suggests the crossfade;
   jef decides after seeing both.
-- **Sizes:** the wall height in pixels, and the demo's buffer and window. A
-  larger buffer at a smaller scale also scrolls in finer steps: 320×240 at 2×
-  moves by 2 screen pixels, not 4.
+- **Sizes:** the wall height in pixels, and the demo's buffer and window.
 - **Hosting:** where the public demo lives.
 
 Longer-range design questions, such as lighting, are in

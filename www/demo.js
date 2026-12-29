@@ -79,6 +79,9 @@ const state = {
   // sub-pixel remainder. It starts at the centre of the floor.
   viewTarget: new Float32Array([FLOOR_SIZE / 2, 0, FLOOR_SIZE / 2]),
 
+  // Whether the camera snaps to the view's pixel grid; S turns it off and on.
+  snap: true,
+
   // Index into VIEWS; starts on the diagonal azimuth 45.
   viewIndex: 1,
 
@@ -617,7 +620,7 @@ function setLayout(index) {
 // viewTarget take effect on the next frame with no invalidation step.
 function renderFrame() {
   const view = VIEWS[state.viewIndex];
-  const placed = placeCamera(view, state.viewTarget);
+  const placed = placeCamera(view, state.viewTarget, { snap: state.snap });
   state.cameraView = placed.cameraView;
   state.cropOffset = placed.cropOffset;
 
@@ -679,7 +682,8 @@ function startRenderLoop() {
   });
 }
 
-// Debug controls. V cycles the eight views; T cycles the floor layouts.
+// Debug controls. V cycles the eight views; T cycles the floor layouts;
+// S turns camera snapping off and on.
 // Arrows nudge the continuous view target (Shift = quarter step), so the camera
 // snaps at cell boundaries while the crop window slides continuously.
 function installViewDebugKeys() {
@@ -700,6 +704,12 @@ function installViewDebugKeys() {
       console.log(
         `[layout] index=${state.layoutIndex} name=${state.layouts[state.layoutIndex].name}`,
       );
+      return;
+    }
+
+    if (key === 's') {
+      state.snap = !state.snap;
+      console.log(`[snap] ${state.snap ? 'on' : 'off'}`);
       return;
     }
 
