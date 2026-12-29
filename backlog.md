@@ -23,3 +23,6 @@ See `AGENTS.md` for the two-file planning model.
 - Decide how lighting works. Walls look the same whichever way they face for
   now; shading them by direction needs either more cells per wall or lighting
   in the shader. The options are in `notes/open-questions.md` (Lighting).
+- Measure whether walls show slivers at the seams when snapping is off (`S`),
+  left over from POC step 2. `tiled_blocks_odd.gif` (clean) and
+  `tiled_blocks_even.gif` (slivers) in `~/wiki/kb/assets/` show what to look for.

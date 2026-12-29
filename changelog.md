@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-29 — POC step 2: vertical walls and a depth buffer
+
+Done with jef in tdd mode on `agent/walls`.
+
+- **Walls.** The demo opens on a small L-shaped brick building on the 8×8 floor.
+  Walls are a second instanced draw with a depth buffer; roofs are floor tiles
+  raised to the wall top. `B` cycles three scenes: the bare floor, one block, and
+  the building.
+- **For control: the wiki's wall formula is wrong.**
+  `~/wiki/kb/Pixel-Perfect-Rendering.md` gives `(p(u+v), V·v)` for diagonal
+  walls, but x doesn't depend on height. With `s` left to right as seen from
+  outside, `t` down, and V the wall height in pixels: `x = 10·s`, and
+  `y = V·t + 5·s − 0.5` for the wall on the left of a block's near corner or
+  `y = V·t + 5·(1 − s) − 0.5` for the one on the right. The cell is 10 × (V + 4).
+  Checked against the real camera matrix and in the browser.
+- **Wall height.** A level is 12 px, so a block is almost a cube. A storey is two
+  levels, 24 px, to suit characters about 1 tile wide and 1.5 tall.
+- **Depth runs backwards.** In our camera matrix nearer means a larger depth, so
+  the depth buffer clears to 0 and keeps the greater value.
+- **Manifest version 2** adds a `walls` section and a third sheet. The format is
+  in `notes/tile-sheet-format.md`.
+- **Verification.** `composeScene()` in `www/scene.mjs` predicts the frame by
+  pasting whole cells from far to near, without depth values or the shader's UV
+  maths. In Node it matches a CPU depth-buffer renderer at every pixel.
+  `verifyScene()` compares the GPU with it: jef saw all views look right in the
+  browser, and the 82 of 144 combinations in the pasted output all pass.
+- **White seams explained.** With snapping off, transparent texels let the page
+  show through. The final pass is now always opaque, so those pixels are black.
+- **Not done:** whether a wrong snap shows slivers of wall at the seams wasn't
+  measured. It is in `backlog.md`.
+- There are 151 tests, up from 124.
+- Next is POC step 3, a world description in JSON.
+
 ## 2026-12-29 — POC step 1: the instanced floor grid
 
 Done with jef in tdd mode on `agent/floor-grid`.
