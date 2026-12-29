@@ -48,7 +48,6 @@ import {
 } from './tiles.mjs';
 
 import {
-  FLOOR_SIZE,
   INSTANCE_FLOATS,
   floorInstances,
   floorLayouts,
@@ -63,6 +62,9 @@ import {
 } from './walls.mjs';
 
 import { SCENES, composeScene, sceneSurfaces } from './scene.mjs';
+
+// Tiles along each side of the demo's floor.
+const FLOOR_SIZE = 8;
 
 // Nearer means a larger depth in our camera matrix, so the depth buffer clears
 // to 0 and keeps the greater value.
@@ -919,7 +921,7 @@ async function init() {
   };
   state.tileNames = tileNames(state.manifest);
   state.wallNames = wallNames(state.manifest);
-  state.layouts = floorLayouts(state.tileNames);
+  state.layouts = floorLayouts(state.tileNames, FLOOR_SIZE, FLOOR_SIZE);
 
   state.sceneTexture = createSceneTexture(state.device, state.format);
   state.sceneTextureView = state.sceneTexture.createView();

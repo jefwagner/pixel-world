@@ -55,7 +55,7 @@ The format, decided with jef while planning:
   - Tests include a floating building that matches the CPU depth-buffer renderer
     in all eight views.
 
-- [ ] **2. Let the floor be any rectangle**, so that a world sets its own size.
+- [x] **2. Let the floor be any rectangle**, so that a world sets its own size.
   - The size comes with the terrain instead of `FLOOR_SIZE`.
   - Done when the picture and its predicted hashes are unchanged.
 

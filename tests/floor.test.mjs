@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
-  FLOOR_SIZE, INSTANCE_FLOATS,
+  INSTANCE_FLOATS,
   cellOrigin, floorInstances, floorLayouts, tileRects,
 } from '../www/floor.mjs';
 import {
@@ -25,7 +25,7 @@ const random = layouts.at(-1);
 
 // Keeps a broken floorLayouts from hiding the other tests' own failures.
 function floorLayoutsOrEmpty() {
-  try { return floorLayouts(tileNames); } catch { return [{ name: 'none', tiles: [] }]; }
+  try { return floorLayouts(tileNames, 8, 8); } catch { return [{ name: 'none', tiles: [] }]; }
 }
 
 const TARGETS = [[4, 0, 4], [3.93, 0, 4.21]];
@@ -82,12 +82,12 @@ function shadeFloor(cameraView, layout) {
       const worldZ = (ax * dy - ay * dx) / det;
       const x = Math.floor(worldX);
       const z = Math.floor(worldZ);
-      if (x < 0 || z < 0 || x >= FLOOR_SIZE || z >= FLOOR_SIZE) continue;
+      if (x < 0 || z < 0 || x >= layout.width || z >= layout.depth) continue;
 
       // The quad's own UVs: u = 1 - z and v = 1 - x within the tile.
       const u = 1 - (worldZ - z);
       const v = 1 - (worldX - x);
-      const tile = layout.tiles[z * FLOOR_SIZE + x];
+      const tile = layout.tiles[z * layout.width + x];
       const [u0, v0, u1, v1] = rects.subarray(tile * 4, tile * 4 + 4);
       const cellU = (p[0] * u + p[1] * v + p[4]) / p[6];
       const cellV = (p[2] * u + p[3] * v + p[5]) / p[7];
@@ -112,7 +112,7 @@ function assertSameImage(actual, expected, label) {
 // --- layouts and instances ---------------------------------------------
 
 test('floorLayouts fills one layout per tile, then the random mix', () => {
-  const result = floorLayouts(tileNames);
+  const result = floorLayouts(tileNames, 8, 8);
   assert.deepEqual(
     result.map(({ name }) => name),
     ['dirt', 'grass', 'orientation', 'stone', 'water', 'random'],
@@ -123,9 +123,18 @@ test('floorLayouts fills one layout per tile, then the random mix', () => {
   });
 });
 
+test('floorLayouts makes layouts of any size', () => {
+  const sized = floorLayouts(tileNames, 3, 4);
+  assert.equal(sized.length, tileNames.length + 1);
+  for (const { name, width, depth, tiles } of sized) {
+    assert.deepEqual([width, depth, tiles.length], [3, 4, 12], name);
+    assert.ok(tiles.every((tile) => tileNames[tile] !== undefined), name);
+  }
+});
+
 test('the random layout is repeatable and uses every tile', () => {
-  const first = floorLayouts(tileNames).at(-1).tiles;
-  const second = floorLayouts(tileNames).at(-1).tiles;
+  const first = floorLayouts(tileNames, 8, 8).at(-1).tiles;
+  const second = floorLayouts(tileNames, 8, 8).at(-1).tiles;
   assert.deepEqual(first, second);
   assert.deepEqual([...new Set(first)].sort(), [0, 1, 2, 3, 4]);
 });
@@ -165,8 +174,8 @@ test("tileRects holds every tile's atlas rectangle for the view", () => {
 test('cellOrigin lands on whole pixels when the camera is snapped', () => {
   for (const { view, cameraView, label } of snappedViews()) {
     const { rect } = viewCell(manifest, 'dirt', view.azimuth);
-    for (let z = 0; z < FLOOR_SIZE; z++) {
-      for (let x = 0; x < FLOOR_SIZE; x++) {
+    for (let z = 0; z < random.depth; z++) {
+      for (let x = 0; x < random.width; x++) {
         const origin = cellOrigin(cameraView, rect, x, z);
         for (const value of [origin.x, origin.y]) {
           assert.ok(Math.abs(value - Math.round(value)) < 1e-3, `${label} ${x},${z}: ${value}`);
@@ -228,7 +237,7 @@ test('the composed floor copies cells unchanged', () => {
   const x = 5, z = 3;
   for (const { view, cameraView, label } of snappedViews()) {
     const image = compose(cameraView);
-    const name = tileNames[random.tiles[z * FLOOR_SIZE + x]];
+    const name = tileNames[random.tiles[z * random.width + x]];
     const { sheet, rect } = viewCell(manifest, name, view.azimuth);
     const origin = cellOrigin(cameraView, rect, x, z);
     for (let cy = 0; cy < rect.height; cy++) {

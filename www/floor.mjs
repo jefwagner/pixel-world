@@ -9,9 +9,6 @@ import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
 import { normaliseRect, viewCell } from './tiles.mjs';
 import { LEVEL_HEIGHT } from './walls.mjs';
 
-// Tiles along each side of the square floor.
-export const FLOOR_SIZE = 8;
-
 // Floats per instance: x, height, z, tile number.
 export const INSTANCE_FLOATS = 4;
 
@@ -20,9 +17,9 @@ const RANDOM_SEED = 1;
 
 /**
  * A tile number is an index into tileNames. Tile (x, z) is at
- * z * FLOOR_SIZE + x.
+ * z * width + x. A World from world.mjs is also a Layout.
  *
- * @typedef {{name: string, tiles: number[]}} Layout
+ * @typedef {{name: string, width: number, depth: number, tiles: number[]}} Layout
  */
 
 /**
@@ -50,15 +47,21 @@ function seededRandom(seed) {
  * mix that is the same every time.
  *
  * @param {string[]} tileNames
+ * @param {number} width  tiles along x
+ * @param {number} depth  tiles along z
  * @returns {Layout[]}
  */
-export function floorLayouts(tileNames) {
-  const length = FLOOR_SIZE * FLOOR_SIZE;
+export function floorLayouts(tileNames, width, depth) {
+  const length = width * depth;
   const random = seededRandom(RANDOM_SEED);
   return [
-    ...tileNames.map((name, number) => ({ name, tiles: new Array(length).fill(number) })),
+    ...tileNames.map((name, number) => ({
+      name, width, depth, tiles: new Array(length).fill(number),
+    })),
     {
       name: 'random',
+      width,
+      depth,
       tiles: Array.from({ length }, () => Math.floor(random() * tileNames.length)),
     },
   ];

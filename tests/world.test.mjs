@@ -85,7 +85,7 @@ test('the demo building can be written as a world', () => {
     height: [[24, 24, 0, 0], [24, 24, 0, 0], [24, 24, 24, 0], [24, 24, 24, 12]],
   }];
   const world = parseWorld(json, manifest);
-  const layout = floorLayouts(tileNames)[GRASS];
+  const layout = floorLayouts(tileNames, 8, 8)[GRASS];
   assert.deepEqual(world.tiles, layout.tiles);
 
   const surfaces = (blocks) => {

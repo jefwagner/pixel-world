@@ -7,9 +7,7 @@
 //
 // Run the tests with: node --test tests/scene.test.mjs
 
-import {
-  FLOOR_SIZE, cellOrigin, copyCell,
-} from './floor.mjs';
+import { cellOrigin, copyCell } from './floor.mjs';
 import { BUFFER_WIDTH, BUFFER_HEIGHT } from './projection.mjs';
 import { viewCell } from './tiles.mjs';
 import {
@@ -71,7 +69,7 @@ export function sceneSurfaces(blocks, layout, tileNames) {
   const occupied = new Set(blocks.map(({ x, z, level }) => key(x, z, level)));
 
   const floors = layout.tiles.map((tile, i) => ({
-    x: i % FLOOR_SIZE, z: Math.floor(i / FLOOR_SIZE), level: 0, tile,
+    x: i % layout.width, z: Math.floor(i / layout.width), level: 0, tile,
   }));
   const walls = [];
 

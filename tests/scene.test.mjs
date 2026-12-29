@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 
 import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
-  FLOOR_SIZE, INSTANCE_FLOATS, cellOrigin, floorInstances, floorLayouts, tileRects,
+  INSTANCE_FLOATS, cellOrigin, floorInstances, floorLayouts, tileRects,
 } from '../www/floor.mjs';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
 import { SCENES, composeScene, sceneSurfaces } from '../www/scene.mjs';
-import { diffRgb } from '../www/snapshotPixels.mjs';
+import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
   sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth, wallNames as wallNamesOf,
 } from '../www/tiles.mjs';
@@ -24,7 +24,7 @@ import { parseWorld } from '../www/world.mjs';
 const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
 const wallNames = wallNamesOf(manifest);
-const layout = floorLayouts(tileNames).at(-1);
+const layout = floorLayouts(tileNames, 8, 8).at(-1);
 
 function* snappedViews() {
   for (const target of [[4, 0, 4], [3.93, 0, 4.21]]) {
@@ -147,7 +147,7 @@ test('every scene is made of supported blocks on the floor', () => {
     assert.equal(keys.size, blocks.length, `${name} has a duplicate block`);
     for (const { x, z, level } of blocks) {
       const label = `${name} ${x},${z},${level}`;
-      assert.ok(x >= 0 && x < FLOOR_SIZE && z >= 0 && z < FLOOR_SIZE, label);
+      assert.ok(x >= 0 && x < layout.width && z >= 0 && z < layout.depth, label);
       assert.ok(level === 0 || keys.has(`${x},${z},${level - 1}`), `${label} floats`);
     }
   }
@@ -175,6 +175,14 @@ test('surfaces between touching blocks are left out', () => {
 
 test('sceneSurfaces rejects an unknown roof', () => {
   assert.throws(() => surfacesOf([{ ...block(3, 4), roof: 'thatch' }]), /unknown roof tile: thatch/);
+});
+
+test('the ground can be any rectangle', () => {
+  const wide = { name: 'wide', width: 3, depth: 4, tiles: Array.from({ length: 12 }, (_, i) => i) };
+  const { floors } = sceneSurfaces([], wide, tileNames);
+  assert.deepEqual(floors[7], { x: 1, z: 2, level: 0, tile: 7 });
+  const expected = [0, 1, 2, 3].flatMap((z) => [0, 1, 2].map((x) => [x, z]));
+  assert.deepEqual(floors.map(({ x, z }) => [x, z]), expected);
 });
 
 // --- origins -----------------------------------------------------------
@@ -256,8 +264,50 @@ test('blocks with nothing under them match the depth-buffer renderer', () => {
       { x: 5, y: 36, z: 3, block: 'h', height: [[12]] }, // floating
     ],
   }, manifest);
-  const surfaces = sceneSurfaces(world.blocks, { name: world.name, tiles: world.tiles }, tileNames);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
   for (const { cameraView, label } of snappedViews()) {
     assertSameImage(compose(surfaces, cameraView), shadeScene(surfaces, cameraView), label);
+  }
+});
+
+test('a world that is not square matches the depth-buffer renderer', () => {
+  const world = parseWorld({
+    version: 1,
+    name: 'long',
+    tileset: 'basic.json',
+    legend: { g: { top: 'grass' }, d: { top: 'dirt' }, h: { top: 'stone', wall: 'brick' } },
+    terrain: { tiles: ['ggggggggd', 'ggggggggg', 'gggdddggg', 'ggggggggg', 'dgggggggg'] },
+    buildings: [{ x: 1, y: 0, z: 5, block: 'h', height: [[24, 12], [24, 0]] }],
+  }, manifest);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  // Both renderers draw these surfaces, so check where the ground is first.
+  const ground = surfaces.floors.filter(({ level }) => level === 0);
+  assert.equal(ground.length, 45);
+  assert.equal(Math.max(...ground.map(({ x }) => x)), 4);
+  assert.equal(Math.max(...ground.map(({ z }) => z)), 8);
+  for (const { cameraView, label } of snappedViews()) {
+    assertSameImage(compose(surfaces, cameraView), shadeScene(surfaces, cameraView), label);
+  }
+});
+
+// The full-buffer hashes in notes/snapshot-baselines.md, in the order of VIEWS.
+// A deliberate change to the picture must update both.
+const BASELINES = {
+  floor: [
+    '0ad55829', '855f4250', 'b34e9429', 'e2d7a4ae', '1c3821c9', '0367bc30', 'b1508f89', '05f2575e',
+  ],
+  building: [
+    '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',
+  ],
+};
+
+test('the recorded baselines have not changed', () => {
+  for (const [name, hashes] of Object.entries(BASELINES)) {
+    const surfaces = surfacesOf(blocksOf(name));
+    const actual = VIEWS.map((view) => {
+      const { cameraView } = placeCamera(view, [4, 0, 4]);
+      return summarise({ ...compose(surfaces, cameraView), format: 'rgba8unorm' }).hash;
+    });
+    assert.deepEqual(actual, hashes, name);
   }
 });
