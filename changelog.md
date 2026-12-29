@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-29 — POC step 1: the instanced floor grid
+
+Done with jef in tdd mode on `agent/floor-grid`.
+
+- **Floor.** The demo draws an 8×8 floor from one shared quad with a single
+  instanced call. `T` cycles six layouts: one per tile, then a mix from a fixed
+  seed. Turning the camera rewrites only a small buffer of atlas rectangles. The
+  sampling maths did not change.
+- **Verification.** `composeFloor()` in `www/floor.mjs` predicts the whole frame
+  without the shader's UV maths, and `verifyFloor()` compares every pixel with
+  it. jef confirmed in the browser that all 48 combinations of layout and view
+  pass and that the snapshot hashes match `notes/snapshot-baselines.md`.
+- **Snapping.** `S` turns camera snapping off. A flat floor never has gaps;
+  unsnapped diagonal views show wrong or black pixels along the seams instead.
+  This is tested in Node; the browser counts are not recorded yet.
+- **Roadmap corrections.** Slivers need walls, so that check moves to POC step 2.
+  The crop window can move by single screen pixels and stay sharp, not only by
+  whole buffer pixels as the roadmap said; this comes from a simulation of the
+  present pass.
+- **Tests** live in `tests/`, out of the served directory, and one command runs
+  them: `node --test tests/*.test.mjs`. There are 124, up from 119.
+- Next is POC step 2, vertical walls and a depth buffer.
+
 ## 2026-12-29 — MIT license, self-made tiles, and the merged roadmap
 
 Brief: `brief-2026-12-29-license-roadmap.md` (control), done with jef in tdd
