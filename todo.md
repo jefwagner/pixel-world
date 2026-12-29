@@ -35,7 +35,7 @@ front, at every pixel in all eight views.
     section and becomes version 2; update `notes/tile-sheet-format.md`. The
     floor sheets don't change. `ASSETS.md` gets a row.
 
-- [ ] **3. Predict the whole scene in Node**, so that the GPU has something to
+- [x] **3. Predict the whole scene in Node**, so that the GPU has something to
   match.
   - `composeScene()` extends `composeFloor()` with walls and roofs, pasted back
     to front.

@@ -7,7 +7,9 @@
 //
 // Run the tests with: node --test tests/walls.test.mjs
 
-import { PIX_WU } from './projection.mjs';
+import {
+  BUFFER_WIDTH, BUFFER_HEIGHT, PIX_WU, createCamera,
+} from './projection.mjs';
 import { viewNameForAzimuth } from './tiles.mjs';
 
 // Height of one wall level in pixels. A building's storey is two levels.
@@ -40,6 +42,18 @@ export const WALL_FACES = Object.freeze({
 const SLANT = 5;
 
 /**
+ * Horizontal direction from the scene towards the viewer, as [x, z]. Each part
+ * is -1, 0 or 1.
+ *
+ * @param {number} azimuth
+ * @returns {number[]}
+ */
+export function towardsViewer(azimuth) {
+  const radians = azimuth * Math.PI / 180;
+  return [-Math.round(Math.cos(radians)), -Math.round(Math.sin(radians))];
+}
+
+/**
  * Which cell a wall uses in a view. In diagonal views, 'left' and 'right' are
  * the walls on either side of a block's near corner.
  *
@@ -51,9 +65,7 @@ export function wallCell(face, azimuth) {
   const wall = WALL_FACES[face];
   if (!wall) throw new Error(`unknown wall face: ${face}`);
 
-  // From the block towards the viewer: -1, 0 or 1 along x and z.
-  const radians = azimuth * Math.PI / 180;
-  const towards = [-Math.round(Math.cos(radians)), -Math.round(Math.sin(radians))];
+  const towards = towardsViewer(azimuth);
   const dot = (v) => v[0] * towards[0] + v[1] * towards[1];
 
   if (dot(wall.normal) <= 0) return null;
@@ -88,4 +100,30 @@ export function wallCellTransform(cell) {
     };
   }
   throw new Error(`unknown wall cell: ${cell}`);
+}
+
+/**
+ * Where a wall's cell starts in the scene buffer, in pixels, y down. Not
+ * rounded: the values are whole when the camera is snapped.
+ *
+ * @param {import('./projection.mjs').CameraView} cameraView
+ * @param {{x: number, z: number, level: number, face: string}} wall
+ * @param {'front'|'left'|'right'} cell
+ * @returns {{x: number, y: number}}
+ */
+export function wallOrigin(cameraView, { x, z, level, face }, cell) {
+  const camera = createCamera(cameraView);
+  const { origin } = WALL_FACES[face];
+  const cornerX = x + origin[0];
+  const cornerY = (level + 1) * LEVEL_HEIGHT;
+  const cornerZ = z + origin[1];
+  const clipX = camera[0] * cornerX + camera[4] * cornerY + camera[8] * cornerZ + camera[12];
+  const clipY = camera[1] * cornerX + camera[5] * cornerY + camera[9] * cornerZ + camera[13];
+
+  // The corner is at (s, t) = (0, 0), which the transform puts at its offset.
+  const { offsetX, offsetY } = wallCellTransform(cell);
+  return {
+    x: (clipX + 1) / 2 * BUFFER_WIDTH - offsetX,
+    y: (1 - clipY) / 2 * BUFFER_HEIGHT - offsetY,
+  };
 }
