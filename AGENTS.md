@@ -23,8 +23,10 @@ tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
 - `www/` — the document root: the only directory that is ever served
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
-  are the pure modules behind it, and `www/assets/flowers/` the authored
-  per-view spritesheets
+  are the pure modules behind it, and `www/assets/basic/` the per-view
+  spritesheets
+- `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
+  `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
   (which reads the PAT) live under it; serving the root puts them on the
   network. The only local fallback is `python3 -m http.server --directory www`.
@@ -77,8 +79,9 @@ Freely, without asking:
   and the wiki
 - non-destructive inspection: `ls`, `cat`, `head`, `tail`, `wc`, `git status`,
   `git log`, `git diff`, and the project's read-only checks — look at the
-  result in a browser at `https://desktop.taildd9c37.ts.net/pixelworld/`
-  (reachable from inside the devcontainer), and read the console there
+  result in a browser at `https://<tailnet-host>/pixelworld/` (ask jef for the
+  host; it is reachable from inside the devcontainer), and read the console
+  there
 
 Ask for explicit approval, per command, before:
 
@@ -166,22 +169,17 @@ properties of the environment, not promises about behaviour.
   cannot fall back to `~/.ssh/id_ed25519` — not even if the key were somehow
   mounted, and not even if `GIT_SSH_COMMAND` were unset.
 - **Three credentials exist; none is the personal key.** (1) the repo-scoped
-  PAT, mounted read-only, which is what git pushes with. (2) the
-  lab-bot OpenRouter key, mounted as `~/.config/lab-bot/pi-auth.json` →
-  `~/.pi/agent/auth.json`, which every model call in the session goes out on.
-  That key is **agent-scoped, not repo-scoped**: there is not one key per
-  repository. Every agent set up to be capable of unsupervised runs — this one
-  and the lab containers — shares this single key, and the key carries its own
-  spend limit at OpenRouter. A runaway run therefore cannot spend without
-  bound; what it can do is consume the budget the other agents are sharing.
-  (3) the Claude Code login, kept in a named Docker volume
-  (`pixel-world-claude-config`), not the host `~/.claude`. The other repos'
-  PATs are not mounted and not reachable.
+  PAT, mounted read-only, which git pushes with. (2) the lab-bot OpenRouter
+  key, mounted read-only, which pi's model calls go out on. It is shared by
+  every agent capable of unsupervised runs and has its own spend limit at
+  OpenRouter. (3) the Claude Code login, kept in a named Docker volume, not
+  the host `~/.claude`. The other repos' PATs are not mounted and not
+  reachable.
 - **No `msmtp`, no `~/.msmtprc`, no mail recipient.** The only writable mount
   besides the workspace is this repo's outbox `new/` at `~/outbox`, used by
   `notify-jef` (from `~/tools/bin-container`, read-only).
-- **No `~/.aws`, `~/.azure`, or host tool directory**, and of `~/.config/lab-bot`
-  only the single auth file above — not the directory.
+- **No `~/.aws`, `~/.azure`, or host tool directory**, and of the lab-bot
+  config only the one key file above.
 - **`~/wiki/` is mounted read-only** — full read access to the project
   catalog, including other projects' cards, with no ability to write. The
   orchestrator maintains it; nothing in this repo writes to it.
@@ -202,16 +200,11 @@ unsupervised summaries. Nothing else outside the repo is reachable.
 ### Credentials
 
 Agent sessions push as `jefwagner` with a fine-grained PAT scoped to this repo
-only — that is the *git* credential. Model calls are a separate credential: the
-lab-bot OpenRouter key in the mounted Pi auth file, which is not scoped to this
-repository, is limited only by its own spend limit at OpenRouter, and is shared
-with the other agents set up for unsupervised runs. Setup and the full
-permission list for the PAT are in
-`~/tools/llm-instructions/pat-setup.md`; the token lives at
-`~/.config/jef/pixel-world-pat` (mode 600, outside the repo), mounted into the
-container at the same relative path.
+only. It lives outside the repo, and `.devcontainer/git-askpass.sh` (tracked,
+generated) reads it at call time. Setup and the permission list are in
+`~/tools/llm-instructions/pat-setup.md`. Model calls use a separate credential
+(see above).
 
-`.devcontainer/git-askpass.sh` (tracked, generated) reads it at call time.
 `devcontainer.json` sets `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT=0`, and
 `GIT_SSH_COMMAND=/bin/false`. If a git command prompts interactively, something
 is misconfigured — stop and say so rather than working around it.
@@ -238,11 +231,8 @@ The container bounds the *filesystem* and the *credentials*. It does not bound:
 
 - **Spend.** `spend.py` reports and exits non-zero; nothing interrupts. The cap
   is enforced by treating that exit code as a stop signal. The hard backstop is
-  OpenRouter's own limit on the lab-bot key, not anything in this repo — and
-  that key is shared with every other agent capable of unsupervised runs. As of
-  this writing the key reports a $20 limit with ~$19.24 remaining, which is the 
-  point: an overrun cannot run away, but it comes out of the other agents' 
-  budget until the limit resets.
+  OpenRouter's own limit on the shared lab-bot key, not anything in this repo:
+  an overrun cannot run away, but it comes out of the other agents' budget.
 - **Mail.** `notify-jef` → `~/outbox` → agentd is a real egress path out of
   the container. agentd validates and rate-limits, but once a message is in
   the outbox nothing inside the container can recall it: keep it to what the
@@ -260,8 +250,10 @@ The container bounds the *filesystem* and the *credentials*. It does not bound:
 
 ## Git
 
-- Remote is the private repo `jefwagner/pixel-world`; pushes use the agent PAT
-  (see Containment), not the personal SSH key.
+- Remote is the **public** repo `jefwagner/pixel-world`: everything committed
+  and pushed is published, including `notes/`. Never commit secrets, private
+  hostnames, or images without a row in `ASSETS.md`.
+- Pushes use the agent PAT (see Containment), not the personal SSH key.
 - Commit identity is from the user. Commit style: short summary line + longer
   body.
 - Git-flow: `dev` active, `main` holds releases. Solo dev — the only branches

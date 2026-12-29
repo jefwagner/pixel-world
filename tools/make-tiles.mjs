@@ -1,0 +1,22 @@
+// Write the demo's tile sheets and manifest to www/assets/basic/.
+//
+// Run with: node tools/make-tiles.mjs
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+import { PATTERNS, buildTileset, encodePng } from './tileset.mjs';
+
+const NAME = 'basic';
+const outDir = new URL(`../www/assets/${NAME}/`, import.meta.url);
+
+const { manifest, sheets } = buildTileset(NAME, PATTERNS);
+
+mkdirSync(outDir, { recursive: true });
+for (const { name, file } of manifest.spritesheets) {
+  writeFileSync(new URL(file, outDir), encodePng(sheets[name]));
+}
+writeFileSync(
+  new URL(`${NAME}.json`, outDir),
+  `${JSON.stringify(manifest, null, 2)}\n`,
+);
+console.log(`wrote ${Object.keys(manifest.tiles).length} tiles to ${outDir.pathname}`);

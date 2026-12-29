@@ -15,8 +15,8 @@ quad rendered into a 180×150 internal buffer, cropped to a 160×120 visible
 window and presented at 4× integer scale with nearest-neighbour filtering. The
 camera steps through the eight `VIEWS` with `V`, snapping each frame to the
 Ch3 constraint grid and sliding the crop window by the sub-pixel remainder.
-The scene pass samples the pre-authored flower spritesheets 1:1 for the current
-view; `T` cycles the 16 variants. `window.snapshot()` reads the internal buffer
+The scene pass samples the per-view tile spritesheets 1:1 for the current view;
+`T` cycles the five tiles. `window.snapshot()` reads the internal buffer
 back as a pixel fingerprint, and `verifyTile()` compares the rendered cell with
 the authored manifest cell.
 
@@ -41,7 +41,7 @@ directory. `www/` is that mount point. The result is one stable URL per
 project:
 
 ```
-https://desktop.taildd9c37.ts.net/pixelworld/
+https://<tailnet-host>/pixelworld/
 ```
 
 This is reachable from the Chromebook, so edits get validated in a real
@@ -66,15 +66,15 @@ The pure halves of the renderer run under Node's built-in test runner — there 
 no npm project:
 
 ```bash
-node --test www/projection.test.mjs www/snapshotPixels.test.mjs www/tiles.test.mjs
+node --test www/projection.test.mjs www/snapshotPixels.test.mjs www/tiles.test.mjs tools/tileset.test.mjs
 ```
 
 The GPU half cannot run in Node, so it is verified in the browser instead: open
 the demo and run `(await snapshot()).hash` in the console, then compare it with
-the baseline recorded alongside the change (currently in `todo.md`). That is a
+the baseline in `notes/snapshot-baselines.md`. That is a
 real pixel diff rather than an eyeball judgement. `await verifyTile()` goes
 further: it compares the rendered tile cell with the authored manifest cell for
-the current view. `await verifyAllTiles()` checks all 16 variants at the current
+the current view. `await verifyAllTiles()` checks every tile at the current
 view.
 
 ## Layout
@@ -91,8 +91,12 @@ it is exposed over HTTP.
 | `www/tiles.mjs` | pure manifest, view-cell and UV-to-texel helpers (Node-testable) |
 | `www/projection.test.mjs`, `www/snapshotPixels.test.mjs`, `www/tiles.test.mjs` | `node --test` suites for the pure modules |
 | `www/shader.wgsl` | vertex + fragment shaders |
-| `www/assets/flowers/` | authored cardinal/diagonal spritesheets + `flowers.json` manifest |
-| `notes/flowers-output-format.md` | the flower generator's output contract |
+| `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
+| `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
+| `tools/tileset.test.mjs` | `node --test` suite for the generator |
+| `notes/tile-sheet-format.md` | the spritesheet and manifest format |
+| `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
+| `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
 | `ROADMAP.md` | learning-session roadmap and current state |
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
 | `backlog.md` | persistent idea parking lot |
@@ -151,17 +155,16 @@ The container is the security boundary, and it is worth knowing what it does:
 | `ssh`, `scp`, `sftp`, `ssh-agent`, `rsync` | with no ssh binary, git has **no SSH transport at all** and cannot fall back to the key |
 | other repos' PATs | the git credential is the pixel-world PAT alone, mounted read-only |
 | `msmtp`, `~/.msmtprc` | mail goes out only via `notify-jef` → `~/outbox` → agentd on the host, which holds the mail config and recipient |
-| `~/.aws`, `~/.azure`, host tool dir, the rest of `~/.config/lab-bot` | — |
+| `~/.aws`, `~/.azure`, host tool dir, the rest of the lab-bot config | — |
 | write access to `~/tools/llm-instructions/` | the agent cannot edit the rules it is working under |
 
 Three credentials are present: the pixel-world PAT for git, the lab-bot
-OpenRouter key (`~/.config/lab-bot/pi-auth.json`) that pi's model calls go out
-on, and the Claude Code login, kept in the named Docker volume
-`pixel-world-claude-config` rather than the host `~/.claude` (run `claude` once
-and sign in; `docker volume rm pixel-world-claude-config` discards it). The
-OpenRouter key is agent-scoped — **every agent capable of unsupervised runs
-shares it**, and its spend limit lives at OpenRouter, not here, so an overrun
-eats the other agents' budget rather than running unbounded.
+OpenRouter key that pi's model calls go out on, and the Claude Code login, kept
+in the named Docker volume `pixel-world-claude-config` rather than the host
+`~/.claude` (run `claude` once and sign in; `docker volume rm
+pixel-world-claude-config` discards it). **Every agent capable of unsupervised
+runs shares the OpenRouter key.** Its spend limit lives at OpenRouter, so an
+overrun eats the other agents' budget rather than running unbounded.
 
 Plus `--cap-drop=ALL` and `--security-opt=no-new-privileges`.
 
@@ -180,9 +183,8 @@ reasoning is written out in comments in `.devcontainer/devcontainer.json` and
 
 Agent sessions push as **`jefwagner` using a fine-grained PAT scoped to this
 repository only** — never your SSH key, which the container does not have. See
-`tools/llm-instructions/pat-setup.md` for the full procedure; the token lives at
-`~/.config/jef/pixel-world-pat` (mode 600, outside the repo) and is bind-mounted
-in read-only. `jefscad` gets its own token.
+`tools/llm-instructions/pat-setup.md` for the full procedure. The token lives
+outside the repo and is bind-mounted in read-only.
 
 If a token is ever exposed, revoke it in GitHub settings and create a
 replacement — the agent cannot regenerate one.
@@ -190,13 +192,14 @@ replacement — the agent cannot regenerate one.
 ## Verifying containment
 
 These were run against the built image and all pass. Re-run them after changing
-the devcontainer:
+the devcontainer. First set `PAT_FILE` to the token's full path on the host (see
+`pat-setup.md`):
 
 ```bash
 devcontainer build --workspace-folder .
 docker run --rm -u vscode -e HOME=/home/vscode \
   -v "$PWD:/workspace" \
-  -v ~/.config/jef/pixel-world-pat:/home/vscode/.config/jef/pixel-world-pat:ro \
+  -v "$PAT_FILE:/home/vscode/${PAT_FILE#$HOME/}:ro" -e PAT_REL="${PAT_FILE#$HOME/}" \
   -v ~/tools/spend.py:/home/vscode/tools/spend.py:ro \
   -v ~/tools/agent-kit/instructions:/home/vscode/tools/llm-instructions:ro \
   -v ~/tools/bin-container:/home/vscode/tools/bin-container:ro \
@@ -205,7 +208,7 @@ docker run --rm -u vscode -e HOME=/home/vscode \
   $(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^vsc-pixel-world' | head -1) \
   bash -lc 'echo "ssh: $(command -v ssh || echo ABSENT)"
             echo "key: $(test -e ~/.ssh && echo PRESENT || echo ABSENT)"
-            echo "pat: $(ls ~/.config/jef/)"
+            echo "pat: $(ls "$(dirname "$HOME/$PAT_REL")")"
             echo "ro:  $(touch ~/tools/llm-instructions/CANARY 2>/dev/null && echo WRITABLE || echo read-only)"
             echo "mail: $(command -v msmtp || echo ABSENT)"
             echo "notify: $(~/tools/bin-container/notify-jef --help >/dev/null 2>&1 && echo ok || echo BROKEN)"
@@ -219,7 +222,7 @@ And separately, on the host, that the token is scoped as intended — this check
 is independent of any git remote, which is what makes it trustworthy:
 
 ```bash
-T=$(cat ~/.config/jef/pixel-world-pat)
+T=$(cat "$PAT_FILE")
 for r in pixel-world wiki; do
   printf "%-12s " "$r"
   curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $T" \
@@ -232,3 +235,8 @@ done
 > whatever credentials the wiki's own remote is configured with — which is your
 > SSH key, not the token — so it tests nothing about the token. This is exactly
 > the trap that made an early version of this check report a false failure.
+
+## License
+
+The code is under the MIT license (`LICENSE`). `ASSETS.md` lists the source and
+license of every image.

@@ -1,4 +1,4 @@
-// Pure helpers for the authored flower spritesheets.
+// Pure helpers for the authored tile spritesheets.
 //
 // Deliberately free of WebGPU and DOM calls so Node can import this module and
 // unit-test it (`node --test`). The runtime loader in demo.js fetches the

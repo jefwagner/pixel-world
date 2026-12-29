@@ -276,7 +276,7 @@ export function snapCamera(view, target) {
  *
  * The multiply order and the trailing ftz pass over the result are both
  * load-bearing for texel-exactness — they are what the snapshot fingerprint
- * in todo.md pins down. Do not reassociate this arithmetic.
+ * in notes/snapshot-baselines.md pins down. Do not reassociate this arithmetic.
  *
  * @param {CameraView} view
  * @returns {Float32Array} column-major 4x4
