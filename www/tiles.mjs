@@ -11,6 +11,9 @@ export const COMPASS_VIEWS = Object.freeze([
   'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW',
 ]);
 
+// The cells of a wall; wallCell() in walls.mjs picks one for a view.
+const WALL_CELLS = Object.freeze(['front', 'left', 'right']);
+
 const DEGREES_PER_VIEW = 45;
 const FULL_TURN = 360;
 
@@ -118,7 +121,7 @@ export function validateManifest(manifest) {
     throw new Error('manifest must be an object');
   }
 
-  if (manifest.version !== 1) {
+  if (manifest.version !== 2) {
     throw new Error(`unsupported manifest version: ${manifest.version}`);
   }
 
@@ -161,34 +164,46 @@ export function validateManifest(manifest) {
     }
 
     for (const viewName of COMPASS_VIEWS) {
-      const rect = tile[viewName];
-      if (!rect || typeof rect !== 'object') {
+      if (!tile[viewName]) {
         throw new Error(`tile ${tileName} is missing view ${viewName}`);
       }
-      if (typeof rect.sheet !== 'string' || !sheets.has(rect.sheet)) {
-        throw new Error(
-          `tile ${tileName}/${viewName} references unknown spritesheet: ${rect.sheet}`,
-        );
-      }
-      if (
-        !isNonNegativeInteger(rect.x) ||
-        !isNonNegativeInteger(rect.y) ||
-        !isPositiveInteger(rect.width) ||
-        !isPositiveInteger(rect.height)
-      ) {
-        throw new Error(`tile ${tileName}/${viewName} has an invalid rect`);
-      }
+      validateCell(tile[viewName], `tile ${tileName}/${viewName}`, sheets);
+    }
+  }
 
-      const sheet = sheets.get(rect.sheet);
-      if (rect.x + rect.width > sheet.width || rect.y + rect.height > sheet.height) {
-        throw new Error(
-          `tile ${tileName}/${viewName} is outside sheet ${rect.sheet}`,
-        );
+  // May be empty, for a floor-only set.
+  if (!manifest.walls || typeof manifest.walls !== 'object' || Array.isArray(manifest.walls)) {
+    throw new Error('manifest.walls must be an object');
+  }
+  for (const [wallName, wall] of Object.entries(manifest.walls)) {
+    for (const cell of WALL_CELLS) {
+      if (!wall?.[cell]) {
+        throw new Error(`wall ${wallName} is missing ${cell}`);
       }
+      validateCell(wall[cell], `wall ${wallName}/${cell}`, sheets);
     }
   }
 
   return manifest;
+}
+
+// Check that a cell is a whole-pixel rectangle inside a known sheet.
+function validateCell(rect, label, sheets) {
+  const sheet = sheets.get(rect.sheet);
+  if (!sheet) {
+    throw new Error(`${label} references unknown spritesheet: ${rect.sheet}`);
+  }
+  if (
+    !isNonNegativeInteger(rect.x) ||
+    !isNonNegativeInteger(rect.y) ||
+    !isPositiveInteger(rect.width) ||
+    !isPositiveInteger(rect.height)
+  ) {
+    throw new Error(`${label} has an invalid rect`);
+  }
+  if (rect.x + rect.width > sheet.width || rect.y + rect.height > sheet.height) {
+    throw new Error(`${label} is outside sheet ${rect.sheet}`);
+  }
 }
 
 /**
@@ -205,6 +220,16 @@ export function tileNames(manifest) {
     throw new Error('manifest has no tiles');
   }
   return names.sort();
+}
+
+/**
+ * Sorted wall names from a validated manifest. Empty for a floor-only set.
+ *
+ * @param {object} manifest
+ * @returns {string[]}
+ */
+export function wallNames(manifest) {
+  return Object.keys(manifest.walls).sort();
 }
 
 /**

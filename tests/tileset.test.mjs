@@ -11,7 +11,10 @@ import {
 import {
   COMPASS_VIEWS, cellTransform, validateManifest, viewNameForAzimuth,
 } from '../www/tiles.mjs';
-import { PATTERNS, buildTileset, encodePng, squarePoint } from '../tools/tileset.mjs';
+import { wallCellTransform } from '../www/walls.mjs';
+import {
+  PATTERNS, WALL_PATTERNS, buildTileset, encodePng, squarePoint, wallPoint,
+} from '../tools/tileset.mjs';
 
 const CARDINALS = ['N', 'E', 'S', 'W'];
 const DIAGONALS = ['NE', 'SE', 'SW', 'NW'];
@@ -131,7 +134,7 @@ test('the orientation bars sit on the expected sides in all eight views', () => 
     yellow: ([r, g, b]) => r > 180 && g > 160 && b < 100,
   };
 
-  const { manifest, sheets } = buildTileset('basic', PATTERNS);
+  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   for (const viewName of COMPASS_VIEWS) {
     const rect = manifest.tiles.orientation[viewName];
     Object.entries(isBar).forEach(([colour, matches], bar) => {
@@ -155,14 +158,15 @@ test('the orientation bars sit on the expected sides in all eight views', () => 
 
 // --- buildTileset ------------------------------------------------------
 
-test('buildTileset makes a valid version 1 manifest and matching sheets', () => {
-  const { manifest, sheets } = buildTileset('basic', PATTERNS);
+test('buildTileset makes a valid version 2 manifest and matching sheets', () => {
+  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   const count = Object.keys(PATTERNS).length;
 
   validateManifest(manifest);
   assert.deepEqual(manifest.spritesheets, [
     { name: 'cardinal', file: 'basic.cardinal.png', width: 56, height: 7 * count },
     { name: 'diagonal', file: 'basic.diagonal.png', width: 80, height: 9 * count },
+    { name: 'walls', file: 'basic.walls.png', width: 34, height: 32 },
   ]);
   for (const { name, width, height } of manifest.spritesheets) {
     assert.equal(sheets[name].width, width);
@@ -174,7 +178,7 @@ test('buildTileset makes a valid version 1 manifest and matching sheets', () => 
 test('buildTileset orders rows by tile name, not input order', () => {
   const red = () => [255, 0, 0];
   const blue = () => [0, 0, 255];
-  const { manifest, sheets } = buildTileset('x', { b: blue, a: red });
+  const { manifest, sheets } = buildTileset('x', { b: blue, a: red }, {});
 
   assert.deepEqual(Object.keys(manifest.tiles), ['a', 'b']);
   assert.equal(manifest.tiles.a.N.y, 0);
@@ -185,7 +189,7 @@ test('buildTileset orders rows by tile name, not input order', () => {
 });
 
 test('every texel is opaque and not black, or fully zero', () => {
-  const { sheets } = buildTileset('basic', PATTERNS);
+  const { sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   for (const [name, { data }] of Object.entries(sheets)) {
     for (let i = 0; i < data.length; i += 4) {
       const [r, g, b, a] = data.subarray(i, i + 4);
@@ -193,6 +197,71 @@ test('every texel is opaque and not black, or fully zero', () => {
       assert.ok(ok, `${name} texel ${i / 4}: ${r},${g},${b},${a}`);
     }
   }
+});
+
+// --- walls -------------------------------------------------------------
+
+test('wallPoint inverts the wall transform', () => {
+  const expected = { front: 168, left: 120, right: 120 };
+  for (const [cell, count] of Object.entries(expected)) {
+    const m = wallCellTransform(cell);
+    let inside = 0;
+    for (let y = 0; y < m.height; y++) {
+      for (let x = 0; x < m.width; x++) {
+        const point = wallPoint(cell, x, y);
+        if (!point) continue;
+        inside++;
+        const { s, t } = point;
+        assert.ok(Math.abs(m.m00 * s + m.m01 * t + m.offsetX - (x + 0.5)) < 1e-9);
+        assert.ok(Math.abs(m.m10 * s + m.m11 * t + m.offsetY - (y + 0.5)) < 1e-9);
+      }
+    }
+    assert.equal(inside, count, cell);
+  }
+});
+
+test('the orientation wall has each bar at the expected texel', () => {
+  const top = [220, 50, 47, 255], right = [70, 180, 80, 255];
+  const bottom = [60, 110, 230, 255], left = [240, 205, 60, 255];
+  const expected = {
+    front: [[7, 0, top], [13, 6, right], [7, 11, bottom], [0, 6, left]],
+    left:  [[5, 2, top], [9, 10, right], [5, 13, bottom], [0, 6, left]],
+    right: [[5, 2, top], [9, 6, right], [5, 13, bottom], [0, 10, left]],
+  };
+  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+  for (const [cell, marks] of Object.entries(expected)) {
+    const rect = manifest.walls.orientation[cell];
+    for (const [x, y, colour] of marks) {
+      assert.deepEqual(
+        texelAt(sheets.walls, rect.x + x, rect.y + y), colour, `${cell} ${x},${y}`,
+      );
+    }
+  }
+});
+
+test('brick courses continue when levels are stacked', () => {
+  // The bond repeats every two courses, so a level must hold whole repeats.
+  for (let row = 0; row < 6; row++) {
+    for (let column = 0; column < 14; column++) {
+      const s = (column + 0.5) / 14;
+      const t = (row + 0.5) / 12;
+      assert.deepEqual(
+        WALL_PATTERNS.brick(s, t), WALL_PATTERNS.brick(s, t + 0.5), `${column},${row}`,
+      );
+    }
+  }
+});
+
+test('buildTileset puts walls in name order, one row each', () => {
+  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+  assert.deepEqual(Object.keys(manifest.walls), ['brick', 'orientation']);
+  const cells = (y) => ({
+    front: { sheet: 'walls', x: 0, y, width: 14, height: 12 },
+    left: { sheet: 'walls', x: 14, y, width: 10, height: 16 },
+    right: { sheet: 'walls', x: 24, y, width: 10, height: 16 },
+  });
+  assert.deepEqual(manifest.walls.brick, cells(0));
+  assert.deepEqual(manifest.walls.orientation, cells(16));
 });
 
 // --- encodePng ---------------------------------------------------------
@@ -209,12 +278,12 @@ test('encodePng round-trips an image', () => {
 // --- committed files ---------------------------------------------------
 
 test('the committed manifest matches a fresh build', () => {
-  const { manifest } = buildTileset('basic', PATTERNS);
+  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   assert.deepEqual(JSON.parse(committed('basic.json')), manifest);
 });
 
 test('the committed sheets match a fresh build', () => {
-  const { sheets } = buildTileset('basic', PATTERNS);
+  const { sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   for (const [name, image] of Object.entries(sheets)) {
     assert.deepEqual(decodePng(committed(`basic.${name}.png`)), image, name);
   }

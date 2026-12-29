@@ -4,12 +4,12 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-import { PATTERNS, buildTileset, encodePng } from './tileset.mjs';
+import { PATTERNS, WALL_PATTERNS, buildTileset, encodePng } from './tileset.mjs';
 
 const NAME = 'basic';
 const outDir = new URL(`../www/assets/${NAME}/`, import.meta.url);
 
-const { manifest, sheets } = buildTileset(NAME, PATTERNS);
+const { manifest, sheets } = buildTileset(NAME, PATTERNS, WALL_PATTERNS);
 
 mkdirSync(outDir, { recursive: true });
 for (const { name, file } of manifest.spritesheets) {
@@ -19,4 +19,7 @@ writeFileSync(
   new URL(`${NAME}.json`, outDir),
   `${JSON.stringify(manifest, null, 2)}\n`,
 );
-console.log(`wrote ${Object.keys(manifest.tiles).length} tiles to ${outDir.pathname}`);
+console.log(
+  `wrote ${Object.keys(manifest.tiles).length} tiles and ` +
+  `${Object.keys(manifest.walls).length} walls to ${outDir.pathname}`,
+);

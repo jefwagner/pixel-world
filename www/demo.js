@@ -5,7 +5,9 @@
 //   projection.mjs     - pure projection constants and matrix maths (no GPU)
 //   snapshotPixels.mjs - pure pixel helpers for readback (no GPU)
 //   tiles.mjs          - manifest, view-cell and UV-transform helpers (no GPU)
-//   floor.mjs          - floor layouts, instances, predicted frame (no GPU)
+//   floor.mjs          - floor layouts and instances (no GPU)
+//   walls.mjs          - wall geometry, cells and instances (no GPU)
+//   scene.mjs          - the scenes and their predicted frame (no GPU)
 //   demo.js            - this file: WebGPU setup, per-frame encoding, loop
 //
 // The split exists so the pure modules can be unit-tested with `node --test`,
@@ -42,16 +44,34 @@ import {
   tileNames,
   validateManifest,
   viewNameForAzimuth,
+  wallNames,
 } from './tiles.mjs';
 
 import {
   FLOOR_SIZE,
   INSTANCE_FLOATS,
-  composeFloor,
   floorInstances,
   floorLayouts,
   tileRects,
 } from './floor.mjs';
+
+import {
+  LEVEL_HEIGHT,
+  WALL_INSTANCE_FLOATS,
+  wallCells,
+  wallInstances,
+} from './walls.mjs';
+
+import { SCENES, composeScene, sceneSurfaces } from './scene.mjs';
+
+// Nearer means a larger depth in our camera matrix, so the depth buffer clears
+// to 0 and keeps the greater value.
+const DEPTH_FORMAT = 'depth24plus';
+const DEPTH_STATE = {
+  format: DEPTH_FORMAT,
+  depthWriteEnabled: true,
+  depthCompare: 'greater',
+};
 
 // All mutable renderer state, in one object. cameraView is read by the scene
 // pass on every frame, so changing it here takes effect on the next frame
@@ -63,16 +83,21 @@ const state = {
 
   sceneTexture: null,
   sceneTextureView: null,
+  depthTextureView: null,
   scene: null,
+  walls: null,
   present: null,
   manifest: null,
-  sheets: null, // the sheets' pixels, for composeFloor()
+  sheets: null, // the sheets' pixels, for composeScene()
   tileNames: null,
+  wallNames: null,
 
-  // The floor layouts, and which one is in the instance buffer. Change it
-  // through setLayout().
+  // Which of SCENES stands on which floor layout, and the surfaces they make.
+  // Change them through setScene().
   layouts: null,
   layoutIndex: 0,
+  sceneIndex: 0,
+  surfaces: null,
 
   // Continuous camera target in world space. The camera itself is snapped
   // each frame; this target stays continuous so the crop absorbs the
@@ -175,18 +200,18 @@ async function snapshot({ window: visibleWindow = false } = {}) {
 // every frame would bury the console.
 window.snapshot = snapshot;
 
-// Compare the whole scene buffer with the frame composeFloor() predicts, for
-// the current layout and view. Colours only: alpha isn't part of the picture.
+// Compare the whole scene buffer with the frame composeScene() predicts, for
+// the current scene, layout and view. Colours only: alpha isn't part of the
+// picture.
 //
-// @returns {Promise<{ok: boolean, viewName: string, layout: string,
-//                    differing: number, first: {x: number, y: number}|null}>}
-async function verifyFloor() {
+// @returns {Promise<{ok: boolean, viewName: string, scene: string,
+//                    layout: string, differing: number,
+//                    first: {x: number, y: number}|null}>}
+async function verifyScene() {
   // Let the loop render the current state before copying the buffer.
   await new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-  const layout = state.layouts[state.layoutIndex];
-  const expected = composeFloor({ ...state, layout });
-
+  const expected = composeScene(state);
   const snap = await snapshotBuffer(
     state.device, state.sceneTexture, BUFFER_WIDTH, BUFFER_HEIGHT, state.format,
   );
@@ -197,38 +222,42 @@ async function verifyFloor() {
   const result = {
     ok: count === 0,
     viewName: viewNameForAzimuth(state.cameraView.azimuth),
-    layout: layout.name,
+    scene: SCENES[state.sceneIndex].name,
+    layout: state.layouts[state.layoutIndex].name,
     differing: count,
     first,
   };
   console.log(
-    `[verifyFloor] ${result.ok ? 'ok' : 'FAIL'} view=${result.viewName} ` +
-    `layout=${result.layout} differing=${count}` +
+    `[verifyScene] ${result.ok ? 'ok' : 'FAIL'} view=${result.viewName} ` +
+    `scene=${result.scene} layout=${result.layout} differing=${count}` +
     (first ? ` first=${first.x},${first.y}` : ''),
   );
   return result;
 }
-window.verifyFloor = verifyFloor;
+window.verifyScene = verifyScene;
 
-// Verify every layout in every view, then restore the current ones.
-async function verifyAllFloors() {
-  const { layoutIndex, viewIndex } = state;
+// Verify every scene on every layout in every view, then restore the current
+// ones.
+async function verifyAllScenes() {
+  const { sceneIndex, layoutIndex, viewIndex } = state;
   const results = [];
   for (let view = 0; view < VIEWS.length; view++) {
     state.viewIndex = view;
-    for (let layout = 0; layout < state.layouts.length; layout++) {
-      setLayout(layout);
-      results.push(await verifyFloor());
+    for (let scene = 0; scene < SCENES.length; scene++) {
+      for (let layout = 0; layout < state.layouts.length; layout++) {
+        setScene(scene, layout);
+        results.push(await verifyScene());
+      }
     }
   }
   state.viewIndex = viewIndex;
-  setLayout(layoutIndex);
+  setScene(sceneIndex, layoutIndex);
 
   const passed = results.filter(({ ok }) => ok).length;
-  console.log(`[verifyAllFloors] ${passed}/${results.length} ok`);
+  console.log(`[verifyAllScenes] ${passed}/${results.length} ok`);
   return results;
 }
-window.verifyAllFloors = verifyAllFloors;
+window.verifyAllScenes = verifyAllScenes;
 
 // Get a handle to the gpu adaptor and device
 // - early exit with error message is missing
@@ -262,7 +291,7 @@ async function initGPU() {
 //
 // @param {GPUDevice} device
 // @returns {Promise<{manifest: object, cardinalBitmap: ImageBitmap,
-//                    diagonalBitmap: ImageBitmap,
+//                    diagonalBitmap: ImageBitmap, wallsBitmap: ImageBitmap,
 //                    shaderModule: GPUShaderModule}>}
 async function createAssets(device) {
   console.log("Loading tile manifest");
@@ -283,9 +312,10 @@ async function createAssets(device) {
   };
 
   console.log("Loading spritesheets");
-  const [cardinalBitmap, diagonalBitmap] = await Promise.all([
+  const [cardinalBitmap, diagonalBitmap, wallsBitmap] = await Promise.all([
     loadSheet('cardinal'),
     loadSheet('diagonal'),
+    loadSheet('walls'),
   ]);
 
   console.log("Loading shader");
@@ -294,7 +324,7 @@ async function createAssets(device) {
   const shaderModule = device.createShaderModule({ code: shaderCode });
   console.log("...shader compiled successfully");
 
-  return { manifest, cardinalBitmap, diagonalBitmap, shaderModule };
+  return { manifest, cardinalBitmap, diagonalBitmap, wallsBitmap, shaderModule };
 }
 
 // The internal low-res render target. Larger than the visible window in both
@@ -315,7 +345,7 @@ function createSceneTexture(device, format) {
   });
 }
 
-// Read a spritesheet's pixels back as RGBA, for composeFloor().
+// Read a spritesheet's pixels back as RGBA, for composeScene().
 function readPixels(bitmap) {
   const { width, height } = bitmap;
   const context2d = new OffscreenCanvas(width, height).getContext('2d');
@@ -350,8 +380,9 @@ function createImageTexture(device, imageBitmap) {
 //          shaderModule: GPUShaderModule}} assets
 // @param {string} format
 // @param {number} tileCount  number of tile types
+// @param {number} maxFloors  most floor and roof tiles in any scene
 // @returns {object} scene resources consumed by renderFrame
-function createSceneResources(device, assets, format, tileCount) {
+function createSceneResources(device, assets, format, tileCount, maxFloors) {
   const { cardinalBitmap, diagonalBitmap, shaderModule } = assets;
 
   // Create the vertex array
@@ -387,11 +418,10 @@ function createSceneResources(device, assets, format, tileCount) {
   });
   device.queue.writeBuffer(indexBuffer, 0, indices);
 
-  // One entry per floor tile, filled by setLayout(). It doesn't depend on the
-  // view, so turning the camera leaves it alone.
-  const instanceCount = FLOOR_SIZE * FLOOR_SIZE;
+  // One entry per floor or roof tile, filled by setScene(). It doesn't depend
+  // on the view, so turning the camera leaves it alone.
   const instanceBuffer = device.createBuffer({
-    size: instanceCount * INSTANCE_FLOATS * 4,
+    size: maxFloors * INSTANCE_FLOATS * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
 
@@ -495,13 +525,13 @@ function createSceneResources(device, assets, format, tileCount) {
           },
         ]
       }, {
-        arrayStride: INSTANCE_FLOATS * 4, // x, z, tile number
+        arrayStride: INSTANCE_FLOATS * 4, // x, height, z, tile number
         stepMode: 'instance',
         attributes: [
           {
             shaderLocation: 2,
             offset: 0,
-            format: 'float32x3',
+            format: 'float32x4',
           },
         ]
       }]
@@ -511,6 +541,7 @@ function createSceneResources(device, assets, format, tileCount) {
       entryPoint: 'fs_scene',
       targets: [{ format: format }],
     },
+    depthStencil: DEPTH_STATE,
     primitive: {
       topology: 'triangle-list',
       frontFace: 'ccw',
@@ -523,13 +554,112 @@ function createSceneResources(device, assets, format, tileCount) {
     indexBuffer,
     indexCount: indices.length,
     instanceBuffer,
-    instanceCount,
+    instanceCount: 0, // set by setScene()
     cameraBuffer,
     paramsBuffer,
     rectsBuffer,
     pipeline: scenePipeline,
     bindGroup: sceneBindGroup,
     sampler,
+  };
+}
+
+// Buffers, texture, bind group and pipeline for the walls, which are a second
+// instanced draw in the scene pass.
+//
+// @param {GPUDevice} device
+// @param {{wallsBitmap: ImageBitmap, shaderModule: GPUShaderModule}} assets
+// @param {string} format
+// @param {object} scene      shares its camera, sampler and index buffer
+// @param {number} wallCount  number of wall types
+// @param {number} maxWalls   most walls in any scene
+// @returns {object} wall resources consumed by renderFrame
+function createWallResources(device, assets, format, scene, wallCount, maxWalls) {
+  const { wallsBitmap, shaderModule } = assets;
+
+  // s, t, height below the top edge. In the same order as the floor quad's
+  // corners, so the index buffer is shared: lower left, lower right, upper
+  // right, upper left.
+  const vertices = new Float32Array([
+    0, 1, LEVEL_HEIGHT,
+    1, 1, LEVEL_HEIGHT,
+    1, 0, 0,
+    0, 0, 0,
+  ]);
+  const vertexBuffer = device.createBuffer({
+    size: vertices.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(vertexBuffer, 0, vertices);
+
+  // Filled by setScene(), whatever the view.
+  const instanceBuffer = device.createBuffer({
+    size: maxWalls * WALL_INSTANCE_FLOATS * 4,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  // Rewritten every frame for the current view.
+  const cellsBuffer = device.createBuffer({
+    size: wallCount * 4 * 12 * 4, // four faces of 12 floats per wall
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+
+  const bindGroupLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+      {
+        binding: 3,
+        visibility: GPUShaderStage.VERTEX,
+        buffer: { type: 'read-only-storage' },
+      },
+    ],
+  });
+  const bindGroup = device.createBindGroup({
+    layout: bindGroupLayout,
+    entries: [
+      { binding: 0, resource: { buffer: scene.cameraBuffer } },
+      { binding: 1, resource: scene.sampler },
+      { binding: 2, resource: createImageTexture(device, wallsBitmap).createView() },
+      { binding: 3, resource: { buffer: cellsBuffer } },
+    ],
+  });
+
+  const pipeline = device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] }),
+    vertex: {
+      module: shaderModule,
+      entryPoint: 'vs_wall',
+      buffers: [{
+        arrayStride: 3 * 4,
+        attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }],
+      }, {
+        arrayStride: WALL_INSTANCE_FLOATS * 4,
+        stepMode: 'instance',
+        attributes: [
+          { shaderLocation: 1, offset: 0, format: 'float32x3' },     // corner
+          { shaderLocation: 2, offset: 3 * 4, format: 'float32x2' }, // right
+          { shaderLocation: 3, offset: 5 * 4, format: 'float32' },   // cell index
+        ],
+      }],
+    },
+    fragment: {
+      module: shaderModule,
+      entryPoint: 'fs_wall',
+      targets: [{ format }],
+    },
+    depthStencil: DEPTH_STATE,
+    // Culling hides the walls that face away from the camera.
+    primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode: 'back' },
+  });
+
+  return {
+    vertexBuffer,
+    instanceBuffer,
+    instanceCount: 0, // set by setScene()
+    cellsBuffer,
+    pipeline,
+    bindGroup,
   };
 }
 
@@ -603,13 +733,20 @@ function createPresentResources(device, assets, format, sceneTextureView, sample
   };
 }
 
-// Select a floor layout and upload its instances. This is the only write to
-// the instance buffer.
-function setLayout(index) {
-  state.layoutIndex = index;
-  state.device.queue.writeBuffer(
-    state.scene.instanceBuffer, 0, floorInstances(state.layouts[index]),
+// Select a scene and a floor layout, and upload their instances. This is the
+// only write to the instance buffers.
+function setScene(sceneIndex, layoutIndex) {
+  state.sceneIndex = sceneIndex;
+  state.layoutIndex = layoutIndex;
+  state.surfaces = sceneSurfaces(
+    SCENES[sceneIndex].blocks, state.layouts[layoutIndex], state.tileNames,
   );
+  const { floors, walls } = state.surfaces;
+  const { queue } = state.device;
+  queue.writeBuffer(state.scene.instanceBuffer, 0, floorInstances(floors));
+  queue.writeBuffer(state.walls.instanceBuffer, 0, wallInstances(walls, state.wallNames));
+  state.scene.instanceCount = floors.length;
+  state.walls.instanceCount = walls.length;
 }
 
 // Encode and submit exactly one frame: the scene pass into the internal
@@ -630,6 +767,9 @@ function renderFrame() {
   state.device.queue.writeBuffer(state.scene.rectsBuffer, 0, tileRects(
     state.manifest, state.tileNames, view.azimuth,
   ));
+  state.device.queue.writeBuffer(state.walls.cellsBuffer, 0, wallCells(
+    state.manifest, state.wallNames, view.azimuth,
+  ));
   state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
 
   // There can be no async calls between getting the canvas texture and
@@ -645,7 +785,13 @@ function renderFrame() {
       clearValue: { r: 0, g: 0, b: 0, a: 1 },
       loadOp: 'clear',
       storeOp: 'store',
-    }]
+    }],
+    depthStencilAttachment: {
+      view: state.depthTextureView,
+      depthClearValue: 0,
+      depthLoadOp: 'clear',
+      depthStoreOp: 'discard',
+    },
   });
   scenePassEncoder.setViewport(0, 0, BUFFER_WIDTH, BUFFER_HEIGHT, 0, 1);
   scenePassEncoder.setVertexBuffer(0, state.scene.vertexBuffer);
@@ -654,6 +800,13 @@ function renderFrame() {
   scenePassEncoder.setPipeline(state.scene.pipeline);
   scenePassEncoder.setBindGroup(0, state.scene.bindGroup);
   scenePassEncoder.drawIndexed(state.scene.indexCount, state.scene.instanceCount);
+
+  // The walls share the index buffer.
+  scenePassEncoder.setVertexBuffer(0, state.walls.vertexBuffer);
+  scenePassEncoder.setVertexBuffer(1, state.walls.instanceBuffer);
+  scenePassEncoder.setPipeline(state.walls.pipeline);
+  scenePassEncoder.setBindGroup(0, state.walls.bindGroup);
+  scenePassEncoder.drawIndexed(state.scene.indexCount, state.walls.instanceCount);
   scenePassEncoder.end();
 
   const presentPassEncoder = commandEncoder.beginRenderPass({
@@ -683,7 +836,7 @@ function startRenderLoop() {
 }
 
 // Debug controls. V cycles the eight views; T cycles the floor layouts;
-// S turns camera snapping off and on.
+// B cycles the scenes; S turns camera snapping off and on.
 // Arrows nudge the continuous view target (Shift = quarter step), so the camera
 // snaps at cell boundaries while the crop window slides continuously.
 function installViewDebugKeys() {
@@ -700,10 +853,16 @@ function installViewDebugKeys() {
     }
 
     if (key === 't') {
-      setLayout((state.layoutIndex + 1) % state.layouts.length);
+      setScene(state.sceneIndex, (state.layoutIndex + 1) % state.layouts.length);
       console.log(
         `[layout] index=${state.layoutIndex} name=${state.layouts[state.layoutIndex].name}`,
       );
+      return;
+    }
+
+    if (key === 'b') {
+      setScene((state.sceneIndex + 1) % SCENES.length, state.layoutIndex);
+      console.log(`[scene] index=${state.sceneIndex} name=${SCENES[state.sceneIndex].name}`);
       return;
     }
 
@@ -756,20 +915,36 @@ async function init() {
   state.sheets = {
     cardinal: readPixels(assets.cardinalBitmap),
     diagonal: readPixels(assets.diagonalBitmap),
+    walls: readPixels(assets.wallsBitmap),
   };
   state.tileNames = tileNames(state.manifest);
+  state.wallNames = wallNames(state.manifest);
   state.layouts = floorLayouts(state.tileNames);
 
   state.sceneTexture = createSceneTexture(state.device, state.format);
   state.sceneTextureView = state.sceneTexture.createView();
+  state.depthTextureView = state.device.createTexture({
+    size: [BUFFER_WIDTH, BUFFER_HEIGHT],
+    format: DEPTH_FORMAT,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  }).createView();
 
   // The scene pass owns the sampler and hands it back; the present pass
   // samples the same internal buffer with the same filter, so both bind the
   // one instance rather than creating two identical ones.
+  // The instance buffers are sized for the largest scene.
+  const everyScene = SCENES.map(({ blocks }) => (
+    sceneSurfaces(blocks, state.layouts[0], state.tileNames)
+  ));
   state.scene = createSceneResources(
     state.device, assets, state.format, state.tileNames.length,
+    Math.max(...everyScene.map(({ floors }) => floors.length)),
   );
-  setLayout(state.layouts.length - 1); // the random mix
+  state.walls = createWallResources(
+    state.device, assets, state.format, state.scene, state.wallNames.length,
+    Math.max(...everyScene.map(({ walls }) => walls.length)),
+  );
+  setScene(SCENES.length - 1, state.layouts.length - 1); // building, random mix
   state.present = createPresentResources(
     state.device, assets, state.format, state.sceneTextureView, state.scene.sampler,
   );

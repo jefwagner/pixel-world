@@ -3,20 +3,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
   FLOOR_SIZE, INSTANCE_FLOATS,
-  cellOrigin, composeFloor, floorInstances, floorLayouts, tileRects,
+  cellOrigin, floorInstances, floorLayouts, tileRects,
 } from '../www/floor.mjs';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
+import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb } from '../www/snapshotPixels.mjs';
 import {
   normaliseRect, sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth,
 } from '../www/tiles.mjs';
+import { LEVEL_HEIGHT } from '../www/walls.mjs';
 
-const { manifest, sheets } = buildTileset('basic', PATTERNS);
+const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
 const layouts = floorLayoutsOrEmpty();
 const random = layouts.at(-1);
@@ -42,8 +44,9 @@ function* snappedViews() {
   }
 }
 
-const compose = (cameraView, layout = random) => composeFloor({
-  manifest, sheets, tileNames, layout, cameraView,
+// The bare floor, with nothing standing on it.
+const compose = (cameraView, layout = random) => composeScene({
+  manifest, sheets, tileNames, surfaces: sceneSurfaces([], layout, tileNames), cameraView,
 });
 
 const pixelAt = (image, x, y) => {
@@ -127,14 +130,18 @@ test('the random layout is repeatable and uses every tile', () => {
   assert.deepEqual([...new Set(first)].sort(), [0, 1, 2, 3, 4]);
 });
 
-test('floorInstances packs x, z and the tile number', () => {
-  const instances = floorInstances(random);
+test('floorInstances packs x, height, z and the tile number', () => {
+  const block = { x: 3, z: 4, level: 0, wall: 'brick', roof: 'stone' };
+  const { floors } = sceneSurfaces([block], random, tileNames);
+  const instances = floorInstances(floors);
   assert.ok(instances instanceof Float32Array);
-  assert.equal(INSTANCE_FLOATS, 3);
-  assert.equal(instances.length, 192);
-  assert.deepEqual([...instances.subarray(0, 3)], [0, 0, random.tiles[0]]);
+  assert.equal(INSTANCE_FLOATS, 4);
+  assert.equal(instances.length, 65 * 4);
   // Tile (3, 2) is number 2 * 8 + 3 = 19.
-  assert.deepEqual([...instances.subarray(57, 60)], [3, 2, random.tiles[19]]);
+  assert.deepEqual([...instances.subarray(76, 80)], [3, 0, 2, random.tiles[19]]);
+  assert.deepEqual(
+    [...instances.subarray(256)], [3, Math.fround(LEVEL_HEIGHT), 4, tileNames.indexOf('stone')],
+  );
 });
 
 test("tileRects holds every tile's atlas rectangle for the view", () => {
@@ -188,9 +195,9 @@ test('cellOrigin steps the right way along x and z', () => {
   }
 });
 
-// --- composeFloor ------------------------------------------------------
+// --- the composed floor ------------------------------------------------------
 
-test('composeFloor has no gaps or overlaps between tiles', () => {
+test('the composed floor has no gaps or overlaps between tiles', () => {
   for (const { view, cameraView, label } of snappedViews()) {
     const image = compose(cameraView);
     let covered = 0;
@@ -217,7 +224,7 @@ test('composeFloor has no gaps or overlaps between tiles', () => {
   }
 });
 
-test('composeFloor copies cells unchanged', () => {
+test('the composed floor copies cells unchanged', () => {
   const x = 5, z = 3;
   for (const { view, cameraView, label } of snappedViews()) {
     const image = compose(cameraView);
@@ -238,13 +245,13 @@ test('composeFloor copies cells unchanged', () => {
   }
 });
 
-test("composeFloor matches a CPU version of the shader at every pixel", () => {
+test("the composed floor matches a CPU version of the shader at every pixel", () => {
   for (const { cameraView, label } of snappedViews()) {
     assertSameImage(compose(cameraView), shadeFloor(cameraView, random), label);
   }
 });
 
-test('composeFloor clips tiles outside the buffer', () => {
+test('the composed floor clips tiles outside the buffer', () => {
   for (const view of VIEWS) {
     const far = compose(placeCamera(view, [100, 0, 100]).cameraView);
     assert.ok(far.data.every((value, i) => value === (i % 4 === 3 ? 255 : 0)));

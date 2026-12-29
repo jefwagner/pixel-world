@@ -1,20 +1,19 @@
-// Pure helpers for the demo's floor: layouts, instance data, and the frame
-// the scene pass should produce.
+// Pure helpers for floor tiles: layouts, instance data, and placing whole
+// cells in a frame. Roofs are floor tiles at a higher level.
 //
 // Deliberately free of WebGPU and DOM calls so Node can import this module.
-// composeFloor() is the reference that the GPU's output is compared with, so
-// it places whole cells and never uses the UV transform the shader relies on.
 //
 // Run the tests with: node --test tests/floor.test.mjs
 
 import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
 import { normaliseRect, viewCell } from './tiles.mjs';
+import { LEVEL_HEIGHT } from './walls.mjs';
 
 // Tiles along each side of the square floor.
 export const FLOOR_SIZE = 8;
 
-// Floats per instance: x, z, tile number.
-export const INSTANCE_FLOATS = 3;
+// Floats per instance: x, height, z, tile number.
+export const INSTANCE_FLOATS = 4;
 
 // Any fixed value works; changing it changes the recorded baselines.
 const RANDOM_SEED = 1;
@@ -68,12 +67,12 @@ export function floorLayouts(tileNames) {
 /**
  * Per-instance vertex data. It doesn't depend on the view.
  *
- * @param {Layout} layout
+ * @param {{x: number, z: number, level: number, tile: number}[]} floors
  * @returns {Float32Array} INSTANCE_FLOATS values per tile
  */
-export function floorInstances(layout) {
-  return new Float32Array(layout.tiles.flatMap((tile, i) => [
-    i % FLOOR_SIZE, Math.floor(i / FLOOR_SIZE), tile,
+export function floorInstances(floors) {
+  return new Float32Array(floors.flatMap(({ x, z, level, tile }) => [
+    x, level * LEVEL_HEIGHT, z, tile,
   ]));
 }
 
@@ -102,18 +101,17 @@ export function tileRects(manifest, tileNames, azimuth) {
  * @param {{width: number, height: number}} rect  the tile's cell for the view
  * @param {number} x  tile position in the floor
  * @param {number} z
+ * @param {number} [level]  wall levels above the ground, for roofs
  * @returns {{x: number, y: number}}
  */
-export function cellOrigin(cameraView, rect, x, z) {
-  return originInFrame(createCamera(cameraView), rect, x, z);
-}
-
-// Project the tile's centre, then step back half a cell.
-function originInFrame(camera, rect, x, z) {
+export function cellOrigin(cameraView, rect, x, z, level = 0) {
+  // Project the tile's centre, then step back half a cell.
+  const camera = createCamera(cameraView);
   const centreX = x + 0.5;
+  const y = level * LEVEL_HEIGHT;
   const centreZ = z + 0.5;
-  const clipX = camera[0] * centreX + camera[8] * centreZ + camera[12];
-  const clipY = camera[1] * centreX + camera[9] * centreZ + camera[13];
+  const clipX = camera[0] * centreX + camera[4] * y + camera[8] * centreZ + camera[12];
+  const clipY = camera[1] * centreX + camera[5] * y + camera[9] * centreZ + camera[13];
   return {
     x: (clipX + 1) / 2 * BUFFER_WIDTH - rect.width / 2,
     y: (1 - clipY) / 2 * BUFFER_HEIGHT - rect.height / 2,
@@ -121,41 +119,15 @@ function originInFrame(camera, rect, x, z) {
 }
 
 /**
- * The frame the scene pass should draw: whole cells copied onto opaque black.
- * Origins are rounded to the nearest pixel, and pixels outside the buffer are
- * skipped.
+ * Copy a cell's opaque texels into a frame, skipping pixels outside it.
  *
- * @param {Object} scene
- * @param {object} scene.manifest
- * @param {{cardinal: Image, diagonal: Image}} scene.sheets
- * @param {string[]} scene.tileNames
- * @param {Layout} scene.layout
- * @param {import('./projection.mjs').CameraView} scene.cameraView
- * @returns {Image}
+ * @param {Image} sheet
+ * @param {{x: number, y: number, width: number, height: number}} rect
+ * @param {Image} frame
+ * @param {number} left  whole pixels
+ * @param {number} top
  */
-export function composeFloor({ manifest, sheets, tileNames, layout, cameraView }) {
-  const frame = {
-    width: BUFFER_WIDTH,
-    height: BUFFER_HEIGHT,
-    data: new Uint8Array(BUFFER_WIDTH * BUFFER_HEIGHT * 4),
-  };
-  for (let i = 3; i < frame.data.length; i += 4) frame.data[i] = 255;
-
-  const camera = createCamera(cameraView);
-  const cells = tileNames.map((name) => viewCell(manifest, name, cameraView.azimuth));
-
-  layout.tiles.forEach((tile, i) => {
-    const { sheet, rect } = cells[tile];
-    const origin = originInFrame(
-      camera, rect, i % FLOOR_SIZE, Math.floor(i / FLOOR_SIZE),
-    );
-    copyCell(sheets[sheet.name], rect, frame, Math.round(origin.x), Math.round(origin.y));
-  });
-  return frame;
-}
-
-// Copy a cell's opaque texels into the frame.
-function copyCell(sheet, rect, frame, left, top) {
+export function copyCell(sheet, rect, frame, left, top) {
   for (let y = 0; y < rect.height; y++) {
     for (let x = 0; x < rect.width; x++) {
       const frameX = left + x;
