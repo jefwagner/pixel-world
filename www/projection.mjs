@@ -4,7 +4,7 @@
 // unit-test it (`node --test`). The GPU half of the renderer lives in
 // demo.js; the verification half lives in snapshotPixels.mjs.
 //
-// Run the tests with: node --test www/projection.test.mjs
+// Run the tests with: node --test tests/projection.test.mjs
 
 // Visible window in pixels: what the present pass samples and what the
 // canvas shows.

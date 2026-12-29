@@ -1,4 +1,4 @@
-// Tests for the tile generator. Run with: node --test tools/tileset.test.mjs
+// Tests for the tile generator. Run with: node --test tests/tileset.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import {
 import {
   COMPASS_VIEWS, cellTransform, validateManifest, viewNameForAzimuth,
 } from '../www/tiles.mjs';
-import { PATTERNS, buildTileset, encodePng, squarePoint } from './tileset.mjs';
+import { PATTERNS, buildTileset, encodePng, squarePoint } from '../tools/tileset.mjs';
 
 const CARDINALS = ['N', 'E', 'S', 'W'];
 const DIAGONALS = ['NE', 'SE', 'SW', 'NW'];

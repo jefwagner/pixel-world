@@ -12,7 +12,7 @@ import {
   cropRgba,
   rgbBounds,
   hashRgb,
-} from "./snapshotPixels.mjs";
+} from "../www/snapshotPixels.mjs";
 
 const rgba = (r, g, b, a = 255) => [r, g, b, a];
 

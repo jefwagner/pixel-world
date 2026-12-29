@@ -28,7 +28,7 @@ import {
   DIAGONAL_ELEVATION,
   DIAGONAL_STRETCH_X,
   DIAGONAL_STRETCH_Y,
-} from "./projection.mjs";
+} from "../www/projection.mjs";
 
 // Tolerances below are sized for float32, not float64. These matrices are
 // Float32Array, so every stored value carries ~1e-7 relative rounding; the

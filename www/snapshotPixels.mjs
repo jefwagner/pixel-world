@@ -4,7 +4,7 @@
 // under `node --test` — the GPU half lives in demo.js, and the only way to
 // verify that half is to diff a real snapshot against a recorded baseline.
 //
-// Run: node --test www/snapshotPixels.test.mjs
+// Run: node --test tests/snapshotPixels.test.mjs
 
 // Matches the 256-byte alignment WebGPU requires for
 // copyTextureToBuffer's bytesPerRow.

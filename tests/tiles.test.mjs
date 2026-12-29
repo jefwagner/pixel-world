@@ -14,12 +14,12 @@ import {
   viewUvOrientation,
   orientedCellTransform,
   sceneParams,
-} from "./tiles.mjs";
+} from "../www/tiles.mjs";
 
 const AZIMUTHS = [0, 45, 90, 135, 180, 225, 270, 315];
 
 const realManifest = () => JSON.parse(
-  readFileSync(new URL("./assets/basic/basic.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../www/assets/basic/basic.json", import.meta.url), "utf8"),
 );
 
 // A minimal but structurally complete manifest, cloned per test.

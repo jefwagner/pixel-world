@@ -9,7 +9,7 @@ snapped, every pixel is right in all eight views, so the sampling maths should
 not need to change. A flat floor never has gaps, even unsnapped. What goes wrong
 unsnapped is wrong or black pixels along the seams, in diagonal views only.
 
-- [ ] **1. Move the test files out of `www/`**, so that they are no longer
+- [x] **1. Move the test files out of `www/`**, so that they are no longer
   served over HTTP.
   - All four suites go in `tests/`, including the one in `tools/`. Fix their
     imports, the "run with" comments, and the README's command and layout table.

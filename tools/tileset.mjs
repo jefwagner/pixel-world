@@ -5,7 +5,7 @@
 // tile and no source image is involved. No file access here: make-tiles.mjs
 // writes the files. The output format is in notes/tile-sheet-format.md.
 //
-// Run the tests with: node --test tools/tileset.test.mjs
+// Run the tests with: node --test tests/tileset.test.mjs
 
 import { crc32, deflateSync } from 'node:zlib';
 

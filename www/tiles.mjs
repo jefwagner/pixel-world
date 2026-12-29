@@ -5,7 +5,7 @@
 // manifest and images; this module only validates, selects cells, and computes
 // the UV-to-texel transforms.
 //
-// Run the tests with: node --test www/tiles.test.mjs
+// Run the tests with: node --test tests/tiles.test.mjs
 
 export const COMPASS_VIEWS = Object.freeze([
   'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW',

@@ -29,6 +29,8 @@ a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
   spritesheets
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
+- `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
+  with `node --test tests/*.test.mjs`
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
   (which reads the PAT) live under it; serving the root puts them on the
   network. The only local fallback is `python3 -m http.server --directory www`.

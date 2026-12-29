@@ -66,7 +66,7 @@ The pure halves of the renderer run under Node's built-in test runner — there 
 no npm project:
 
 ```bash
-node --test www/projection.test.mjs www/snapshotPixels.test.mjs www/tiles.test.mjs tools/tileset.test.mjs
+node --test tests/*.test.mjs
 ```
 
 The GPU half cannot run in Node, so it is verified in the browser instead: open
@@ -89,11 +89,10 @@ it is exposed over HTTP.
 | `www/projection.mjs` | pure projection constants and matrix maths (Node-testable) |
 | `www/snapshotPixels.mjs` | pure pixel helpers for readback and fingerprinting (Node-testable) |
 | `www/tiles.mjs` | pure manifest, view-cell and UV-to-texel helpers (Node-testable) |
-| `www/projection.test.mjs`, `www/snapshotPixels.test.mjs`, `www/tiles.test.mjs` | `node --test` suites for the pure modules |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
-| `tools/tileset.test.mjs` | `node --test` suite for the generator |
+| `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
