@@ -42,7 +42,7 @@ commit each, in two PRs into `dev`. Cleared at the end of the work chunk.
 
 ## PR 2: `agent/roadmap-rewrite` (after PR 1 merges)
 
-- [ ] **3. Rewrite `ROADMAP.md` to the brief's structure**, so that it covers
+- [x] **3. Rewrite `ROADMAP.md` to the brief's structure**, so that it covers
   the POC, the MVP, loose ideas and open questions.
   - Shorten finished steps 1–3 to a summary, keeping snap parity, the 9-row
     diamond, the crop window and the UV orientation map. Carry useful detail

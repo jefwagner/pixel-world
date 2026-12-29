@@ -86,7 +86,7 @@ const state = {
 // The copy is submitted after whatever frames the render loop has already
 // queued, so the result reflects the most recently *submitted* frame — at
 // most one frame old. That is invisible while the camera is static, and
-// matters only once the camera follows a moving character (roadmap Step 6).
+// matters only once the camera follows a moving character (POC step 5).
 //
 // @param {GPUDevice} device
 // @param {GPUTexture} sceneTexture   must have COPY_SRC usage
