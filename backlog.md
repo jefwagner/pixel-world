@@ -20,3 +20,6 @@ See `AGENTS.md` for the two-file planning model.
 - Clarify `kb/Pixel-Perfect-Rendering.md` / `Pixel-Math.md`: the 20×10 diagonal
   is the theoretical outline; the authored/rasterised cell is 20×9. Revisit
   once the authoring format is stable.
+- Decide how lighting works. Walls look the same whichever way they face for
+  now; shading them by direction needs either more cells per wall or lighting
+  in the shader. The options are in `notes/open-questions.md` (Lighting).
