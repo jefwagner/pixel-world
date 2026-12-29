@@ -40,9 +40,13 @@ for (let i = 0; i < 8; i++) {
 ## With snapping off
 
 `S` turns camera snapping off. At startup, on the random mix, `verifyFloor()`
-should then pass in N, E, S and W and fail in the diagonal views. **Predicted in
-Node, not yet recorded from a browser:** NE 1205, SE 1208, SW 1171 and NW 1146
-differing pixels. A GPU may give other counts, because at this camera position
-texels are sampled right on their borders.
+then passes in N, E, S and W and fails in the diagonal views. **Recorded by jef
+in the browser, 2026-12-29:** NE 1656, SE 1708, SW 1667 and NW 1638 differing
+pixels, the first at (89, 35) each time. With snapping back on, all eight views
+pass.
+
+The counts depend on the GPU, because at this camera position texels are sampled
+right on their borders. The Node simulation gave 1146 to 1208. In jef's browser
+the empty pixels along the seams look white.
 
 The single-tile baselines from before the floor are in this file's git history.

@@ -37,7 +37,7 @@ Later steps rely on these facts:
   gives a 10-row shape instead, which doesn't tile cleanly.
 - **Unsnapped seams.** A flat floor never has gaps, because neighbouring tiles
   share exact edges. In diagonal views an unsnapped camera instead samples
-  outside the cells, which puts wrong or black pixels along the seams. Cardinal
+  outside the cells, which puts wrong or empty pixels along the seams. Cardinal
   views stay correct. Press `S` in the demo to see it.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
   window of it is shown at 4×. The window slides while the tiles stay put. It

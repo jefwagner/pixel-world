@@ -13,12 +13,13 @@ Done with jef in tdd mode on `agent/floor-grid`.
   it. jef confirmed in the browser that all 48 combinations of layout and view
   pass and that the snapshot hashes match `notes/snapshot-baselines.md`.
 - **Snapping.** `S` turns camera snapping off. A flat floor never has gaps;
-  unsnapped diagonal views show wrong or black pixels along the seams instead.
-  This is tested in Node; the browser counts are not recorded yet.
+  unsnapped diagonal views show wrong or empty pixels along the seams instead.
+  jef confirmed it in the browser: about 1640 to 1710 wrong pixels in each
+  diagonal view, none in cardinal views, and none anywhere with snapping on.
 - **Roadmap corrections.** Slivers need walls, so that check moves to POC step 2.
   The crop window can move by single screen pixels and stay sharp, not only by
-  whole buffer pixels as the roadmap said; this comes from a simulation of the
-  present pass.
+  whole buffer pixels as the roadmap said. A simulation showed this, and jef
+  saw the floor move by less than one of its own pixels.
 - **Tests** live in `tests/`, out of the served directory, and one command runs
   them: `node --test tests/*.test.mjs`. There are 124, up from 119.
 - Next is POC step 2, vertical walls and a depth buffer.
