@@ -9,6 +9,7 @@ See `AGENTS.md` for the two-file planning model.
   `vsc-pixel-world` image grep, mounts listed by hand). Point it at
   `agentkit audit` and the in-container checks in
   `notes/2026-12-07-agentkit-migration-checks.md` instead.
+  Its commands now use `$PAT_FILE` and have not been run in that form.
 - Move `www/projection.test.mjs` and `www/snapshotPixels.test.mjs` out of the
   document root; they are currently served over HTTP even though only
   `node --test` loads them.
