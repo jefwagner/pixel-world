@@ -10,8 +10,8 @@ where the agent needs the same rules you do.
 
 ## Current state
 
-A learning implementation: a two-stage renderer (`www/demo.js`) — one textured unit
-quad rendered into a 180×150 internal buffer, cropped to a 160×120 visible
+A proof of concept in progress: a two-stage renderer (`www/demo.js`) — one
+textured unit quad rendered into a 180×150 internal buffer, cropped to a 160×120 visible
 window and presented at 4× integer scale with nearest-neighbour filtering. The
 camera steps through the eight `VIEWS` with `V`, snapping each frame to the
 Ch3 constraint grid and sliding the crop window by the sub-pixel remainder.
@@ -20,9 +20,9 @@ The scene pass samples the per-view tile spritesheets 1:1 for the current view;
 back as a pixel fingerprint, and `verifyTile()` compares the rendered cell with
 the authored manifest cell.
 
-Roadmap Step 3 (authored per-view textures and 1:1 sampling) is complete. Still
-missing: input/character movement, view transitions, and instancing. Next up is
-Step 4, instancing a tile grid.
+Next is POC step 1, an instanced floor grid. Still to come after that: walls,
+sprites, walking and view transitions, then a public demo and write-up. A
+Rust/wgpu version follows the proof of concept.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at
@@ -97,7 +97,7 @@ it is exposed over HTTP.
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
-| `ROADMAP.md` | learning-session roadmap and current state |
+| `ROADMAP.md` | the plan: what is built and the steps ahead |
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
 | `backlog.md` | persistent idea parking lot |
 | `notes/` | working scratch; only distilled into `~/wiki/` when settled |

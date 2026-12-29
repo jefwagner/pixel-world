@@ -14,9 +14,11 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU learning implementation — a two-stage renderer
-(internal buffer + integer-scale nearest-neighbor blit) rendering pixel-art
-tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
+Current state: a WebGPU proof of concept in vanilla JavaScript. It draws one
+floor tile exactly in all eight views, through a two-stage renderer (internal
+buffer, then an integer-scale nearest-neighbor blit). Next is POC step 1, an
+instanced floor grid; walls, sprites, walking and view transitions follow, then
+a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 
@@ -30,7 +32,7 @@ tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
   (which reads the PAT) live under it; serving the root puts them on the
   network. The only local fallback is `python3 -m http.server --directory www`.
-- `ROADMAP.md` — the learning-session roadmap (steps, current state)
+- `ROADMAP.md` — the plan: what is built, the POC steps, then the Rust MVP
 - `README.md` — human-facing: how to run it, git workflow, agent credentials, containment
 - `agentkit.toml` — the container's definition: profile, agents, extras
 - `.devcontainer/` — the containment boundary, **generated from

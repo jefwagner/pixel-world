@@ -9,6 +9,7 @@ See `AGENTS.md` for the two-file planning model.
   `vsc-pixel-world` image grep, mounts listed by hand). Point it at
   `agentkit audit` and the in-container checks in
   `notes/2026-12-07-agentkit-migration-checks.md` instead.
+  Its commands now use `$PAT_FILE` and have not been run in that form.
 - Move `www/projection.test.mjs` and `www/snapshotPixels.test.mjs` out of the
   document root; they are currently served over HTTP even though only
   `node --test` loads them.
@@ -18,7 +19,7 @@ See `AGENTS.md` for the two-file planning model.
   tailscale-router container has a stale mount; restart it before assuming a
   code fault.
 - Revisit the `kb/Camera-Snapping-and-Scrolling.md` wording about sub-pixel
-  crop offsets after Step 6 character-follow lands.
+  crop offsets after POC step 5 (camera follow) lands.
 - Clarify `kb/Pixel-Perfect-Rendering.md` / `Pixel-Math.md`: the 20×10 diagonal
   is the theoretical outline; the authored/rasterised cell is 20×9. Revisit
   once the authoring format is stable.
