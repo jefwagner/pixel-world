@@ -27,7 +27,7 @@ commit each, in two PRs into `dev`. Cleared at the end of the work chunk.
   - Done when `node --test` passes (109 before; explain any change) and
     `verifyAllTiles()` passes at all eight views. jef runs the browser check.
 
-- [ ] **2. Add the license and publishing rules**, so that others may reuse
+- [x] **2. Add the license and publishing rules**, so that others may reuse
   the code and it is clear what may be added.
   - `LICENSE`: standard MIT text, copyright Jef Wagner.
   - `ASSETS.md`: every image with its source and license, all MIT. The new

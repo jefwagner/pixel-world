@@ -41,7 +41,7 @@ directory. `www/` is that mount point. The result is one stable URL per
 project:
 
 ```
-https://desktop.taildd9c37.ts.net/pixelworld/
+https://<tailnet-host>/pixelworld/
 ```
 
 This is reachable from the Chromebook, so edits get validated in a real
@@ -96,6 +96,7 @@ it is exposed over HTTP.
 | `tools/tileset.test.mjs` | `node --test` suite for the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
+| `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
 | `ROADMAP.md` | learning-session roadmap and current state |
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
 | `backlog.md` | persistent idea parking lot |
@@ -154,17 +155,16 @@ The container is the security boundary, and it is worth knowing what it does:
 | `ssh`, `scp`, `sftp`, `ssh-agent`, `rsync` | with no ssh binary, git has **no SSH transport at all** and cannot fall back to the key |
 | other repos' PATs | the git credential is the pixel-world PAT alone, mounted read-only |
 | `msmtp`, `~/.msmtprc` | mail goes out only via `notify-jef` → `~/outbox` → agentd on the host, which holds the mail config and recipient |
-| `~/.aws`, `~/.azure`, host tool dir, the rest of `~/.config/lab-bot` | — |
+| `~/.aws`, `~/.azure`, host tool dir, the rest of the lab-bot config | — |
 | write access to `~/tools/llm-instructions/` | the agent cannot edit the rules it is working under |
 
 Three credentials are present: the pixel-world PAT for git, the lab-bot
-OpenRouter key (`~/.config/lab-bot/pi-auth.json`) that pi's model calls go out
-on, and the Claude Code login, kept in the named Docker volume
-`pixel-world-claude-config` rather than the host `~/.claude` (run `claude` once
-and sign in; `docker volume rm pixel-world-claude-config` discards it). The
-OpenRouter key is agent-scoped — **every agent capable of unsupervised runs
-shares it**, and its spend limit lives at OpenRouter, not here, so an overrun
-eats the other agents' budget rather than running unbounded.
+OpenRouter key that pi's model calls go out on, and the Claude Code login, kept
+in the named Docker volume `pixel-world-claude-config` rather than the host
+`~/.claude` (run `claude` once and sign in; `docker volume rm
+pixel-world-claude-config` discards it). **Every agent capable of unsupervised
+runs shares the OpenRouter key.** Its spend limit lives at OpenRouter, so an
+overrun eats the other agents' budget rather than running unbounded.
 
 Plus `--cap-drop=ALL` and `--security-opt=no-new-privileges`.
 
@@ -183,9 +183,8 @@ reasoning is written out in comments in `.devcontainer/devcontainer.json` and
 
 Agent sessions push as **`jefwagner` using a fine-grained PAT scoped to this
 repository only** — never your SSH key, which the container does not have. See
-`tools/llm-instructions/pat-setup.md` for the full procedure; the token lives at
-`~/.config/jef/pixel-world-pat` (mode 600, outside the repo) and is bind-mounted
-in read-only. `jefscad` gets its own token.
+`tools/llm-instructions/pat-setup.md` for the full procedure. The token lives
+outside the repo and is bind-mounted in read-only.
 
 If a token is ever exposed, revoke it in GitHub settings and create a
 replacement — the agent cannot regenerate one.
@@ -193,13 +192,14 @@ replacement — the agent cannot regenerate one.
 ## Verifying containment
 
 These were run against the built image and all pass. Re-run them after changing
-the devcontainer:
+the devcontainer. First set `PAT_FILE` to the token's full path on the host (see
+`pat-setup.md`):
 
 ```bash
 devcontainer build --workspace-folder .
 docker run --rm -u vscode -e HOME=/home/vscode \
   -v "$PWD:/workspace" \
-  -v ~/.config/jef/pixel-world-pat:/home/vscode/.config/jef/pixel-world-pat:ro \
+  -v "$PAT_FILE:/home/vscode/${PAT_FILE#$HOME/}:ro" -e PAT_REL="${PAT_FILE#$HOME/}" \
   -v ~/tools/spend.py:/home/vscode/tools/spend.py:ro \
   -v ~/tools/agent-kit/instructions:/home/vscode/tools/llm-instructions:ro \
   -v ~/tools/bin-container:/home/vscode/tools/bin-container:ro \
@@ -208,7 +208,7 @@ docker run --rm -u vscode -e HOME=/home/vscode \
   $(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^vsc-pixel-world' | head -1) \
   bash -lc 'echo "ssh: $(command -v ssh || echo ABSENT)"
             echo "key: $(test -e ~/.ssh && echo PRESENT || echo ABSENT)"
-            echo "pat: $(ls ~/.config/jef/)"
+            echo "pat: $(ls "$(dirname "$HOME/$PAT_REL")")"
             echo "ro:  $(touch ~/tools/llm-instructions/CANARY 2>/dev/null && echo WRITABLE || echo read-only)"
             echo "mail: $(command -v msmtp || echo ABSENT)"
             echo "notify: $(~/tools/bin-container/notify-jef --help >/dev/null 2>&1 && echo ok || echo BROKEN)"
@@ -222,7 +222,7 @@ And separately, on the host, that the token is scoped as intended — this check
 is independent of any git remote, which is what makes it trustworthy:
 
 ```bash
-T=$(cat ~/.config/jef/pixel-world-pat)
+T=$(cat "$PAT_FILE")
 for r in pixel-world wiki; do
   printf "%-12s " "$r"
   curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $T" \
@@ -235,3 +235,8 @@ done
 > whatever credentials the wiki's own remote is configured with — which is your
 > SSH key, not the token — so it tests nothing about the token. This is exactly
 > the trap that made an early version of this check report a false failure.
+
+## License
+
+The code is under the MIT license (`LICENSE`). `ASSETS.md` lists the source and
+license of every image.
