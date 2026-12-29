@@ -7,7 +7,8 @@
 //   tiles.mjs          - manifest, view-cell and UV-transform helpers (no GPU)
 //   floor.mjs          - floor layouts and instances (no GPU)
 //   walls.mjs          - wall geometry, cells and instances (no GPU)
-//   scene.mjs          - the scenes and their predicted frame (no GPU)
+//   scene.mjs          - a world's surfaces and predicted frame (no GPU)
+//   world.mjs          - reads and checks world files (no GPU)
 //   demo.js            - this file: WebGPU setup, per-frame encoding, loop
 //
 // The split exists so the pure modules can be unit-tested with `node --test`,
@@ -61,10 +62,12 @@ import {
   wallInstances,
 } from './walls.mjs';
 
-import { SCENES, composeScene, sceneSurfaces } from './scene.mjs';
+import { composeScene, sceneSurfaces } from './scene.mjs';
+import { parseWorld } from './world.mjs';
 
-// Tiles along each side of the demo's floor.
-const FLOOR_SIZE = 8;
+// The worlds in ./worlds/, in the order B cycles them, and the one shown first.
+const WORLD_FILES = ['floor.json', 'block.json', 'building.json'];
+const START_WORLD = 'building.json';
 
 // Nearer means a larger depth in our camera matrix, so the depth buffer clears
 // to 0 and keeps the greater value.
@@ -94,17 +97,18 @@ const state = {
   tileNames: null,
   wallNames: null,
 
-  // Which of SCENES stands on which floor layout, and the surfaces they make.
-  // Change them through setScene().
-  layouts: null,
+  // The world shown, the floor it stands on, and the surfaces they make.
+  // Change them through setWorld().
+  worlds: null,
+  worldIndex: null,
+  layouts: null, // the current world's floors
   layoutIndex: 0,
-  sceneIndex: 0,
   surfaces: null,
 
   // Continuous camera target in world space. The camera itself is snapped
   // each frame; this target stays continuous so the crop absorbs the
-  // sub-pixel remainder. It starts at the centre of the floor.
-  viewTarget: new Float32Array([FLOOR_SIZE / 2, 0, FLOOR_SIZE / 2]),
+  // sub-pixel remainder. setWorld() puts it at the centre of a new world.
+  viewTarget: new Float32Array(3),
 
   // Whether the camera snaps to the view's pixel grid; S turns it off and on.
   snap: true,
@@ -224,7 +228,7 @@ async function verifyScene() {
   const result = {
     ok: count === 0,
     viewName: viewNameForAzimuth(state.cameraView.azimuth),
-    scene: SCENES[state.sceneIndex].name,
+    scene: state.worlds[state.worldIndex].name,
     layout: state.layouts[state.layoutIndex].name,
     differing: count,
     first,
@@ -238,22 +242,24 @@ async function verifyScene() {
 }
 window.verifyScene = verifyScene;
 
-// Verify every scene on every layout in every view, then restore the current
-// ones.
+// Verify every world on every floor in every view, then restore the current
+// ones and the camera target.
 async function verifyAllScenes() {
-  const { sceneIndex, layoutIndex, viewIndex } = state;
+  const { worldIndex, layoutIndex, viewIndex } = state;
+  const target = state.viewTarget.slice();
   const results = [];
   for (let view = 0; view < VIEWS.length; view++) {
     state.viewIndex = view;
-    for (let scene = 0; scene < SCENES.length; scene++) {
+    for (let world = 0; world < state.worlds.length; world++) {
       for (let layout = 0; layout < state.layouts.length; layout++) {
-        setScene(scene, layout);
+        setWorld(world, layout);
         results.push(await verifyScene());
       }
     }
   }
   state.viewIndex = viewIndex;
-  setScene(sceneIndex, layoutIndex);
+  setWorld(worldIndex, layoutIndex);
+  state.viewTarget.set(target);
 
   const passed = results.filter(({ ok }) => ok).length;
   console.log(`[verifyAllScenes] ${passed}/${results.length} ok`);
@@ -288,24 +294,66 @@ async function initGPU() {
   return { device, context, format };
 }
 
-// Load the tile manifest, its two spritesheets, and the compiled shader.
-// Everything else is derived from these.
+// Fetch a JSON file. Errors name the file.
+async function fetchJson(url) {
+  const file = url.pathname.split('/').at(-1);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`failed to load ${file}: ${response.status}`);
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`);
+  }
+}
+
+// Load the worlds and the tileset they share.
+//
+// @returns {Promise<{worlds: import('./world.mjs').World[], manifest: object,
+//                    manifestUrl: URL}>}
+async function loadWorlds() {
+  const files = await Promise.all(WORLD_FILES.map(async (file) => {
+    const url = new URL(`./worlds/${file}`, document.baseURI);
+    return { file, url, json: await fetchJson(url) };
+  }));
+
+  // The path is needed before parseWorld(), which checks the world against the
+  // tileset. The demo loads only one set of sheets.
+  let manifestUrl = null;
+  for (const { file, url, json } of files) {
+    if (typeof json?.tileset !== 'string') throw new Error(`${file}: has no tileset`);
+    const tilesetUrl = new URL(json.tileset, url);
+    manifestUrl ??= tilesetUrl;
+    if (tilesetUrl.href !== manifestUrl.href) {
+      throw new Error(`${file}: every world must use the same tileset for now`);
+    }
+  }
+  const manifest = validateManifest(await fetchJson(manifestUrl));
+
+  const worlds = files.map(({ file, json }) => {
+    try {
+      return parseWorld(json, manifest);
+    } catch (error) {
+      throw new Error(`${file}: ${error.message}`);
+    }
+  });
+  return { worlds, manifest, manifestUrl };
+}
+
+// Load the worlds, the tile manifest, its spritesheets, and the compiled
+// shader. Everything else is derived from these.
 //
 // @param {GPUDevice} device
-// @returns {Promise<{manifest: object, cardinalBitmap: ImageBitmap,
+// @returns {Promise<{worlds: import('./world.mjs').World[],
+//                    manifest: object, cardinalBitmap: ImageBitmap,
 //                    diagonalBitmap: ImageBitmap, wallsBitmap: ImageBitmap,
 //                    shaderModule: GPUShaderModule}>}
 async function createAssets(device) {
-  console.log("Loading tile manifest");
-  const manifestResponse = await fetch('./assets/basic/basic.json');
-  if (!manifestResponse.ok) {
-    throw new Error(`failed to load basic.json: ${manifestResponse.status}`);
-  }
-  const manifest = validateManifest(await manifestResponse.json());
+  console.log("Loading worlds and tile manifest");
+  const { worlds, manifest, manifestUrl } = await loadWorlds();
 
   const loadSheet = async (name) => {
     const sheet = sheetFor(manifest, name);
-    const url = new URL(sheet.file, manifestResponse.url);
+    const url = new URL(sheet.file, manifestUrl);
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error(`failed to load ${sheet.file}: ${response.status}`);
@@ -326,7 +374,7 @@ async function createAssets(device) {
   const shaderModule = device.createShaderModule({ code: shaderCode });
   console.log("...shader compiled successfully");
 
-  return { manifest, cardinalBitmap, diagonalBitmap, wallsBitmap, shaderModule };
+  return { worlds, manifest, cardinalBitmap, diagonalBitmap, wallsBitmap, shaderModule };
 }
 
 // The internal low-res render target. Larger than the visible window in both
@@ -420,7 +468,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   });
   device.queue.writeBuffer(indexBuffer, 0, indices);
 
-  // One entry per floor or roof tile, filled by setScene(). It doesn't depend
+  // One entry per floor or roof tile, filled by setWorld(). It doesn't depend
   // on the view, so turning the camera leaves it alone.
   const instanceBuffer = device.createBuffer({
     size: maxFloors * INSTANCE_FLOATS * 4,
@@ -556,7 +604,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
     indexBuffer,
     indexCount: indices.length,
     instanceBuffer,
-    instanceCount: 0, // set by setScene()
+    instanceCount: 0, // set by setWorld()
     cameraBuffer,
     paramsBuffer,
     rectsBuffer,
@@ -594,7 +642,7 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
   });
   device.queue.writeBuffer(vertexBuffer, 0, vertices);
 
-  // Filled by setScene(), whatever the view.
+  // Filled by setWorld(), whatever the view.
   const instanceBuffer = device.createBuffer({
     size: maxWalls * WALL_INSTANCE_FLOATS * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -658,7 +706,7 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
   return {
     vertexBuffer,
     instanceBuffer,
-    instanceCount: 0, // set by setScene()
+    instanceCount: 0, // set by setWorld()
     cellsBuffer,
     pipeline,
     bindGroup,
@@ -735,13 +783,18 @@ function createPresentResources(device, assets, format, sceneTextureView, sample
   };
 }
 
-// Select a scene and a floor layout, and upload their instances. This is the
-// only write to the instance buffers.
-function setScene(sceneIndex, layoutIndex) {
-  state.sceneIndex = sceneIndex;
+// Select a world and one of its floors, and upload their instances. This is the
+// only write to the instance buffers. A new world is centred on screen.
+function setWorld(worldIndex, layoutIndex) {
+  const world = state.worlds[worldIndex];
+  if (worldIndex !== state.worldIndex) {
+    state.layouts = floorLayouts(world, state.tileNames);
+    state.viewTarget.set([world.width / 2, 0, world.depth / 2]);
+  }
+  state.worldIndex = worldIndex;
   state.layoutIndex = layoutIndex;
   state.surfaces = sceneSurfaces(
-    SCENES[sceneIndex].blocks, state.layouts[layoutIndex], state.tileNames,
+    world.blocks, state.layouts[layoutIndex], state.tileNames,
   );
   const { floors, walls } = state.surfaces;
   const { queue } = state.device;
@@ -838,7 +891,7 @@ function startRenderLoop() {
 }
 
 // Debug controls. V cycles the eight views; T cycles the floor layouts;
-// B cycles the scenes; S turns camera snapping off and on.
+// B cycles the worlds; S turns camera snapping off and on.
 // Arrows nudge the continuous view target (Shift = quarter step), so the camera
 // snaps at cell boundaries while the crop window slides continuously.
 function installViewDebugKeys() {
@@ -855,7 +908,7 @@ function installViewDebugKeys() {
     }
 
     if (key === 't') {
-      setScene(state.sceneIndex, (state.layoutIndex + 1) % state.layouts.length);
+      setWorld(state.worldIndex, (state.layoutIndex + 1) % state.layouts.length);
       console.log(
         `[layout] index=${state.layoutIndex} name=${state.layouts[state.layoutIndex].name}`,
       );
@@ -863,8 +916,8 @@ function installViewDebugKeys() {
     }
 
     if (key === 'b') {
-      setScene((state.sceneIndex + 1) % SCENES.length, state.layoutIndex);
-      console.log(`[scene] index=${state.sceneIndex} name=${SCENES[state.sceneIndex].name}`);
+      setWorld((state.worldIndex + 1) % state.worlds.length, state.layoutIndex);
+      console.log(`[world] index=${state.worldIndex} name=${state.worlds[state.worldIndex].name}`);
       return;
     }
 
@@ -921,7 +974,7 @@ async function init() {
   };
   state.tileNames = tileNames(state.manifest);
   state.wallNames = wallNames(state.manifest);
-  state.layouts = floorLayouts(state.tileNames, FLOOR_SIZE, FLOOR_SIZE);
+  state.worlds = assets.worlds;
 
   state.sceneTexture = createSceneTexture(state.device, state.format);
   state.sceneTextureView = state.sceneTexture.createView();
@@ -934,19 +987,19 @@ async function init() {
   // The scene pass owns the sampler and hands it back; the present pass
   // samples the same internal buffer with the same filter, so both bind the
   // one instance rather than creating two identical ones.
-  // The instance buffers are sized for the largest scene.
-  const everyScene = SCENES.map(({ blocks }) => (
-    sceneSurfaces(blocks, state.layouts[0], state.tileNames)
+  // The instance buffers are sized for the largest world.
+  const everyWorld = state.worlds.map((world) => (
+    sceneSurfaces(world.blocks, world, state.tileNames)
   ));
   state.scene = createSceneResources(
     state.device, assets, state.format, state.tileNames.length,
-    Math.max(...everyScene.map(({ floors }) => floors.length)),
+    Math.max(...everyWorld.map(({ floors }) => floors.length)),
   );
   state.walls = createWallResources(
     state.device, assets, state.format, state.scene, state.wallNames.length,
-    Math.max(...everyScene.map(({ walls }) => walls.length)),
+    Math.max(...everyWorld.map(({ walls }) => walls.length)),
   );
-  setScene(SCENES.length - 1, state.layouts.length - 1); // building, random mix
+  setWorld(WORLD_FILES.indexOf(START_WORLD), 0); // on its own terrain
   state.present = createPresentResources(
     state.device, assets, state.format, state.sceneTextureView, state.scene.sampler,
   );

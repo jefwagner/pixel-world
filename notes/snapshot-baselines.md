@@ -3,17 +3,16 @@
 Expected hashes for the demo in the browser. Update this file in the same
 commit as any change that is meant to alter the picture.
 
-All are for the random floor mix and camera target (4, 4), with no arrow keys
-pressed. The demo starts on the building in view NE. `V` steps to the next view
-and `B` to the next scene.
+All are for the worlds in `www/worlds/` on their own floor, a fixed random mix,
+with the camera at their centre and no arrow keys pressed. The demo starts on
+the building in view NE. `V` steps to the next view and `B` to the next world.
+`tests/scene.test.mjs` holds the full-buffer hashes too, so change both.
 
 ## Building (2026-12-29)
 
-**Status: checked by jef in the browser, 2026-12-29.** All views look right. The
-console output jef pasted stops partway through view S: its 82 of 144
-combinations all pass, including the building in N, NE, E and SE. The hashes
-below were calculated in Node with `composeScene()` from `www/scene.mjs` and
-weren't compared with the browser's one by one.
+**Status: checked by jef in the browser, 2026-12-29.** `verifyAllScenes()`
+reported 144/144 ok with the worlds loaded from files, and the startup hashes
+match.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
@@ -39,6 +38,21 @@ for (let i = 0; i < 8; i++) {
   dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
 }
 ```
+
+## One block (2026-12-29)
+
+**Status: calculated in Node,** not compared in a browser one by one.
+
+| View | `snapshot()` |
+|---|---|
+| N | `712c7dd5` |
+| NE | `bdadeece` |
+| E | `edae6d45` |
+| SE | `08ac3b81` |
+| S | `bf00db6d` |
+| SW | `86bc2366` |
+| W | `31e9a405` |
+| NW | `9a11d706` |
 
 ## Bare floor (2026-12-29)
 

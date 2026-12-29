@@ -1,7 +1,7 @@
 # World file format, version 1
 
 A world file describes one scene for the proof of concept. World files live in
-`www/worlds/` from POC step 3 on. `parseWorld()` in `www/world.mjs` checks and
+`www/worlds/`, and `www/demo.js` lists the ones it loads. `parseWorld()` in `www/world.mjs` checks and
 reads them. The lasting format is chosen in the MVP.
 
 ```json

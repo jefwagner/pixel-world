@@ -17,16 +17,12 @@ import {
   normaliseRect, sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth,
 } from '../www/tiles.mjs';
 import { LEVEL_HEIGHT } from '../www/walls.mjs';
+import { readWorld } from './worldFiles.mjs';
 
 const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
-const layouts = floorLayoutsOrEmpty();
-const random = layouts.at(-1);
-
-// Keeps a broken floorLayouts from hiding the other tests' own failures.
-function floorLayoutsOrEmpty() {
-  try { return floorLayouts(tileNames, 8, 8); } catch { return [{ name: 'none', tiles: [] }]; }
-}
+// The demo's bare floor: a mix of every tile.
+const own = readWorld('floor', manifest);
 
 const TARGETS = [[4, 0, 4], [3.93, 0, 4.21]];
 
@@ -45,7 +41,7 @@ function* snappedViews() {
 }
 
 // The bare floor, with nothing standing on it.
-const compose = (cameraView, layout = random) => composeScene({
+const compose = (cameraView, layout = own) => composeScene({
   manifest, sheets, tileNames, surfaces: sceneSurfaces([], layout, tileNames), cameraView,
 });
 
@@ -111,43 +107,31 @@ function assertSameImage(actual, expected, label) {
 
 // --- layouts and instances ---------------------------------------------
 
-test('floorLayouts fills one layout per tile, then the random mix', () => {
-  const result = floorLayouts(tileNames, 8, 8);
+test("floorLayouts gives the world's own floor, then one of each tile", () => {
+  const world = {
+    name: 'test', width: 3, depth: 4, tiles: [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1], blocks: [],
+  };
+  const layouts = floorLayouts(world, tileNames);
   assert.deepEqual(
-    result.map(({ name }) => name),
-    ['dirt', 'grass', 'orientation', 'stone', 'water', 'random'],
+    layouts.map(({ name }) => name),
+    ['own', 'dirt', 'grass', 'orientation', 'stone', 'water'],
   );
-  for (const { tiles } of result) assert.equal(tiles.length, 64);
-  result.slice(0, -1).forEach(({ name, tiles }, number) => {
-    assert.ok(tiles.every((tile) => tile === number), name);
+  assert.deepEqual(layouts[0].tiles, world.tiles);
+  layouts.slice(1).forEach(({ name, tiles }, number) => {
+    assert.deepEqual(tiles, new Array(12).fill(number), name);
   });
-});
-
-test('floorLayouts makes layouts of any size', () => {
-  const sized = floorLayouts(tileNames, 3, 4);
-  assert.equal(sized.length, tileNames.length + 1);
-  for (const { name, width, depth, tiles } of sized) {
-    assert.deepEqual([width, depth, tiles.length], [3, 4, 12], name);
-    assert.ok(tiles.every((tile) => tileNames[tile] !== undefined), name);
-  }
-});
-
-test('the random layout is repeatable and uses every tile', () => {
-  const first = floorLayouts(tileNames, 8, 8).at(-1).tiles;
-  const second = floorLayouts(tileNames, 8, 8).at(-1).tiles;
-  assert.deepEqual(first, second);
-  assert.deepEqual([...new Set(first)].sort(), [0, 1, 2, 3, 4]);
+  for (const { name, width, depth } of layouts) assert.deepEqual([width, depth], [3, 4], name);
 });
 
 test('floorInstances packs x, height, z and the tile number', () => {
   const block = { x: 3, z: 4, level: 0, wall: 'brick', roof: 'stone' };
-  const { floors } = sceneSurfaces([block], random, tileNames);
+  const { floors } = sceneSurfaces([block], own, tileNames);
   const instances = floorInstances(floors);
   assert.ok(instances instanceof Float32Array);
   assert.equal(INSTANCE_FLOATS, 4);
   assert.equal(instances.length, 65 * 4);
   // Tile (3, 2) is number 2 * 8 + 3 = 19.
-  assert.deepEqual([...instances.subarray(76, 80)], [3, 0, 2, random.tiles[19]]);
+  assert.deepEqual([...instances.subarray(76, 80)], [3, 0, 2, own.tiles[19]]);
   assert.deepEqual(
     [...instances.subarray(256)], [3, Math.fround(LEVEL_HEIGHT), 4, tileNames.indexOf('stone')],
   );
@@ -174,8 +158,8 @@ test("tileRects holds every tile's atlas rectangle for the view", () => {
 test('cellOrigin lands on whole pixels when the camera is snapped', () => {
   for (const { view, cameraView, label } of snappedViews()) {
     const { rect } = viewCell(manifest, 'dirt', view.azimuth);
-    for (let z = 0; z < random.depth; z++) {
-      for (let x = 0; x < random.width; x++) {
+    for (let z = 0; z < own.depth; z++) {
+      for (let x = 0; x < own.width; x++) {
         const origin = cellOrigin(cameraView, rect, x, z);
         for (const value of [origin.x, origin.y]) {
           assert.ok(Math.abs(value - Math.round(value)) < 1e-3, `${label} ${x},${z}: ${value}`);
@@ -237,7 +221,7 @@ test('the composed floor copies cells unchanged', () => {
   const x = 5, z = 3;
   for (const { view, cameraView, label } of snappedViews()) {
     const image = compose(cameraView);
-    const name = tileNames[random.tiles[z * random.width + x]];
+    const name = tileNames[own.tiles[z * own.width + x]];
     const { sheet, rect } = viewCell(manifest, name, view.azimuth);
     const origin = cellOrigin(cameraView, rect, x, z);
     for (let cy = 0; cy < rect.height; cy++) {
@@ -256,7 +240,7 @@ test('the composed floor copies cells unchanged', () => {
 
 test("the composed floor matches a CPU version of the shader at every pixel", () => {
   for (const { cameraView, label } of snappedViews()) {
-    assertSameImage(compose(cameraView), shadeFloor(cameraView, random), label);
+    assertSameImage(compose(cameraView), shadeFloor(cameraView, own), label);
   }
 });
 
@@ -268,7 +252,7 @@ test('the composed floor clips tiles outside the buffer', () => {
     // Centred on the floor's corner, so part of it is outside the buffer.
     const { cameraView } = placeCamera(view, [0, 0, 0]);
     assertSameImage(
-      compose(cameraView), shadeFloor(cameraView, random), `corner at ${view.azimuth}`,
+      compose(cameraView), shadeFloor(cameraView, own), `corner at ${view.azimuth}`,
     );
   }
 });
@@ -277,7 +261,7 @@ test('an unsnapped camera breaks diagonal views only', () => {
   for (const view of VIEWS) {
     const { cameraView } = placeCamera(view, [3.93, 0, 4.21], { snap: false });
     const { count } = diffRgb(
-      shadeFloor(cameraView, random).data, compose(cameraView).data, BUFFER_WIDTH,
+      shadeFloor(cameraView, own).data, compose(cameraView).data, BUFFER_WIDTH,
     );
     if (view.kind === 'cardinal') assert.equal(count, 0, `${view.azimuth}`);
     else assert.ok(count > 0, `${view.azimuth}`);

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "floor",
+  "tileset": "../assets/basic/basic.json",
+  "legend": {
+    "d": { "top": "dirt" },
+    "g": { "top": "grass" },
+    "o": { "top": "orientation" },
+    "s": { "top": "stone" },
+    "w": { "top": "water" }
+  },
+  "terrain": {
+    "tiles": [
+      "sdodgdsd",
+      "sgdsdggd",
+      "godosdow",
+      "wdgsgosw",
+      "wosgwsww",
+      "ooggsdgs",
+      "dwdsogww",
+      "sooososw"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "name": "building",
+  "tileset": "../assets/basic/basic.json",
+  "legend": {
+    "d": { "top": "dirt" },
+    "g": { "top": "grass" },
+    "o": { "top": "orientation" },
+    "s": { "top": "stone" },
+    "w": { "top": "water" },
+    "h": { "top": "stone", "wall": "brick" }
+  },
+  "terrain": {
+    "tiles": [
+      "sdodgdsd",
+      "sgdsdggd",
+      "godosdow",
+      "wdgsgosw",
+      "wosgwsww",
+      "ooggsdgs",
+      "dwdsogww",
+      "sooososw"
+    ]
+  },
+  "buildings": [
+    {
+      "x": 2, "y": 0, "z": 2, "block": "h",
+      "height": [
+        [24, 24,  0,  0],
+        [24, 24,  0,  0],
+        [24, 24, 24,  0],
+        [24, 24, 24, 12]
+      ]
+    }
+  ]
+}

@@ -59,7 +59,7 @@ The format, decided with jef while planning:
   - The size comes with the terrain instead of `FLOOR_SIZE`.
   - Done when the picture and its predicted hashes are unchanged.
 
-- [ ] **3. Load the demo's scenes from files**, so that nothing is hardcoded.
+- [x] **3. Load the demo's scenes from files**, so that nothing is hardcoded.
   - `floor.json`, `block.json` and `building.json` replace `SCENES` and the
     random floor generator. The random mix is written out as a map.
   - `B` cycles the worlds. `T` swaps the floor: the world's own terrain, then

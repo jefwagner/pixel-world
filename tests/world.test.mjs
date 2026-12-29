@@ -4,8 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
-import { floorLayouts } from '../www/floor.mjs';
-import { SCENES, sceneSurfaces } from '../www/scene.mjs';
 import { tileNames as namesOf } from '../www/tiles.mjs';
 import { parseWorld } from '../www/world.mjs';
 
@@ -72,28 +70,6 @@ test('buildings and a flat terrain height are optional', () => {
 
   plain.terrain.height = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   assert.deepEqual(parseWorld(plain, manifest), expected);
-});
-
-test('the demo building can be written as a world', () => {
-  const json = makeWorld();
-  json.terrain.tiles = new Array(8).fill('gggggggg');
-  json.buildings = [{
-    x: 2,
-    y: 0,
-    z: 2,
-    block: 'h',
-    height: [[24, 24, 0, 0], [24, 24, 0, 0], [24, 24, 24, 0], [24, 24, 24, 12]],
-  }];
-  const world = parseWorld(json, manifest);
-  const layout = floorLayouts(tileNames, 8, 8)[GRASS];
-  assert.deepEqual(world.tiles, layout.tiles);
-
-  const surfaces = (blocks) => {
-    const { floors, walls } = sceneSurfaces(blocks, layout, tileNames);
-    return [...floors, ...walls].map((surface) => JSON.stringify(surface)).sort();
-  };
-  const hardcoded = SCENES.find(({ name }) => name === 'building').blocks;
-  assert.deepEqual(surfaces(world.blocks), surfaces(hardcoded));
 });
 
 // --- rejected worlds ---------------------------------------------------

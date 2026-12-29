@@ -2,29 +2,34 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
-  INSTANCE_FLOATS, cellOrigin, floorInstances, floorLayouts, tileRects,
+  INSTANCE_FLOATS, cellOrigin, floorInstances, tileRects,
 } from '../www/floor.mjs';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
-import { SCENES, composeScene, sceneSurfaces } from '../www/scene.mjs';
+import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
-  sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth, wallNames as wallNamesOf,
+  sceneParams, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
+  wallNames as wallNamesOf,
 } from '../www/tiles.mjs';
 import {
   LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS,
   wallCell, wallCells, wallInstances, wallOrigin,
 } from '../www/walls.mjs';
 import { parseWorld } from '../www/world.mjs';
+import { readWorld, resolveFromWorlds, worldFiles } from './worldFiles.mjs';
 
 const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
 const wallNames = wallNamesOf(manifest);
-const layout = floorLayouts(tileNames, 8, 8).at(-1);
+const worldNames = Object.keys(worldFiles);
+const worldOf = (name) => readWorld(name, manifest);
+const layout = worldOf('floor');
 
 function* snappedViews() {
   for (const target of [[4, 0, 4], [3.93, 0, 4.21]]) {
@@ -38,11 +43,14 @@ function* snappedViews() {
   }
 }
 
-const blocksOf = (name) => SCENES.find((scene) => scene.name === name).blocks;
 const surfacesOf = (blocks) => sceneSurfaces(blocks, layout, tileNames);
 const compose = (surfaces, cameraView) => composeScene({
   manifest, sheets, tileNames, surfaces, cameraView,
 });
+const surfacesOfWorld = (name) => {
+  const world = worldOf(name);
+  return sceneSurfaces(world.blocks, world, tileNames);
+};
 const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' });
 
 // A CPU version of the scene pass with a depth buffer, reading the same buffers
@@ -140,16 +148,14 @@ function assertSameImage(actual, expected, label) {
 
 // --- scenes and surfaces -----------------------------------------------
 
-test('every scene is made of supported blocks on the floor', () => {
-  assert.deepEqual(SCENES.map(({ name }) => name), ['floor', 'block', 'building']);
-  for (const { name, blocks } of SCENES) {
-    const keys = new Set(blocks.map(({ x, z, level }) => `${x},${z},${level}`));
-    assert.equal(keys.size, blocks.length, `${name} has a duplicate block`);
-    for (const { x, z, level } of blocks) {
-      const label = `${name} ${x},${z},${level}`;
-      assert.ok(x >= 0 && x < layout.width && z >= 0 && z < layout.depth, label);
-      assert.ok(level === 0 || keys.has(`${x},${z},${level - 1}`), `${label} floats`);
-    }
+test('every world file is valid and uses the basic tileset', () => {
+  const basic = new URL('../www/assets/basic/basic.json', import.meta.url);
+  const committed = validateManifest(JSON.parse(readFileSync(basic, 'utf8')));
+  for (const name of ['floor', 'block', 'building']) assert.ok(worldFiles[name], name);
+  for (const name of worldNames) {
+    const world = readWorld(name, committed);
+    assert.equal(world.name, name);
+    assert.equal(resolveFromWorlds(world.tileset), basic.href, name);
   }
 });
 
@@ -217,8 +223,8 @@ test('wall cells sit against their roof cell', () => {
 // --- composeScene ------------------------------------------------------
 
 test('composeScene matches a CPU depth-buffer renderer at every pixel', () => {
-  for (const { name, blocks } of SCENES) {
-    const surfaces = surfacesOf(blocks);
+  for (const name of worldNames) {
+    const surfaces = surfacesOfWorld(name);
     for (const { cameraView, label } of snappedViews()) {
       assertSameImage(
         compose(surfaces, cameraView), shadeScene(surfaces, cameraView), `${name} ${label}`,
@@ -229,7 +235,7 @@ test('composeScene matches a CPU depth-buffer renderer at every pixel', () => {
 
 test('reversing the depth test breaks every view', () => {
   for (const name of ['block', 'building']) {
-    const surfaces = surfacesOf(blocksOf(name));
+    const surfaces = surfacesOfWorld(name);
     for (const { cameraView, label } of snappedViews()) {
       const reversed = shadeScene(surfaces, cameraView, (depth, best) => depth < best);
       const { count } = countDifferences(compose(surfaces, cameraView), reversed);
@@ -239,7 +245,7 @@ test('reversing the depth test breaks every view', () => {
 });
 
 test('composeScene clips a building at the edge of the buffer', () => {
-  const surfaces = surfacesOf(blocksOf('building'));
+  const surfaces = surfacesOfWorld('building');
   for (const target of [[-1, 0, -1], [9, 0, 9]]) {
     for (const view of VIEWS) {
       const { cameraView } = placeCamera(view, target);
@@ -296,6 +302,9 @@ const BASELINES = {
   floor: [
     '0ad55829', '855f4250', 'b34e9429', 'e2d7a4ae', '1c3821c9', '0367bc30', 'b1508f89', '05f2575e',
   ],
+  block: [
+    '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
+  ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',
   ],
@@ -303,7 +312,7 @@ const BASELINES = {
 
 test('the recorded baselines have not changed', () => {
   for (const [name, hashes] of Object.entries(BASELINES)) {
-    const surfaces = surfacesOf(blocksOf(name));
+    const surfaces = surfacesOfWorld(name);
     const actual = VIEWS.map((view) => {
       const { cameraView } = placeCamera(view, [4, 0, 4]);
       return summarise({ ...compose(surfaces, cameraView), format: 'rgba8unorm' }).hash;
