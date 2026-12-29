@@ -28,7 +28,7 @@ import {
   DIAGONAL_ELEVATION,
   DIAGONAL_STRETCH_X,
   DIAGONAL_STRETCH_Y,
-} from "./projection.mjs";
+} from "../www/projection.mjs";
 
 // Tolerances below are sized for float32, not float64. These matrices are
 // Float32Array, so every stored value carries ~1e-7 relative rounding; the
@@ -764,5 +764,15 @@ test("every cardinal view snaps to the 14x7 rectangle", () => {
     assert.equal(coverage.n, 98, `azimuth ${view.azimuth}`);
     assert.equal(coverage.rowCount, 7, `azimuth ${view.azimuth}`);
     assert.equal(coverage.rows, "14,14,14,14,14,14,14", `azimuth ${view.azimuth}`);
+  }
+});
+
+test("placeCamera can leave the camera unsnapped", () => {
+  const target = [3.93, 0, 4.21];
+  for (const view of VIEWS) {
+    const { cameraView, cropOffset, windowRect } = placeCamera(view, target, { snap: false });
+    assert.deepEqual([...cameraView.center], target.map(Math.fround), `${view.azimuth}`);
+    assert.deepEqual(cropOffset, { x: 0, y: 0 });
+    assert.deepEqual(windowRect, createWindowRect(CROP_ORIGIN_X, CROP_ORIGIN_Y));
   }
 });

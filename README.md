@@ -10,17 +10,19 @@ where the agent needs the same rules you do.
 
 ## Current state
 
-A proof of concept in progress: a two-stage renderer (`www/demo.js`) — one
-textured unit quad rendered into a 180×150 internal buffer, cropped to a 160×120 visible
-window and presented at 4× integer scale with nearest-neighbour filtering. The
-camera steps through the eight `VIEWS` with `V`, snapping each frame to the
-Ch3 constraint grid and sliding the crop window by the sub-pixel remainder.
-The scene pass samples the per-view tile spritesheets 1:1 for the current view;
-`T` cycles the five tiles. `window.snapshot()` reads the internal buffer
-back as a pixel fingerprint, and `verifyTile()` compares the rendered cell with
-the authored manifest cell.
+A proof of concept in progress: a two-stage renderer (`www/demo.js`) — an 8×8
+floor, drawn from one textured unit quad with a single instanced call, rendered
+into a 180×150 internal buffer, cropped to a 160×120 visible window and
+presented at 4× integer scale with nearest-neighbour filtering. The camera steps
+through the eight `VIEWS` with `V`, snapping each frame to the Ch3 constraint
+grid and sliding the crop window by the sub-pixel remainder. The scene pass
+samples the per-view tile spritesheets 1:1 for the current view; `T` cycles the
+floor layouts: one filled with each of the five tiles, then a fixed random mix.
+`S` turns the camera snapping off, which spoils the seams in diagonal views.
+`window.snapshot()` reads the internal buffer back as a pixel fingerprint, and
+`verifyFloor()` compares every pixel with a predicted frame.
 
-Next is POC step 1, an instanced floor grid. Still to come after that: walls,
+Next is POC step 2, vertical walls and a depth buffer. Still to come after that:
 sprites, walking and view transitions, then a public demo and write-up. A
 Rust/wgpu version follows the proof of concept.
 
@@ -66,16 +68,15 @@ The pure halves of the renderer run under Node's built-in test runner — there 
 no npm project:
 
 ```bash
-node --test www/projection.test.mjs www/snapshotPixels.test.mjs www/tiles.test.mjs tools/tileset.test.mjs
+node --test tests/*.test.mjs
 ```
 
 The GPU half cannot run in Node, so it is verified in the browser instead: open
 the demo and run `(await snapshot()).hash` in the console, then compare it with
-the baseline in `notes/snapshot-baselines.md`. That is a
-real pixel diff rather than an eyeball judgement. `await verifyTile()` goes
-further: it compares the rendered tile cell with the authored manifest cell for
-the current view. `await verifyAllTiles()` checks every tile at the current
-view.
+the baseline in `notes/snapshot-baselines.md`. `await verifyFloor()` goes
+further: it compares every pixel of the internal buffer with the frame that
+`www/floor.mjs` predicts for the current layout and view. `await
+verifyAllFloors()` does that for every layout in all eight views.
 
 ## Layout
 
@@ -89,11 +90,11 @@ it is exposed over HTTP.
 | `www/projection.mjs` | pure projection constants and matrix maths (Node-testable) |
 | `www/snapshotPixels.mjs` | pure pixel helpers for readback and fingerprinting (Node-testable) |
 | `www/tiles.mjs` | pure manifest, view-cell and UV-to-texel helpers (Node-testable) |
-| `www/projection.test.mjs`, `www/snapshotPixels.test.mjs`, `www/tiles.test.mjs` | `node --test` suites for the pure modules |
+| `www/floor.mjs` | pure floor layouts, instance data and the predicted frame (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
-| `tools/tileset.test.mjs` | `node --test` suite for the generator |
+| `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |

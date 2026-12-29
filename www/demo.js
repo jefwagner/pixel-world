@@ -5,9 +5,10 @@
 //   projection.mjs     - pure projection constants and matrix maths (no GPU)
 //   snapshotPixels.mjs - pure pixel helpers for readback (no GPU)
 //   tiles.mjs          - manifest, view-cell and UV-transform helpers (no GPU)
+//   floor.mjs          - floor layouts, instances, predicted frame (no GPU)
 //   demo.js            - this file: WebGPU setup, per-frame encoding, loop
 //
-// The split exists so the first two can be unit-tested with `node --test`,
+// The split exists so the pure modules can be unit-tested with `node --test`,
 // since Node cannot create a GPUDevice. This file's output is verified
 // instead by snapshotting the internal buffer and diffing the fingerprint
 // against a recorded baseline.
@@ -32,9 +33,7 @@ import {
   unpadRows,
   summarise,
   toRgba,
-  cropRgba,
-  rgbBounds,
-  hashRgb,
+  diffRgb,
 } from './snapshotPixels.mjs';
 
 import {
@@ -42,9 +41,17 @@ import {
   sheetFor,
   tileNames,
   validateManifest,
-  viewCell,
   viewNameForAzimuth,
 } from './tiles.mjs';
+
+import {
+  FLOOR_SIZE,
+  INSTANCE_FLOATS,
+  composeFloor,
+  floorInstances,
+  floorLayouts,
+  tileRects,
+} from './floor.mjs';
 
 // All mutable renderer state, in one object. cameraView is read by the scene
 // pass on every frame, so changing it here takes effect on the next frame
@@ -59,14 +66,21 @@ const state = {
   scene: null,
   present: null,
   manifest: null,
-  sheets: null,
+  sheets: null, // the sheets' pixels, for composeFloor()
   tileNames: null,
-  tileIndex: 0,
+
+  // The floor layouts, and which one is in the instance buffer. Change it
+  // through setLayout().
+  layouts: null,
+  layoutIndex: 0,
 
   // Continuous camera target in world space. The camera itself is snapped
   // each frame; this target stays continuous so the crop absorbs the
-  // sub-pixel remainder.
-  viewTarget: new Float32Array([0.5, 0, 0.5 + 0.1]),
+  // sub-pixel remainder. It starts at the centre of the floor.
+  viewTarget: new Float32Array([FLOOR_SIZE / 2, 0, FLOOR_SIZE / 2]),
+
+  // Whether the camera snaps to the view's pixel grid; S turns it off and on.
+  snap: true,
 
   // Index into VIEWS; starts on the diagonal azimuth 45.
   viewIndex: 1,
@@ -127,8 +141,9 @@ async function snapshotBuffer(device, sceneTexture, width, height, format, origi
 // notes/snapshot-baselines.md.
 //
 // The crop origin is rounded to whole buffer pixels for the copy; fractional
-// snap offsets are a present-pass concern, not a readback one. The initial
-// on-grid target keeps the origin whole, so its window snapshot is exact.
+// snap offsets are a present-pass concern, not a readback one. The starting
+// target is half a pixel off the grid in diagonal views, so there the window
+// snapshot is of the rounded crop.
 //
 // @param {{window?: boolean}} [options]
 // @returns {Promise<{nonBlack: number, total: number, rowWidths: string,
@@ -160,89 +175,60 @@ async function snapshot({ window: visibleWindow = false } = {}) {
 // every frame would bury the console.
 window.snapshot = snapshot;
 
-// Compare the rendered cell with the authored manifest cell for the current
-// view. RGB only: the authored cell's transparent corners have RGB 0, and the
-// scene pass clears to opaque black, so alpha is not comparable.
-async function verifyTile() {
-  // Let the loop render the current view before copying the buffer.
+// Compare the whole scene buffer with the frame composeFloor() predicts, for
+// the current layout and view. Colours only: alpha isn't part of the picture.
+//
+// @returns {Promise<{ok: boolean, viewName: string, layout: string,
+//                    differing: number, first: {x: number, y: number}|null}>}
+async function verifyFloor() {
+  // Let the loop render the current state before copying the buffer.
   await new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-  const view = VIEWS[state.viewIndex];
-  const viewName = viewNameForAzimuth(view.azimuth);
-  const tileName = state.tileNames[state.tileIndex];
-  const { sheet, rect } = viewCell(state.manifest, tileName, view.azimuth);
+  const layout = state.layouts[state.layoutIndex];
+  const expected = composeFloor({ ...state, layout });
 
   const snap = await snapshotBuffer(
     state.device, state.sceneTexture, BUFFER_WIDTH, BUFFER_HEIGHT, state.format,
   );
-  const rgba = toRgba(snap.data, snap.format);
-  const bounds = rgbBounds(rgba, snap.width, snap.height);
-
-  if (!bounds) {
-    const failed = {
-      ok: false,
-      viewName,
-      tileName,
-      bounds: null,
-      renderedHash: null,
-      authoredHash: null,
-    };
-    console.error(`[verifyTile] FAIL view=${viewName} tile=${tileName}: empty render`);
-    return failed;
-  }
-
-  const rendered = cropRgba(
-    rgba, snap.width, snap.height,
-    bounds.x, bounds.y, bounds.width, bounds.height,
+  const { count, first } = diffRgb(
+    toRgba(snap.data, snap.format), expected.data, BUFFER_WIDTH,
   );
-  const renderedHash = hashRgb(rendered);
-
-  const canvas2d = document.createElement('canvas');
-  canvas2d.width = rect.width;
-  canvas2d.height = rect.height;
-  const context2d = canvas2d.getContext('2d');
-  context2d.drawImage(
-    state.sheets[sheet.name],
-    rect.x, rect.y, rect.width, rect.height,
-    0, 0, rect.width, rect.height,
-  );
-  const authoredHash = hashRgb(
-    context2d.getImageData(0, 0, rect.width, rect.height).data,
-  );
-
-  const ok = bounds.width === rect.width &&
-    bounds.height === rect.height &&
-    renderedHash === authoredHash;
 
   const result = {
-    ok,
-    viewName,
-    tileName,
-    bounds,
-    rect: { ...rect },
-    renderedHash,
-    authoredHash,
+    ok: count === 0,
+    viewName: viewNameForAzimuth(state.cameraView.azimuth),
+    layout: layout.name,
+    differing: count,
+    first,
   };
   console.log(
-    `[verifyTile] ${ok ? 'ok' : 'FAIL'} view=${viewName} tile=${tileName} ` +
-    `bbox=${bounds.width}x${bounds.height} ` +
-    `rendered=${renderedHash} authored=${authoredHash}`,
+    `[verifyFloor] ${result.ok ? 'ok' : 'FAIL'} view=${result.viewName} ` +
+    `layout=${result.layout} differing=${count}` +
+    (first ? ` first=${first.x},${first.y}` : ''),
   );
   return result;
 }
-window.verifyTile = verifyTile;
+window.verifyFloor = verifyFloor;
 
-// Verify every tile at the current view. Leaves the last tile
-// selected; the results carry each tile's name and hashes.
-async function verifyAllTiles() {
+// Verify every layout in every view, then restore the current ones.
+async function verifyAllFloors() {
+  const { layoutIndex, viewIndex } = state;
   const results = [];
-  for (let i = 0; i < state.tileNames.length; i++) {
-    state.tileIndex = i;
-    results.push(await verifyTile());
+  for (let view = 0; view < VIEWS.length; view++) {
+    state.viewIndex = view;
+    for (let layout = 0; layout < state.layouts.length; layout++) {
+      setLayout(layout);
+      results.push(await verifyFloor());
+    }
   }
+  state.viewIndex = viewIndex;
+  setLayout(layoutIndex);
+
+  const passed = results.filter(({ ok }) => ok).length;
+  console.log(`[verifyAllFloors] ${passed}/${results.length} ok`);
   return results;
 }
-window.verifyAllTiles = verifyAllTiles;
+window.verifyAllFloors = verifyAllFloors;
 
 // Get a handle to the gpu adaptor and device
 // - early exit with error message is missing
@@ -329,6 +315,14 @@ function createSceneTexture(device, format) {
   });
 }
 
+// Read a spritesheet's pixels back as RGBA, for composeFloor().
+function readPixels(bitmap) {
+  const { width, height } = bitmap;
+  const context2d = new OffscreenCanvas(width, height).getContext('2d');
+  context2d.drawImage(bitmap, 0, 0);
+  return { width, height, data: context2d.getImageData(0, 0, width, height).data };
+}
+
 // Upload one RGBA spritesheet to a sampled texture.
 function createImageTexture(device, imageBitmap) {
   const texture = device.createTexture({
@@ -355,8 +349,9 @@ function createImageTexture(device, imageBitmap) {
 // @param {{cardinalBitmap: ImageBitmap, diagonalBitmap: ImageBitmap,
 //          shaderModule: GPUShaderModule}} assets
 // @param {string} format
+// @param {number} tileCount  number of tile types
 // @returns {object} scene resources consumed by renderFrame
-function createSceneResources(device, assets, format) {
+function createSceneResources(device, assets, format, tileCount) {
   const { cardinalBitmap, diagonalBitmap, shaderModule } = assets;
 
   // Create the vertex array
@@ -392,15 +387,27 @@ function createSceneResources(device, assets, format) {
   });
   device.queue.writeBuffer(indexBuffer, 0, indices);
 
-  // Both uniforms are rewritten every frame, so they are created once and
+  // One entry per floor tile, filled by setLayout(). It doesn't depend on the
+  // view, so turning the camera leaves it alone.
+  const instanceCount = FLOOR_SIZE * FLOOR_SIZE;
+  const instanceBuffer = device.createBuffer({
+    size: instanceCount * INSTANCE_FLOATS * 4,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+
+  // These three are rewritten every frame, so they are created once and
   // never resized.
   const cameraBuffer = device.createBuffer({
     size: 16 * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const paramsBuffer = device.createBuffer({
-    size: 16 * 4,
+    size: 12 * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const rectsBuffer = device.createBuffer({
+    size: tileCount * 4 * 4, // one vec4<f32> per tile
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
 
   console.log("Creating spritesheet textures");
@@ -445,6 +452,11 @@ function createSceneResources(device, assets, format) {
         visibility: GPUShaderStage.FRAGMENT,
         buffer: { type: 'uniform' },
       },
+      {
+        binding: 5,
+        visibility: GPUShaderStage.VERTEX,
+        buffer: { type: 'read-only-storage' },
+      },
     ],
   });
   const sceneBindGroup = device.createBindGroup({
@@ -455,6 +467,7 @@ function createSceneResources(device, assets, format) {
       { binding: 2, resource: cardinalTexture.createView() },
       { binding: 3, resource: diagonalTexture.createView() },
       { binding: 4, resource: { buffer: paramsBuffer } },
+      { binding: 5, resource: { buffer: rectsBuffer } },
     ],
   });
 
@@ -481,6 +494,16 @@ function createSceneResources(device, assets, format) {
             format: 'float32x2',
           },
         ]
+      }, {
+        arrayStride: INSTANCE_FLOATS * 4, // x, z, tile number
+        stepMode: 'instance',
+        attributes: [
+          {
+            shaderLocation: 2,
+            offset: 0,
+            format: 'float32x3',
+          },
+        ]
       }]
     },
     fragment: {
@@ -499,8 +522,11 @@ function createSceneResources(device, assets, format) {
     vertexBuffer,
     indexBuffer,
     indexCount: indices.length,
+    instanceBuffer,
+    instanceCount,
     cameraBuffer,
     paramsBuffer,
+    rectsBuffer,
     pipeline: scenePipeline,
     bindGroup: sceneBindGroup,
     sampler,
@@ -577,6 +603,15 @@ function createPresentResources(device, assets, format, sceneTextureView, sample
   };
 }
 
+// Select a floor layout and upload its instances. This is the only write to
+// the instance buffer.
+function setLayout(index) {
+  state.layoutIndex = index;
+  state.device.queue.writeBuffer(
+    state.scene.instanceBuffer, 0, floorInstances(state.layouts[index]),
+  );
+}
+
 // Encode and submit exactly one frame: the scene pass into the internal
 // buffer, then the present pass from that buffer to the canvas.
 //
@@ -585,15 +620,16 @@ function createPresentResources(device, assets, format, sceneTextureView, sample
 // viewTarget take effect on the next frame with no invalidation step.
 function renderFrame() {
   const view = VIEWS[state.viewIndex];
-  const placed = placeCamera(view, state.viewTarget);
+  const placed = placeCamera(view, state.viewTarget, { snap: state.snap });
   state.cameraView = placed.cameraView;
   state.cropOffset = placed.cropOffset;
 
   const cameraMatrix = createCamera(state.cameraView);
   state.device.queue.writeBuffer(state.scene.cameraBuffer, 0, cameraMatrix);
-  state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(
-    state.manifest, state.tileNames[state.tileIndex], view.azimuth,
-  ).values);
+  state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(view.azimuth));
+  state.device.queue.writeBuffer(state.scene.rectsBuffer, 0, tileRects(
+    state.manifest, state.tileNames, view.azimuth,
+  ));
   state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
 
   // There can be no async calls between getting the canvas texture and
@@ -613,10 +649,11 @@ function renderFrame() {
   });
   scenePassEncoder.setViewport(0, 0, BUFFER_WIDTH, BUFFER_HEIGHT, 0, 1);
   scenePassEncoder.setVertexBuffer(0, state.scene.vertexBuffer);
+  scenePassEncoder.setVertexBuffer(1, state.scene.instanceBuffer);
   scenePassEncoder.setIndexBuffer(state.scene.indexBuffer, 'uint16');
   scenePassEncoder.setPipeline(state.scene.pipeline);
   scenePassEncoder.setBindGroup(0, state.scene.bindGroup);
-  scenePassEncoder.drawIndexed(state.scene.indexCount);
+  scenePassEncoder.drawIndexed(state.scene.indexCount, state.scene.instanceCount);
   scenePassEncoder.end();
 
   const presentPassEncoder = commandEncoder.beginRenderPass({
@@ -645,7 +682,8 @@ function startRenderLoop() {
   });
 }
 
-// Debug controls. V cycles the eight views; T cycles the tiles.
+// Debug controls. V cycles the eight views; T cycles the floor layouts;
+// S turns camera snapping off and on.
 // Arrows nudge the continuous view target (Shift = quarter step), so the camera
 // snaps at cell boundaries while the crop window slides continuously.
 function installViewDebugKeys() {
@@ -662,10 +700,16 @@ function installViewDebugKeys() {
     }
 
     if (key === 't') {
-      state.tileIndex = (state.tileIndex + 1) % state.tileNames.length;
+      setLayout((state.layoutIndex + 1) % state.layouts.length);
       console.log(
-        `[tile] index=${state.tileIndex} name=${state.tileNames[state.tileIndex]}`,
+        `[layout] index=${state.layoutIndex} name=${state.layouts[state.layoutIndex].name}`,
       );
+      return;
+    }
+
+    if (key === 's') {
+      state.snap = !state.snap;
+      console.log(`[snap] ${state.snap ? 'on' : 'off'}`);
       return;
     }
 
@@ -710,10 +754,11 @@ async function init() {
   const assets = await createAssets(state.device);
   state.manifest = assets.manifest;
   state.sheets = {
-    cardinal: assets.cardinalBitmap,
-    diagonal: assets.diagonalBitmap,
+    cardinal: readPixels(assets.cardinalBitmap),
+    diagonal: readPixels(assets.diagonalBitmap),
   };
   state.tileNames = tileNames(state.manifest);
+  state.layouts = floorLayouts(state.tileNames);
 
   state.sceneTexture = createSceneTexture(state.device, state.format);
   state.sceneTextureView = state.sceneTexture.createView();
@@ -721,7 +766,10 @@ async function init() {
   // The scene pass owns the sampler and hands it back; the present pass
   // samples the same internal buffer with the same filter, so both bind the
   // one instance rather than creating two identical ones.
-  state.scene = createSceneResources(state.device, assets, state.format);
+  state.scene = createSceneResources(
+    state.device, assets, state.format, state.tileNames.length,
+  );
+  setLayout(state.layouts.length - 1); // the random mix
   state.present = createPresentResources(
     state.device, assets, state.format, state.sceneTextureView, state.scene.sampler,
   );

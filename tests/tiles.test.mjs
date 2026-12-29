@@ -14,12 +14,12 @@ import {
   viewUvOrientation,
   orientedCellTransform,
   sceneParams,
-} from "./tiles.mjs";
+} from "../www/tiles.mjs";
 
 const AZIMUTHS = [0, 45, 90, 135, 180, 225, 270, 315];
 
 const realManifest = () => JSON.parse(
-  readFileSync(new URL("./assets/basic/basic.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../www/assets/basic/basic.json", import.meta.url), "utf8"),
 );
 
 // A minimal but structurally complete manifest, cloned per test.
@@ -268,50 +268,22 @@ test("normaliseRect maps a cell to atlas UV", () => {
 
 // --- sceneParams -------------------------------------------------------
 
-test("sceneParams packs the cardinal cell", () => {
-  const { sheetName, values } = sceneParams(realManifest(), "dirt", 0);
-  assert.equal(sheetName, "cardinal");
+test("sceneParams packs the cardinal transform", () => {
+  const values = sceneParams(0);
   assert.ok(values instanceof Float32Array);
-  assert.equal(values.length, 16);
-  assert.deepEqual([...values.slice(0, 4)], [-14, 0, 0, 7]);
-  assert.deepEqual([...values.slice(4, 8)], [14, 0, 14, 7]);
-  assert.deepEqual([...values.slice(8, 12)], [0, 0, 0.25, Math.fround(0.2)]);
-  assert.deepEqual([...values.slice(12, 16)], [0, 0, 0, 0]);
+  assert.deepEqual([...values], [-14, 0, 0, 7, 14, 0, 14, 7, 0, 0, 0, 0]);
 });
 
-test("sceneParams packs the diagonal cell", () => {
-  const { sheetName, values } = sceneParams(realManifest(), "dirt", 45);
-  assert.equal(sheetName, "diagonal");
-  assert.equal(values.length, 16);
-  assert.deepEqual([...values.slice(0, 4)], [-10, 10, 5, 5]);
-  assert.deepEqual([...values.slice(4, 8)], [10, -0.5, 20, 9]);
-  assert.deepEqual([...values.slice(8, 12)], [0, 0, 0.25, Math.fround(0.2)]);
-  assert.deepEqual([...values.slice(12, 16)], [1, 0, 0, 0]);
+test("sceneParams packs the diagonal transform", () => {
+  assert.deepEqual([...sceneParams(45)], [-10, 10, 5, 5, 10, -0.5, 20, 9, 1, 0, 0, 0]);
 });
 
-test("sceneParams normalises non-origin cells", () => {
-  const east = sceneParams(realManifest(), "dirt", 90);
-  assert.deepEqual([...east.values.slice(8, 12)], [0.25, 0, 0.5, Math.fround(0.2)]);
-
-  const northwest = sceneParams(realManifest(), "dirt", 315);
-  assert.deepEqual([...northwest.values.slice(8, 12)], [0.75, 0, 1, Math.fround(0.2)]);
-});
-
-test("sceneParams covers every tile and view", () => {
-  const manifest = realManifest();
-
-  for (const tileName of Object.keys(manifest.tiles)) {
-    for (const azimuth of AZIMUTHS) {
-      const { sheetName, values } = sceneParams(manifest, tileName, azimuth);
-      const { sheet, rect } = viewCell(manifest, tileName, azimuth);
-
-      assert.equal(sheetName, sheet.name, `${tileName}/${azimuth}`);
-      assert.equal(values.length, 16);
-      assert.ok([...values].every(Number.isFinite), `${tileName}/${azimuth} finite`);
-      assert.ok(values[8] >= 0 && values[8] < values[10] && values[10] <= 1);
-      assert.ok(values[9] >= 0 && values[9] < values[11] && values[11] <= 1);
-      assert.equal(values[12], sheet.name === "diagonal" ? 1 : 0);
-    }
+test("sceneParams covers every view", () => {
+  for (const azimuth of AZIMUTHS) {
+    const values = sceneParams(azimuth);
+    assert.equal(values.length, 12);
+    assert.ok([...values].every(Number.isFinite), `${azimuth} finite`);
+    assert.equal(values[8], azimuth % 90 === 0 ? 0 : 1, `${azimuth} flag`);
   }
 });
 

@@ -10,9 +10,6 @@ See `AGENTS.md` for the two-file planning model.
   `agentkit audit` and the in-container checks in
   `notes/2026-12-07-agentkit-migration-checks.md` instead.
   Its commands now use `$PAT_FILE` and have not been run in that form.
-- Move `www/projection.test.mjs` and `www/snapshotPixels.test.mjs` out of the
-  document root; they are currently served over HTTP even though only
-  `node --test` loads them.
 - Document the nginx `.mjs` MIME requirement in the README — it lives in the
   host config, so a fresh clone does not have it.
 - Remember the tailnet URL can 403 after a `www/` inode change because the

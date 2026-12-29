@@ -14,21 +14,23 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU proof of concept in vanilla JavaScript. It draws one
-floor tile exactly in all eight views, through a two-stage renderer (internal
-buffer, then an integer-scale nearest-neighbor blit). Next is POC step 1, an
-instanced floor grid; walls, sprites, walking and view transitions follow, then
-a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
+Current state: a WebGPU proof of concept in vanilla JavaScript. It draws
+an instanced 8×8 floor exactly in all eight views, through a two-stage renderer
+(internal buffer, then an integer-scale nearest-neighbor blit). Next is POC
+step 2, vertical walls and a depth buffer; sprites, walking and view transitions
+follow, then a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 
 - `www/` — the document root: the only directory that is ever served
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
-  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
-  are the pure modules behind it, and `www/assets/basic/` the per-view
-  spritesheets
+  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
+  `www/snapshotPixels.mjs` are the pure modules behind it, and
+  `www/assets/basic/` the per-view spritesheets
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
+- `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
+  with `node --test tests/*.test.mjs`
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
   (which reads the PAT) live under it; serving the root puts them on the
   network. The only local fallback is `python3 -m http.server --directory www`.

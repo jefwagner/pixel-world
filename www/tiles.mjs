@@ -5,7 +5,7 @@
 // manifest and images; this module only validates, selects cells, and computes
 // the UV-to-texel transforms.
 //
-// Run the tests with: node --test www/tiles.test.mjs
+// Run the tests with: node --test tests/tiles.test.mjs
 
 export const COMPASS_VIEWS = Object.freeze([
   'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW',
@@ -263,12 +263,6 @@ export function normaliseRect(rect, sheetWidth, sheetHeight) {
 }
 
 /**
- * @typedef {Object} SceneParams
- * @property {string} sheetName
- * @property {Float32Array} values  16 floats for the scene uniform
- */
-
-/**
  * Base cell transform composed with the view's square-UV orientation.
  *
  * @param {'cardinal'|'diagonal'} kind
@@ -292,34 +286,24 @@ export function orientedCellTransform(kind, viewName) {
 }
 
 /**
- * Pack the selected cell into the scene-pass uniform.
+ * Pack a view's UV-to-cell transform into the scene-pass uniform. It is the
+ * same for every tile; each tile's atlas rectangle comes from tileRects().
  *
  * Layout: [m00,m01,m10,m11, offsetX,offsetY,cellWidth,cellHeight,
- *          u0,v0,u1,v1, diagonalFlag,0,0,0].
+ *          diagonalFlag,0,0,0].
  *
- * @param {object} manifest
- * @param {string} tileName
  * @param {number} azimuth
- * @returns {SceneParams}
+ * @returns {Float32Array} 12 floats
  */
-export function sceneParams(manifest, tileName, azimuth) {
-  const { sheet, rect } = viewCell(manifest, tileName, azimuth);
-  const transform = orientedCellTransform(sheet.name, viewNameForAzimuth(azimuth));
-  const uv = normaliseRect(rect, sheet.width, sheet.height);
-
-  const values = new Float32Array(16);
-  values[0] = transform.m00;
-  values[1] = transform.m01;
-  values[2] = transform.m10;
-  values[3] = transform.m11;
-  values[4] = transform.offsetX;
-  values[5] = transform.offsetY;
-  values[6] = transform.width;
-  values[7] = transform.height;
-  values.set(uv, 8);
-  values[12] = sheet.name === 'diagonal' ? 1 : 0;
-
-  return { sheetName: sheet.name, values };
+export function sceneParams(azimuth) {
+  const viewName = viewNameForAzimuth(azimuth);
+  const kind = viewName.length === 1 ? 'cardinal' : 'diagonal';
+  const t = orientedCellTransform(kind, viewName);
+  return new Float32Array([
+    t.m00, t.m01, t.m10, t.m11,
+    t.offsetX, t.offsetY, t.width, t.height,
+    kind === 'diagonal' ? 1 : 0, 0, 0, 0,
+  ]);
 }
 
 /**
