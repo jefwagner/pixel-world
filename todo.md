@@ -28,7 +28,7 @@ unsnapped is wrong or black pixels along the seams, in diagonal views only.
     layout is repeatable and uses every tile type; no gaps or overlaps between
     cells in all eight views.
 
-- [ ] **3. Draw the floor with one instanced call**, exact in all eight views.
+- [x] **3. Draw the floor with one instanced call**, exact in all eight views.
   - An instance buffer (`stepMode: 'instance'`), and a small storage buffer of
     tile rectangles rewritten for the current view. Turning the view doesn't
     change the instance data.

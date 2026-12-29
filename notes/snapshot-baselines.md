@@ -3,37 +3,38 @@
 Expected hashes for the demo in the browser. Update this file in the same
 commit as any change that is meant to alter the picture.
 
-## Tile set `basic` (2026-12-29)
+## 8×8 floor, random mix (2026-12-29)
 
-**Status: confirmed by jef in the browser, 2026-12-29.** `verifyAllTiles()`
-passed in all eight views and the hashes matched. They were first predicted on
-the CPU from the camera, the UV transforms and the sheets.
+**Status: confirmed by jef in the browser, 2026-12-29.** `verifyAllFloors()`
+reported 48/48 ok, and every hash matched. They were first calculated in Node
+with `composeFloor()` from `www/floor.mjs`.
 
-These are for the startup target (x 0.5, z 0.6) with no arrow keys pressed, and
-the startup tile, `dirt`. The demo starts in view NE; `V` steps to the next.
+These are for the startup layout (the random mix) and camera target (4, 4), with
+no arrow keys pressed. The demo starts in view NE; `V` steps to the next.
 
-| View | `snapshot()` | `snapshot({ window: true })` | `verifyTile()` cell |
-|---|---|---|---|
-| N | `f6465529` | `deee3129` | `0b934765` |
-| NE (startup) | `bb960fcc` | `a8ec3b2c` | `f74af8e0` |
-| E | `3d596259` | `3dea90d9` | `4aaed4a5` |
-| SE | `896acaa4` | `069d5384` | `7e74d116` |
-| S | `be950809` | `0ed4c189` | `4a48ab85` |
-| SW | `4d27562c` | `a175f18c` | `dbf7ddee` |
-| W | `6648be39` | `e0104af9` | `53aa1845` |
-| NW | `3cfaff8c` | `f80db0ac` | `7fcbd41c` |
+| View | `snapshot()` | `snapshot({ window: true })` |
+|---|---|---|
+| N | `0ad55829` | `62f26969` |
+| NE (startup) | `855f4250` | `2fb6c850` |
+| E | `b34e9429` | `cea197a9` |
+| SE | `e2d7a4ae` | `3c31d16e` |
+| S | `1c3821c9` | `adfabac9` |
+| SW | `0367bc30` | `ce2a3bb0` |
+| W | `b1508f89` | `695c5649` |
+| NW | `05f2575e` | `a38d481e` |
 
-To check everything, reload the page and run this in the console:
+To check everything, reload the page and run this in the console. It compares
+every pixel in all 48 combinations of layout and view, then prints the hashes in
+the table, starting with NE:
 
 ```js
+await verifyAllFloors();
 for (let i = 0; i < 8; i++) {
-  const r = await verifyAllTiles();
-  console.log(r[0].viewName, r.every((t) => t.ok) ? 'all ok' : 'FAIL');
-  while ((await verifyTile()).tileName !== 'dirt') {
-    dispatchEvent(new KeyboardEvent('keydown', { key: 't' }));
-  }
+  console.log((await verifyFloor()).viewName);
   await snapshot();
   await snapshot({ window: true });
   dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
 }
 ```
+
+The single-tile baselines from before the floor are in this file's git history.

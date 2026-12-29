@@ -10,15 +10,16 @@ where the agent needs the same rules you do.
 
 ## Current state
 
-A proof of concept in progress: a two-stage renderer (`www/demo.js`) — one
-textured unit quad rendered into a 180×150 internal buffer, cropped to a 160×120 visible
-window and presented at 4× integer scale with nearest-neighbour filtering. The
-camera steps through the eight `VIEWS` with `V`, snapping each frame to the
-Ch3 constraint grid and sliding the crop window by the sub-pixel remainder.
-The scene pass samples the per-view tile spritesheets 1:1 for the current view;
-`T` cycles the five tiles. `window.snapshot()` reads the internal buffer
-back as a pixel fingerprint, and `verifyTile()` compares the rendered cell with
-the authored manifest cell.
+A proof of concept in progress: a two-stage renderer (`www/demo.js`) — an 8×8
+floor, drawn from one textured unit quad with a single instanced call, rendered
+into a 180×150 internal buffer, cropped to a 160×120 visible window and
+presented at 4× integer scale with nearest-neighbour filtering. The camera steps
+through the eight `VIEWS` with `V`, snapping each frame to the Ch3 constraint
+grid and sliding the crop window by the sub-pixel remainder. The scene pass
+samples the per-view tile spritesheets 1:1 for the current view; `T` cycles the
+floor layouts: one filled with each of the five tiles, then a fixed random mix.
+`window.snapshot()` reads the internal buffer back as a pixel fingerprint, and
+`verifyFloor()` compares every pixel with a predicted frame.
 
 Next is POC step 1, an instanced floor grid. Still to come after that: walls,
 sprites, walking and view transitions, then a public demo and write-up. A
@@ -71,11 +72,10 @@ node --test tests/*.test.mjs
 
 The GPU half cannot run in Node, so it is verified in the browser instead: open
 the demo and run `(await snapshot()).hash` in the console, then compare it with
-the baseline in `notes/snapshot-baselines.md`. That is a
-real pixel diff rather than an eyeball judgement. `await verifyTile()` goes
-further: it compares the rendered tile cell with the authored manifest cell for
-the current view. `await verifyAllTiles()` checks every tile at the current
-view.
+the baseline in `notes/snapshot-baselines.md`. `await verifyFloor()` goes
+further: it compares every pixel of the internal buffer with the frame that
+`www/floor.mjs` predicts for the current layout and view. `await
+verifyAllFloors()` does that for every layout in all eight views.
 
 ## Layout
 

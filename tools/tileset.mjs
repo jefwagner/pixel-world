@@ -20,7 +20,7 @@ const SHEET_VIEWS = {
 /**
  * Colour at a point on the tile's own square, as seen from above in the N
  * view: s runs right and t runs down, both in (0, 1). Never return pure
- * black: verifyTile() finds the tile by its non-black pixels.
+ * black: it is the background, so a black texel would look like a gap.
  *
  * @typedef {(s: number, t: number) => [number, number, number]} Pattern
  */

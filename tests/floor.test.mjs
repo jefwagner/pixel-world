@@ -63,7 +63,9 @@ function shadeFloor(cameraView, layout) {
   const [ax, ay] = project(1, 0).map((value, i) => value - o[i]);
   const [bx, by] = project(0, 1).map((value, i) => value - o[i]);
   const det = ax * by - bx * ay;
-  const params = tileNames.map((name) => sceneParams(manifest, name, cameraView.azimuth));
+  const p = sceneParams(cameraView.azimuth);
+  const rects = tileRects(manifest, tileNames, cameraView.azimuth);
+  const sheet = p[8] > 0.5 ? sheets.diagonal : sheets.cardinal;
 
   const data = new Uint8Array(BUFFER_WIDTH * BUFFER_HEIGHT * 4);
   for (let py = 0; py < BUFFER_HEIGHT; py++) {
@@ -81,12 +83,12 @@ function shadeFloor(cameraView, layout) {
       // The quad's own UVs: u = 1 - z and v = 1 - x within the tile.
       const u = 1 - (worldZ - z);
       const v = 1 - (worldX - x);
-      const { sheetName, values: p } = params[layout.tiles[z * FLOOR_SIZE + x]];
+      const tile = layout.tiles[z * FLOOR_SIZE + x];
+      const [u0, v0, u1, v1] = rects.subarray(tile * 4, tile * 4 + 4);
       const cellU = (p[0] * u + p[1] * v + p[4]) / p[6];
       const cellV = (p[2] * u + p[3] * v + p[5]) / p[7];
-      const sheet = sheets[sheetName];
-      const texelX = Math.floor((p[8] + (p[10] - p[8]) * cellU) * sheet.width);
-      const texelY = Math.floor((p[9] + (p[11] - p[9]) * cellV) * sheet.height);
+      const texelX = Math.floor((u0 + (u1 - u0) * cellU) * sheet.width);
+      const texelY = Math.floor((v0 + (v1 - v0) * cellV) * sheet.height);
       data.set(pixelAt(sheet, texelX, texelY), at);
     }
   }
