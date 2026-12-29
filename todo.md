@@ -21,7 +21,7 @@ front, at every pixel in all eight views.
 - In our camera matrix nearer means a *larger* depth: clear to 0, keep the
   greater value. The matrix stays as it is.
 
-- [ ] **1. Add the wall geometry and cell transform**, so that walls sample 1:1
+- [x] **1. Add the wall geometry and cell transform**, so that walls sample 1:1
   as floors do.
   - New `www/walls.mjs`: the four wall directions, which are visible in each
     view, and the UV-to-cell transform above.

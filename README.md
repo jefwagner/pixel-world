@@ -91,6 +91,7 @@ it is exposed over HTTP.
 | `www/snapshotPixels.mjs` | pure pixel helpers for readback and fingerprinting (Node-testable) |
 | `www/tiles.mjs` | pure manifest, view-cell and UV-to-texel helpers (Node-testable) |
 | `www/floor.mjs` | pure floor layouts, instance data and the predicted frame (Node-testable) |
+| `www/walls.mjs` | pure wall geometry and cell transforms (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
