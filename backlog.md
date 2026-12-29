@@ -26,3 +26,7 @@ See `AGENTS.md` for the two-file planning model.
 - Measure whether walls show slivers at the seams when snapping is off (`S`),
   left over from POC step 2. `tiled_blocks_odd.gif` (clean) and
   `tiled_blocks_even.gif` (slivers) in `~/wiki/kb/assets/` show what to look for.
+- Draw the rest of the world format (`notes/world-format.md`): raised ground,
+  sunken buildings, and heights between multiples of 12. This needs two rules:
+  which end of a wall cell is cut off (probably the bottom, so the top edge looks
+  finished), and which surface wins when two meet at the same depth.
