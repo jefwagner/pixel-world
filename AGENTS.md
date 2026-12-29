@@ -23,8 +23,10 @@ tiles at all eight views, built up through the roadmap (see `ROADMAP.md`).
 - `www/` — the document root: the only directory that is ever served
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
-  are the pure modules behind it, and `www/assets/flowers/` the authored
-  per-view spritesheets
+  are the pure modules behind it, and `www/assets/basic/` the per-view
+  spritesheets
+- `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
+  `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
   (which reads the PAT) live under it; serving the root puts them on the
   network. The only local fallback is `python3 -m http.server --directory www`.

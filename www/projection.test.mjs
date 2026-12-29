@@ -365,8 +365,7 @@ test("createCamera reproduces the golden matrix for the canonical view", () => {
   // multiply order (scale * view * translation) and the trailing ftz pass are
   // both load-bearing for texel-exactness: reassociating this arithmetic
   // would still be a valid camera and would still look right, but would move
-  // texels. These are the values for the 180x150 scene buffer; the centred
-  // 160x120 crop should still fingerprint c8f95a5d.
+  // texels. These are the values for the 180x150 scene buffer.
   //
   // Transposed for readability - matMul stores column-major.
   const expected = [

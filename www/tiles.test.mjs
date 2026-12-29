@@ -19,7 +19,7 @@ import {
 const AZIMUTHS = [0, 45, 90, 135, 180, 225, 270, 315];
 
 const realManifest = () => JSON.parse(
-  readFileSync(new URL("./assets/flowers/flowers.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./assets/basic/basic.json", import.meta.url), "utf8"),
 );
 
 // A minimal but structurally complete manifest, cloned per test.
@@ -100,17 +100,17 @@ test("validateManifest accepts the fixture and returns it", () => {
   assert.equal(validateManifest(manifest), manifest);
 });
 
-test("the flower manifest validates", () => {
+test("the tile manifest validates", () => {
   const manifest = realManifest();
   assert.equal(validateManifest(manifest), manifest);
 
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
-    [["cardinal", 56, 112], ["diagonal", 80, 144]],
+    [["cardinal", 56, 35], ["diagonal", 80, 45]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
-  assert.equal(tileNames.length, 16);
+  assert.equal(tileNames.length, 5);
 
   for (const tileName of tileNames) {
     const tile = manifest.tiles[tileName];
@@ -175,15 +175,9 @@ test("validateManifest rejects an empty tile set", () => {
 
 // --- tileNames ---------------------------------------------------------
 
-test("tileNames returns the sorted flower names", () => {
+test("tileNames returns the sorted tile names", () => {
   const names = tileNames(realManifest());
-  assert.equal(names.length, 16);
-  assert.equal(names[0], "flower_01");
-  assert.equal(names[15], "flower_16");
-  assert.deepEqual(
-    names,
-    Array.from({ length: 16 }, (_, i) => `flower_${String(i + 1).padStart(2, "0")}`),
-  );
+  assert.deepEqual(names, ["dirt", "grass", "orientation", "stone", "water"]);
 });
 
 test("tileNames returns a fixture's single tile", () => {
@@ -212,27 +206,27 @@ test("sheetFor throws for an unknown sheet", () => {
 test("viewCell selects the compass cell for the azimuth", () => {
   const manifest = realManifest();
 
-  const north = viewCell(manifest, "flower_01", 0);
+  const north = viewCell(manifest, "dirt", 0);
   assert.equal(north.sheet.name, "cardinal");
   assert.deepEqual(
     [north.rect.x, north.rect.y, north.rect.width, north.rect.height],
     [0, 0, 14, 7],
   );
 
-  const northeast = viewCell(manifest, "flower_01", 45);
+  const northeast = viewCell(manifest, "dirt", 45);
   assert.equal(northeast.sheet.name, "diagonal");
   assert.deepEqual(
     [northeast.rect.x, northeast.rect.y, northeast.rect.width, northeast.rect.height],
     [0, 0, 20, 9],
   );
 
-  const east = viewCell(manifest, "flower_01", 90);
+  const east = viewCell(manifest, "dirt", 90);
   assert.deepEqual(
     [east.rect.x, east.rect.y, east.rect.width, east.rect.height],
     [14, 0, 14, 7],
   );
 
-  const northwest = viewCell(manifest, "flower_01", 315);
+  const northwest = viewCell(manifest, "dirt", 315);
   assert.equal(northwest.sheet.name, "diagonal");
   assert.deepEqual(
     [northwest.rect.x, northwest.rect.y, northwest.rect.width, northwest.rect.height],
@@ -275,32 +269,32 @@ test("normaliseRect maps a cell to atlas UV", () => {
 // --- sceneParams -------------------------------------------------------
 
 test("sceneParams packs the cardinal cell", () => {
-  const { sheetName, values } = sceneParams(realManifest(), "flower_01", 0);
+  const { sheetName, values } = sceneParams(realManifest(), "dirt", 0);
   assert.equal(sheetName, "cardinal");
   assert.ok(values instanceof Float32Array);
   assert.equal(values.length, 16);
   assert.deepEqual([...values.slice(0, 4)], [-14, 0, 0, 7]);
   assert.deepEqual([...values.slice(4, 8)], [14, 0, 14, 7]);
-  assert.deepEqual([...values.slice(8, 12)], [0, 0, 0.25, 0.0625]);
+  assert.deepEqual([...values.slice(8, 12)], [0, 0, 0.25, Math.fround(0.2)]);
   assert.deepEqual([...values.slice(12, 16)], [0, 0, 0, 0]);
 });
 
 test("sceneParams packs the diagonal cell", () => {
-  const { sheetName, values } = sceneParams(realManifest(), "flower_01", 45);
+  const { sheetName, values } = sceneParams(realManifest(), "dirt", 45);
   assert.equal(sheetName, "diagonal");
   assert.equal(values.length, 16);
   assert.deepEqual([...values.slice(0, 4)], [-10, 10, 5, 5]);
   assert.deepEqual([...values.slice(4, 8)], [10, -0.5, 20, 9]);
-  assert.deepEqual([...values.slice(8, 12)], [0, 0, 0.25, 0.0625]);
+  assert.deepEqual([...values.slice(8, 12)], [0, 0, 0.25, Math.fround(0.2)]);
   assert.deepEqual([...values.slice(12, 16)], [1, 0, 0, 0]);
 });
 
 test("sceneParams normalises non-origin cells", () => {
-  const east = sceneParams(realManifest(), "flower_01", 90);
-  assert.deepEqual([...east.values.slice(8, 12)], [0.25, 0, 0.5, 0.0625]);
+  const east = sceneParams(realManifest(), "dirt", 90);
+  assert.deepEqual([...east.values.slice(8, 12)], [0.25, 0, 0.5, Math.fround(0.2)]);
 
-  const northwest = sceneParams(realManifest(), "flower_01", 315);
-  assert.deepEqual([...northwest.values.slice(8, 12)], [0.75, 0, 1, 0.0625]);
+  const northwest = sceneParams(realManifest(), "dirt", 315);
+  assert.deepEqual([...northwest.values.slice(8, 12)], [0.75, 0, 1, Math.fround(0.2)]);
 });
 
 test("sceneParams covers every tile and view", () => {

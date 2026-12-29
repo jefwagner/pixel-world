@@ -123,9 +123,8 @@ async function snapshotBuffer(device, sceneTexture, width, height, format, origi
 //
 // By default this snapshots the full internal buffer. Pass `{ window: true }`
 // to fingerprint only the visible 160x120 crop, which is the way to check
-// that the larger buffer did not change the presented image:
-//
-//   (await snapshot({ window: true })).hash === 'c8f95a5d'
+// what is presented. Compare either hash with the baselines recorded in
+// notes/snapshot-baselines.md.
 //
 // The crop origin is rounded to whole buffer pixels for the copy; fractional
 // snap offsets are a present-pass concern, not a readback one. The initial
@@ -233,7 +232,7 @@ async function verifyTile() {
 }
 window.verifyTile = verifyTile;
 
-// Verify every flower variant at the current view. Leaves the last tile
+// Verify every tile at the current view. Leaves the last tile
 // selected; the results carry each tile's name and hashes.
 async function verifyAllTiles() {
   const results = [];
@@ -272,7 +271,7 @@ async function initGPU() {
   return { device, context, format };
 }
 
-// Load the flower manifest, its two spritesheets, and the compiled shader.
+// Load the tile manifest, its two spritesheets, and the compiled shader.
 // Everything else is derived from these.
 //
 // @param {GPUDevice} device
@@ -280,10 +279,10 @@ async function initGPU() {
 //                    diagonalBitmap: ImageBitmap,
 //                    shaderModule: GPUShaderModule}>}
 async function createAssets(device) {
-  console.log("Loading flower manifest");
-  const manifestResponse = await fetch('./assets/flowers/flowers.json');
+  console.log("Loading tile manifest");
+  const manifestResponse = await fetch('./assets/basic/basic.json');
   if (!manifestResponse.ok) {
-    throw new Error(`failed to load flowers.json: ${manifestResponse.status}`);
+    throw new Error(`failed to load basic.json: ${manifestResponse.status}`);
   }
   const manifest = validateManifest(await manifestResponse.json());
 
@@ -646,7 +645,7 @@ function startRenderLoop() {
   });
 }
 
-// Debug controls. V cycles the eight views; T cycles the flower variants.
+// Debug controls. V cycles the eight views; T cycles the tiles.
 // Arrows nudge the continuous view target (Shift = quarter step), so the camera
 // snaps at cell boundaries while the crop window slides continuously.
 function installViewDebugKeys() {
@@ -735,9 +734,8 @@ async function init() {
 init()
   .then(async () => {
     // Render one frame and fingerprint it, so the console opens with the
-    // baseline the todo.md verification refers to. Log both the full buffer
-    // and the visible crop; the latter is the one that should still match the
-    // old 160x120 baseline. Then hand over to the loop.
+    // startup baseline in notes/snapshot-baselines.md. Log both the full buffer
+    // and the visible crop, then hand over to the loop.
     renderFrame();
     await snapshot();
     await snapshot({ window: true });

@@ -6,7 +6,7 @@ commit each, in two PRs into `dev`. Cleared at the end of the work chunk.
 
 ## PR 1: `agent/license-assets` (items 1 and 2 merge together)
 
-- [ ] **1. Replace the flower sheets with self-made tiles**, so that the repo
+- [x] **1. Replace the flower sheets with self-made tiles**, so that the repo
   publishes no third-party art.
   - `tools/make-tiles.mjs`: plain Node, no new dependencies, reads no image,
     PNG writer on built-in `zlib`. Lives outside `www/`, so it isn't served.
