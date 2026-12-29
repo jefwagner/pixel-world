@@ -9,20 +9,14 @@ import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
 import { normaliseRect, viewCell } from './tiles.mjs';
 import { LEVEL_HEIGHT } from './walls.mjs';
 
-// Tiles along each side of the square floor.
-export const FLOOR_SIZE = 8;
-
 // Floats per instance: x, height, z, tile number.
 export const INSTANCE_FLOATS = 4;
 
-// Any fixed value works; changing it changes the recorded baselines.
-const RANDOM_SEED = 1;
-
 /**
  * A tile number is an index into tileNames. Tile (x, z) is at
- * z * FLOOR_SIZE + x.
+ * z * width + x. A World from world.mjs is also a Layout.
  *
- * @typedef {{name: string, tiles: number[]}} Layout
+ * @typedef {{name: string, width: number, depth: number, tiles: number[]}} Layout
  */
 
 /**
@@ -32,35 +26,20 @@ const RANDOM_SEED = 1;
  * @property {Uint8Array|Uint8ClampedArray} data  RGBA
  */
 
-// Seeded generator (mulberry32), since Math.random() can't be seeded.
-// Returns a function giving numbers in [0, 1).
-function seededRandom(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
 /**
- * One layout filled with each tile, in the given order, then a pseudo-random
- * mix that is the same every time.
+ * The floors a world can be shown with: its own terrain, then the same area
+ * filled with each tile in turn.
  *
+ * @param {import('./world.mjs').World} world
  * @param {string[]} tileNames
  * @returns {Layout[]}
  */
-export function floorLayouts(tileNames) {
-  const length = FLOOR_SIZE * FLOOR_SIZE;
-  const random = seededRandom(RANDOM_SEED);
+export function floorLayouts({ width, depth, tiles }, tileNames) {
   return [
-    ...tileNames.map((name, number) => ({ name, tiles: new Array(length).fill(number) })),
-    {
-      name: 'random',
-      tiles: Array.from({ length }, () => Math.floor(random() * tileNames.length)),
-    },
+    { name: 'own', width, depth, tiles },
+    ...tileNames.map((name, number) => ({
+      name, width, depth, tiles: new Array(tiles.length).fill(number),
+    })),
   ];
 }
 

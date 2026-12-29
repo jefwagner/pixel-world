@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "name": "village",
+  "tileset": "../assets/basic/basic.json",
+  "legend": {
+    "d": { "top": "dirt" },
+    "g": { "top": "grass" },
+    "s": { "top": "stone" },
+    "w": { "top": "water" },
+    "h": { "top": "stone", "wall": "brick" }
+  },
+  "terrain": {
+    "tiles": [
+      "gggggddggggg",
+      "gggggddggggg",
+      "gggggddggggg",
+      "gggggddggggg",
+      "gggggddggggg",
+      "gggggddggggg",
+      "ggdddddddddg",
+      "gggssssssggg",
+      "gggssssssggg",
+      "gggssssssggg",
+      "gggggddggggg",
+      "gggggddggwwg",
+      "gddddddgwwww",
+      "gggggddgwwww",
+      "gggggddggwwg",
+      "gggggddggggg"
+    ]
+  },
+  "buildings": [
+    { "x": 14, "y": 0,  "z": 4, "block": "h", "height": [[24, 0, 0, 24]] },
+    { "x": 14, "y": 24, "z": 4, "block": "h", "height": [[12, 12, 12, 12]] },
+    { "x": 10, "y": 0,  "z": 1, "block": "h", "height": [[24, 24, 24], [24, 24, 24], [24, 24, 0]] },
+    { "x": 12, "y": 24, "z": 1, "block": "h", "height": [[12]] },
+    { "x": 10, "y": 0,  "z": 8, "block": "h", "height": [[24, 24, 24], [24, 24, 24]] },
+    { "x": 6,  "y": 0,  "z": 10, "block": "h", "height": [[48]] },
+    { "x": 4,  "y": 0,  "z": 1, "block": "h", "height": [[12, 12]] }
+  ]
+}

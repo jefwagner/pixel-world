@@ -10,23 +10,23 @@ where the agent needs the same rules you do.
 
 ## Current state
 
-A proof of concept in progress: a two-stage renderer (`www/demo.js`) — an 8×8
-floor with a small building on it, drawn with one instanced call for floors and
-roofs and one for walls, with a depth buffer, rendered into a 180×150 internal
-buffer, cropped to a 160×120 visible window and presented at 4× integer scale
-with nearest-neighbour filtering. The camera steps through the eight `VIEWS`
-with `V`, snapping each frame to the Ch3 constraint grid and sliding the crop
-window by the sub-pixel remainder. The scene pass samples the per-view tile
-spritesheets 1:1 for the current view; `T` cycles the floor layouts: one filled
-with each of the five tiles, then a fixed random mix. `B` cycles the scenes: the
-bare floor, one block, and the building. `S` turns the camera snapping off,
-which spoils the seams in diagonal views. `window.snapshot()` reads the internal
-buffer back as a pixel fingerprint, and `verifyScene()` compares every pixel
-with a predicted frame.
+A proof of concept in progress: a two-stage renderer (`www/demo.js`) — a tiled
+floor with buildings on it, loaded from a world file and drawn with one
+instanced call for floors and roofs and one for walls, with a depth buffer,
+rendered into a 180×150 internal buffer, cropped to a 160×120 visible window and
+presented at 4× integer scale with nearest-neighbour filtering. The camera steps
+through the eight `VIEWS` with `V`, snapping each frame to the Ch3 constraint
+grid and sliding the crop window by the sub-pixel remainder. The scene pass
+samples the per-view tile spritesheets 1:1 for the current view; `T` cycles the
+floor layouts: the world's own, then one filled with each of the five tiles. `B`
+cycles the worlds in `www/worlds/`: a bare floor, one block, a building, and a
+village. `S` turns the camera snapping off, which spoils the seams in diagonal
+views. `window.snapshot()` reads the internal buffer back as a pixel
+fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
-Next is POC step 3, a world description in JSON. Still to come after that:
-sprites, walking and view transitions, then a public demo and write-up. A
-Rust/wgpu version follows the proof of concept.
+Next is POC step 4, sprites. Still to come after that: walking and view
+transitions, then a public demo and write-up. A Rust/wgpu version follows the
+proof of concept.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at
@@ -94,7 +94,9 @@ it is exposed over HTTP.
 | `www/tiles.mjs` | pure manifest, view-cell and UV-to-texel helpers (Node-testable) |
 | `www/floor.mjs` | pure floor layouts and instance data (Node-testable) |
 | `www/walls.mjs` | pure wall geometry, cell transforms and instance data (Node-testable) |
-| `www/scene.mjs` | pure demo scenes and their predicted frame (Node-testable) |
+| `www/scene.mjs` | pure surfaces of a world and their predicted frame (Node-testable) |
+| `www/worlds/` | the demo's worlds, in the format of `notes/world-format.md` |
+| `www/world.mjs` | pure world file reader (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |

@@ -1,5 +1,4 @@
-// Pure helpers for what stands on the floor: the demo's scenes, the surfaces
-// they are made of, and the frame the scene pass should produce.
+// Pure helpers for drawing a world: the surfaces it is made of, and the frame the scene pass should produce.
 //
 // Deliberately free of WebGPU and DOM calls so Node can import this module.
 // composeScene() is the reference that the GPU's output is compared with, so
@@ -7,9 +6,7 @@
 //
 // Run the tests with: node --test tests/scene.test.mjs
 
-import {
-  FLOOR_SIZE, cellOrigin, copyCell,
-} from './floor.mjs';
+import { cellOrigin, copyCell } from './floor.mjs';
 import { BUFFER_WIDTH, BUFFER_HEIGHT } from './projection.mjs';
 import { viewCell } from './tiles.mjs';
 import {
@@ -34,30 +31,6 @@ import {
  * @property {{x: number, z: number, level: number, face: string, wall: string}[]} walls
  */
 
-// Columns of the building, as [x, z, levels]: an L-shaped house one storey
-// tall, with a one-level extension.
-const HOUSE = [
-  [2, 2, 2], [3, 2, 2], [4, 2, 2], [5, 2, 2],
-  [2, 3, 2], [3, 3, 2], [4, 3, 2], [5, 3, 2],
-  [2, 4, 2], [3, 4, 2],
-  [2, 5, 1],
-];
-
-/** @type {{name: string, blocks: Block[]}[]} */
-export const SCENES = [
-  { name: 'floor', blocks: [] },
-  {
-    name: 'block',
-    blocks: [{ x: 3, z: 4, level: 0, wall: 'orientation', roof: 'orientation' }],
-  },
-  {
-    name: 'building',
-    blocks: HOUSE.flatMap(([x, z, levels]) => Array.from(
-      { length: levels }, (_, level) => ({ x, z, level, wall: 'brick', roof: 'stone' }),
-    )),
-  },
-];
-
 /**
  * Everything to draw. Walls and roofs that another block covers are left out.
  *
@@ -71,7 +44,7 @@ export function sceneSurfaces(blocks, layout, tileNames) {
   const occupied = new Set(blocks.map(({ x, z, level }) => key(x, z, level)));
 
   const floors = layout.tiles.map((tile, i) => ({
-    x: i % FLOOR_SIZE, z: Math.floor(i / FLOOR_SIZE), level: 0, tile,
+    x: i % layout.width, z: Math.floor(i / layout.width), level: 0, tile,
   }));
   const walls = [];
 

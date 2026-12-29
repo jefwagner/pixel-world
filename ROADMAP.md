@@ -8,13 +8,13 @@ unsupervised.
 **POC goal:** a small public demo, and a write-up a person can follow, showing
 texel-perfect terrain, buildings and sprites in all eight views.
 
-**Now:** POC steps 1 and 2, the floor grid and vertical walls, are built.
-**Next:** POC step 3, a world description in JSON.
+**Now:** POC steps 1 to 3, the floor grid, vertical walls and world files, are
+built. **Next:** POC step 4, billboards.
 
 ## Built so far
 
-An 8×8 floor with a small brick building on it, drawn exactly in all eight
-views.
+Small worlds of tiled floors and brick buildings, loaded from JSON files and
+drawn exactly in all eight views.
 
 - **Render loop and readback.** GPU resources are created once, and each frame
   only encodes and submits. `snapshot()` reads the internal buffer back as a
@@ -22,14 +22,18 @@ views.
 - **Camera.** `VIEWS` holds the eight views. `placeCamera()` snaps the camera to
   the view's pixel grid and returns the leftover as a crop offset.
 - **1:1 sampling.** Each view samples its own pre-drawn cell from a tilesheet.
-- **The floor grid (POC step 1).** One instanced call draws 64 tiles from a shared
-  quad. An instance is a position and a tile number; a small buffer, rewritten for
+- **The floor grid (POC step 1).** One instanced call draws every floor tile from
+  a shared quad. An instance is a position and a tile number; a small buffer, rewritten for
   each view, gives every tile's place in the sheet.
 - **Walls and depth (POC step 2).** Walls are a second instanced draw, with a
   depth buffer to hide what is behind them. Roofs are floor tiles at a higher
   level. `verifyScene()` compares each pixel with a frame that `composeScene()`
   builds by pasting whole cells from far to near, without the shader's UV maths
   or any depth values.
+- **World files (POC step 3).** Each file in `www/worlds/` gives a tileset, a
+  terrain map and buildings, and `parseWorld()` checks it. Heights are whole
+  pixels, and buildings may float. `notes/world-format.md` describes the format
+  and what isn't supported yet, such as raised ground.
 
 Later steps rely on these facts:
 
@@ -84,15 +88,9 @@ See "Built so far".
 
 See "Built so far".
 
-### POC step 3: world description in JSON
+### POC step 3: world description in JSON (built 2026-12-29)
 
-**Goal.** A file describes the world, replacing what steps 1 and 2 hardcoded.
-
-- It lists the tilesheets, terrain, buildings and objects.
-- Keep it simple. The lasting format is chosen in the MVP.
-
-**Verify.** Loading the file gives the same hashes as the hardcoded scene.
-Invalid files are rejected with a clear message, as `validateManifest()` does.
+See "Built so far".
 
 ### POC step 4: billboards
 
@@ -104,6 +102,7 @@ Invalid files are rejected with a clear message, as `validateManifest()` does.
   works without sorting, and there is no blending to choose.
 - Watch for sprites cutting into nearby walls, above all in diagonal views.
 - The sprite art follows the rule in `ASSETS.md`.
+- World files gain an `objects` list that places the sprites.
 
 **Verify.** Sprites match their cells exactly in all eight views, with clean
 edges, and are hidden correctly by walls in front of them.

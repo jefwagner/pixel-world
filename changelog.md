@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-29 — POC step 3: a world description in JSON
+
+Done with jef in tdd mode on `agent/world-json`.
+
+- **World files.** The demo loads its scenes from `www/worlds/`; nothing about
+  them is hardcoded any more. `parseWorld()` in `www/world.mjs` checks each file
+  against its tileset, and errors name the file and the place in it.
+- **The format,** settled with jef and described in `notes/world-format.md`. A
+  legend maps one-character keys to what a block is made of (`top`, `wall`).
+  Terrain is a map of those keys, laid out like the screen in view N. Buildings
+  have a position, a base height `y`, and a height map of their footprint, so
+  they can float. A bridge is a building with a raised `y`.
+- **Heights are whole pixels.** One pixel of height is an awkward decimal in world
+  units (about 0.0825), so the loader converts it. Whole-pixel heights are exact
+  in all eight views.
+- **In the format but not drawn yet,** and rejected with a clear message: raised
+  ground, sunken buildings, and heights between multiples of 12. They are in
+  `backlog.md`. `objects` comes with sprites in POC step 4.
+- **Village.** A 16×12 world with a gate whose deck floats over the path. It
+  needed only a new file and its name in the demo's list. `B` cycles the four
+  worlds, and `T` the floors of the current one.
+- **Verification.** jef confirmed in the browser that all 192 combinations of
+  world, floor and view match the predicted frames. A test now checks 32 recorded
+  hashes, so Node catches any change to the predicted picture.
+- There are 163 tests, up from 151.
+- Next is POC step 4, billboards.
+
 ## 2026-12-29 — POC step 2: vertical walls and a depth buffer
 
 Done with jef in tdd mode on `agent/walls`.

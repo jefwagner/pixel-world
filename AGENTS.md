@@ -14,19 +14,21 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU proof of concept in vanilla JavaScript. It draws
-a floor and a small building exactly in all eight views, through a two-stage
-renderer (internal buffer, then an integer-scale nearest-neighbor blit). Next is
-POC step 3, a world description in JSON; sprites, walking and view transitions
-follow, then a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
+Current state: a WebGPU proof of concept in vanilla JavaScript. It loads
+small worlds from JSON files and draws their floors and buildings exactly in all
+eight views, through a two-stage renderer (internal buffer, then an
+integer-scale nearest-neighbor blit). Next is POC step 4, sprites; walking and
+view transitions follow, then a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 
 - `www/` — the document root: the only directory that is ever served
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
-  `www/walls.mjs`, `www/scene.mjs`, `www/snapshotPixels.mjs` are the pure modules behind it, and
-  `www/assets/basic/` the per-view spritesheets
+  `www/walls.mjs`, `www/scene.mjs`, `www/world.mjs`, `www/snapshotPixels.mjs`
+  are the pure modules behind it, and `www/assets/basic/` the per-view
+  spritesheets
+- `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
 - `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
