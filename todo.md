@@ -15,7 +15,7 @@ unsnapped is wrong or black pixels along the seams, in diagonal views only.
     imports, the "run with" comments, and the README's command and layout table.
   - Done when the same 119 tests pass from `tests/`.
 
-- [ ] **2. Add pure floor helpers**, so that the whole picture can be predicted
+- [x] **2. Add pure floor helpers**, so that the whole picture can be predicted
   in Node.
   - New `www/floor.mjs`: the 8×8 layouts, their instance data (x, z, tile
     number), and each tile's atlas rectangle for a view.

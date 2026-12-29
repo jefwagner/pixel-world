@@ -24,9 +24,9 @@ a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 - `www/` — the document root: the only directory that is ever served
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
-  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/snapshotPixels.mjs`
-  are the pure modules behind it, and `www/assets/basic/` the per-view
-  spritesheets
+  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
+  `www/snapshotPixels.mjs` are the pure modules behind it, and
+  `www/assets/basic/` the per-view spritesheets
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
 - `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
