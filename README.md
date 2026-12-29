@@ -11,18 +11,20 @@ where the agent needs the same rules you do.
 ## Current state
 
 A proof of concept in progress: a two-stage renderer (`www/demo.js`) — an 8×8
-floor, drawn from one textured unit quad with a single instanced call, rendered
-into a 180×150 internal buffer, cropped to a 160×120 visible window and
-presented at 4× integer scale with nearest-neighbour filtering. The camera steps
-through the eight `VIEWS` with `V`, snapping each frame to the Ch3 constraint
-grid and sliding the crop window by the sub-pixel remainder. The scene pass
-samples the per-view tile spritesheets 1:1 for the current view; `T` cycles the
-floor layouts: one filled with each of the five tiles, then a fixed random mix.
-`S` turns the camera snapping off, which spoils the seams in diagonal views.
-`window.snapshot()` reads the internal buffer back as a pixel fingerprint, and
-`verifyFloor()` compares every pixel with a predicted frame.
+floor with a small building on it, drawn with one instanced call for floors and
+roofs and one for walls, with a depth buffer, rendered into a 180×150 internal
+buffer, cropped to a 160×120 visible window and presented at 4× integer scale
+with nearest-neighbour filtering. The camera steps through the eight `VIEWS`
+with `V`, snapping each frame to the Ch3 constraint grid and sliding the crop
+window by the sub-pixel remainder. The scene pass samples the per-view tile
+spritesheets 1:1 for the current view; `T` cycles the floor layouts: one filled
+with each of the five tiles, then a fixed random mix. `B` cycles the scenes: the
+bare floor, one block, and the building. `S` turns the camera snapping off,
+which spoils the seams in diagonal views. `window.snapshot()` reads the internal
+buffer back as a pixel fingerprint, and `verifyScene()` compares every pixel
+with a predicted frame.
 
-Next is POC step 2, vertical walls and a depth buffer. Still to come after that:
+Next is POC step 3, a world description in JSON. Still to come after that:
 sprites, walking and view transitions, then a public demo and write-up. A
 Rust/wgpu version follows the proof of concept.
 
@@ -73,10 +75,10 @@ node --test tests/*.test.mjs
 
 The GPU half cannot run in Node, so it is verified in the browser instead: open
 the demo and run `(await snapshot()).hash` in the console, then compare it with
-the baseline in `notes/snapshot-baselines.md`. `await verifyFloor()` goes
+the baseline in `notes/snapshot-baselines.md`. `await verifyScene()` goes
 further: it compares every pixel of the internal buffer with the frame that
-`www/floor.mjs` predicts for the current layout and view. `await
-verifyAllFloors()` does that for every layout in all eight views.
+`www/scene.mjs` predicts for the current scene, floor layout and view. `await
+verifyAllScenes()` does that for every scene and layout in all eight views.
 
 ## Layout
 
@@ -90,8 +92,8 @@ it is exposed over HTTP.
 | `www/projection.mjs` | pure projection constants and matrix maths (Node-testable) |
 | `www/snapshotPixels.mjs` | pure pixel helpers for readback and fingerprinting (Node-testable) |
 | `www/tiles.mjs` | pure manifest, view-cell and UV-to-texel helpers (Node-testable) |
-| `www/floor.mjs` | pure floor layouts, instance data and the predicted frame (Node-testable) |
-| `www/walls.mjs` | pure wall geometry and cell transforms (Node-testable) |
+| `www/floor.mjs` | pure floor layouts and instance data (Node-testable) |
+| `www/walls.mjs` | pure wall geometry, cell transforms and instance data (Node-testable) |
 | `www/scene.mjs` | pure demo scenes and their predicted frame (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |

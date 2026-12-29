@@ -10,7 +10,7 @@
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, PIX_WU, createCamera,
 } from './projection.mjs';
-import { viewNameForAzimuth } from './tiles.mjs';
+import { normaliseRect, sheetFor, viewNameForAzimuth } from './tiles.mjs';
 
 // Height of one wall level in pixels. A building's storey is two levels.
 export const WALL_HEIGHT = 12;
@@ -36,6 +36,15 @@ export const WALL_FACES = Object.freeze({
   '+z': { normal: [0, 1], origin: [0, 1], right: [1, 0] },
   '-z': { normal: [0, -1], origin: [1, 0], right: [-1, 0] },
 });
+
+// Floats per instance: corner x, y, z, right x, z, cell index.
+export const WALL_INSTANCE_FLOATS = 6;
+
+// Floats per cell in wallCells(): the transform, size and atlas rectangle.
+const CELL_FLOATS = 12;
+
+// A cell index is wall number * 4 + the face's place in this list.
+const FACE_NAMES = Object.keys(WALL_FACES);
 
 // Half the short diagonal of a floor diamond: how far a wall's edge rises or
 // falls across its 10 pixels in a diagonal view.
@@ -126,4 +135,54 @@ export function wallOrigin(cameraView, { x, z, level, face }, cell) {
     x: (clipX + 1) / 2 * BUFFER_WIDTH - offsetX,
     y: (1 - clipY) / 2 * BUFFER_HEIGHT - offsetY,
   };
+}
+
+/**
+ * Per-instance vertex data. It doesn't depend on the view: walls that face away
+ * are left to back-face culling.
+ *
+ * @param {{x: number, z: number, level: number, face: string, wall: string}[]} walls
+ * @param {string[]} wallNames
+ * @returns {Float32Array} WALL_INSTANCE_FLOATS values per wall
+ */
+export function wallInstances(walls, wallNames) {
+  return new Float32Array(walls.flatMap(({ x, z, level, face, wall }) => {
+    const number = wallNames.indexOf(wall);
+    if (number < 0) throw new Error(`unknown wall: ${wall}`);
+    const { origin, right } = WALL_FACES[face];
+    return [
+      x + origin[0], (level + 1) * LEVEL_HEIGHT, z + origin[1],
+      right[0], right[1],
+      number * FACE_NAMES.length + FACE_NAMES.indexOf(face),
+    ];
+  }));
+}
+
+/**
+ * What the shader needs to sample every wall in one view, by cell index:
+ * [m00,m01,m10,m11, offsetX,offsetY,width,height, u0,v0,u1,v1]. The entries of
+ * faces that can't be seen are zero.
+ *
+ * @param {object} manifest
+ * @param {string[]} wallNames
+ * @param {number} azimuth
+ * @returns {Float32Array}
+ */
+export function wallCells(manifest, wallNames, azimuth) {
+  const cells = new Float32Array(wallNames.length * FACE_NAMES.length * CELL_FLOATS);
+  wallNames.forEach((name, number) => {
+    FACE_NAMES.forEach((face, i) => {
+      const cell = wallCell(face, azimuth);
+      if (cell === null) return;
+      const m = wallCellTransform(cell);
+      const rect = manifest.walls[name][cell];
+      const sheet = sheetFor(manifest, rect.sheet);
+      cells.set([
+        m.m00, m.m01, m.m10, m.m11,
+        m.offsetX, m.offsetY, m.width, m.height,
+        ...normaliseRect(rect, sheet.width, sheet.height),
+      ], (number * FACE_NAMES.length + i) * CELL_FLOATS);
+    });
+  });
+  return cells;
 }

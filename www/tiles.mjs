@@ -223,6 +223,16 @@ export function tileNames(manifest) {
 }
 
 /**
+ * Sorted wall names from a validated manifest. Empty for a floor-only set.
+ *
+ * @param {object} manifest
+ * @returns {string[]}
+ */
+export function wallNames(manifest) {
+  return Object.keys(manifest.walls).sort();
+}
+
+/**
  * Look up a spritesheet by name.
  *
  * @param {object} manifest

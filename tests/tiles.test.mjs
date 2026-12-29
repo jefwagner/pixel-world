@@ -14,6 +14,7 @@ import {
   viewUvOrientation,
   orientedCellTransform,
   sceneParams,
+  wallNames,
 } from "../www/tiles.mjs";
 
 const AZIMUTHS = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -214,6 +215,13 @@ test("tileNames throws for an empty tile set", () => {
   const manifest = makeFixture();
   manifest.tiles = {};
   assert.throws(() => tileNames(manifest), /tiles/);
+});
+
+test("wallNames returns the sorted wall names", () => {
+  assert.deepEqual(wallNames(realManifest()), ["brick", "orientation"]);
+  const floorOnly = makeFixture();
+  floorOnly.walls = {};
+  assert.deepEqual(wallNames(floorOnly), []);
 });
 
 // --- sheetFor ----------------------------------------------------------

@@ -3,12 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
-import { viewNameForAzimuth } from '../www/tiles.mjs';
+import { viewNameForAzimuth, wallNames } from '../www/tiles.mjs';
 import {
-  LEVEL_HEIGHT, WALL_FACES, WALL_HEIGHT, wallCell, wallCellTransform,
+  LEVEL_HEIGHT, WALL_FACES, WALL_HEIGHT, WALL_INSTANCE_FLOATS,
+  wallCell, wallCells, wallCellTransform, wallInstances,
 } from '../www/walls.mjs';
 
 const FACES = ['+x', '-x', '+z', '-z'];
@@ -194,5 +196,53 @@ test('the wall transform agrees with the camera at every texel', () => {
         assertNear(py - top, y + 0.5, `${label} ${x},${y} y`);
       }
     });
+  }
+});
+
+// --- GPU data ----------------------------------------------------------
+
+const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+const names = wallNames(manifest);
+
+test('wallInstances packs the corner, direction and cell index', () => {
+  const at = { x: 3, z: 4, level: 0 };
+  const instances = wallInstances([
+    { ...at, face: '-z', wall: 'brick' },
+    { ...at, face: '+x', wall: 'orientation' },
+  ], names);
+  const h = Math.fround(LEVEL_HEIGHT);
+  assert.ok(instances instanceof Float32Array);
+  assert.equal(WALL_INSTANCE_FLOATS, 6);
+  assert.deepEqual([...instances], [4, h, 4, -1, 0, 3, 4, h, 5, 0, -1, 4]);
+  assert.throws(() => wallInstances([{ ...at, face: '-z', wall: 'hay' }], names), /unknown wall: hay/);
+});
+
+test('wallCells holds every wall and direction for the view', () => {
+  for (const { azimuth } of VIEWS) {
+    const cells = wallCells(manifest, names, azimuth);
+    assert.equal(cells.length, 96);
+    FACES.forEach((face, i) => {
+      const values = [...cells.subarray(i * 12, i * 12 + 12)];
+      const isHidden = values.every((value) => value === 0);
+      assert.equal(isHidden, wallCell(face, azimuth) === null, `${azimuth} ${face}`);
+    });
+  }
+  // Brick, facing -z, in view NE: the left cell.
+  assert.deepEqual(
+    [...wallCells(manifest, names, 45).subarray(36, 48)],
+    [10, 0, 5, 12, 0, -0.5, 10, 16, 14 / 34, 0, 24 / 34, 0.5].map(Math.fround),
+  );
+});
+
+test('visible walls wind counter-clockwise, so culling hides the others', () => {
+  for (const view of VIEWS) {
+    const project = projector(view, TARGETS[0]);
+    for (const face of FACES) {
+      // Lower left, lower right, upper right, as in the wall quad's indices.
+      const [a, b, c] = [[0, 1], [1, 1], [1, 0]].map(([s, t]) => project(wallPoint(face, 0, s, t)));
+      // y is down, so counter-clockwise on screen is negative here.
+      const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      assert.equal(area < -1e-3, wallCell(face, view.azimuth) !== null, `${view.azimuth} ${face}`);
+    }
   }
 });

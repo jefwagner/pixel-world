@@ -44,7 +44,7 @@ front, at every pixel in all eight views.
   - Tests: it matches a CPU version of the shader with a depth buffer, at every
     pixel, in all eight views.
 
-- [ ] **4. Draw walls with a depth buffer**, exact in all eight views.
+- [x] **4. Draw walls with a depth buffer**, exact in all eight views.
   - A depth texture, and a second instanced draw for walls. Roofs reuse floor
     tiles, raised to the top of the wall.
   - `B` cycles the scenes. `verifyFloor()` becomes `verifyScene()`.

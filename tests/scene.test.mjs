@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
-  FLOOR_SIZE, cellOrigin, composeFloor, floorLayouts, tileRects,
+  FLOOR_SIZE, INSTANCE_FLOATS, cellOrigin, floorInstances, floorLayouts, tileRects,
 } from '../www/floor.mjs';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
@@ -13,14 +13,16 @@ import {
 import { SCENES, composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb } from '../www/snapshotPixels.mjs';
 import {
-  sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth,
+  sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth, wallNames as wallNamesOf,
 } from '../www/tiles.mjs';
 import {
-  LEVEL_HEIGHT, WALL_FACES, wallCell, wallCellTransform, wallOrigin,
+  LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS,
+  wallCell, wallCells, wallInstances, wallOrigin,
 } from '../www/walls.mjs';
 
 const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
+const wallNames = wallNamesOf(manifest);
 const layout = floorLayouts(tileNames).at(-1);
 
 function* snappedViews() {
@@ -42,8 +44,8 @@ const compose = (surfaces, cameraView) => composeScene({
 });
 const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' });
 
-// A CPU version of the scene pass with a depth buffer. Each surface is a real
-// quad: a corner, and two edges along its UV-like axes a and b.
+// A CPU version of the scene pass with a depth buffer, reading the same buffers
+// as the GPU. Each surface is a real quad: a corner, and two edges a and b.
 function shadeScene(surfaces, cameraView, isNearer = (depth, best) => depth > best) {
   const C = createCamera(cameraView);
   const project = ([x, y, z]) => [
@@ -93,9 +95,11 @@ function shadeScene(surfaces, cameraView, isNearer = (depth, best) => depth > be
   const p = sceneParams(cameraView.azimuth);
   const rects = tileRects(manifest, tileNames, cameraView.azimuth);
   const tileSheet = p[8] > 0.5 ? sheets.diagonal : sheets.cardinal;
-  for (const { x, z, level, tile } of surfaces.floors) {
+  const floors = floorInstances(surfaces.floors);
+  for (let i = 0; i < floors.length; i += INSTANCE_FLOATS) {
+    const [x, height, z, tile] = floors.subarray(i, i + INSTANCE_FLOATS);
     const [u0, v0, u1, v1] = rects.subarray(tile * 4, tile * 4 + 4);
-    drawQuad([x, level * LEVEL_HEIGHT, z], [1, 0, 0], [0, 0, 1], tileSheet, (alongX, alongZ) => {
+    drawQuad([x, height, z], [1, 0, 0], [0, 0, 1], tileSheet, (alongX, alongZ) => {
       const u = 1 - alongZ;
       const v = 1 - alongX;
       const cellU = (p[0] * u + p[1] * v + p[4]) / p[6];
@@ -107,22 +111,22 @@ function shadeScene(surfaces, cameraView, isNearer = (depth, best) => depth > be
     });
   }
 
-  for (const { x, z, level, face, wall } of surfaces.walls) {
-    const cell = wallCell(face, cameraView.azimuth);
-    if (cell === null) continue; // the GPU culls these as back faces
-    const { origin, right } = WALL_FACES[face];
-    const rect = manifest.walls[wall][cell];
-    const m = wallCellTransform(cell);
-    drawQuad(
-      [x + origin[0], (level + 1) * LEVEL_HEIGHT, z + origin[1]],
-      [right[0], 0, right[1]],
-      [0, -LEVEL_HEIGHT, 0],
-      sheets.walls,
-      (s, t) => [
-        rect.x + Math.floor(m.m00 * s + m.m01 * t + m.offsetX),
-        rect.y + Math.floor(m.m10 * s + m.m11 * t + m.offsetY),
-      ],
-    );
+  const cells = wallCells(manifest, wallNames, cameraView.azimuth);
+  const walls = wallInstances(surfaces.walls, wallNames);
+  for (let i = 0; i < walls.length; i += WALL_INSTANCE_FLOATS) {
+    const [x, y, z, rightX, rightZ, index] = walls.subarray(i, i + WALL_INSTANCE_FLOATS);
+    const [
+      m00, m01, m10, m11, offsetX, offsetY, width, height, u0, v0, u1, v1,
+    ] = cells.subarray(index * 12, index * 12 + 12);
+    if (width === 0) continue; // the GPU culls these as back faces
+    drawQuad([x, y, z], [rightX, 0, rightZ], [0, -LEVEL_HEIGHT, 0], sheets.walls, (s, t) => {
+      const cellU = (m00 * s + m01 * t + offsetX) / width;
+      const cellV = (m10 * s + m11 * t + offsetY) / height;
+      return [
+        Math.floor((u0 + (u1 - u0) * cellU) * sheets.walls.width),
+        Math.floor((v0 + (v1 - v0) * cellV) * sheets.walls.height),
+      ];
+    });
   }
   return { width: BUFFER_WIDTH, height: BUFFER_HEIGHT, data };
 }
@@ -202,17 +206,6 @@ test('wall cells sit against their roof cell', () => {
 });
 
 // --- composeScene ------------------------------------------------------
-
-test('the floor scene equals composeFloor', () => {
-  const surfaces = surfacesOf(blocksOf('floor'));
-  for (const { cameraView, label } of snappedViews()) {
-    assertSameImage(
-      compose(surfaces, cameraView),
-      composeFloor({ manifest, sheets, tileNames, layout, cameraView }),
-      label,
-    );
-  }
-});
 
 test('composeScene matches a CPU depth-buffer renderer at every pixel', () => {
   for (const { name, blocks } of SCENES) {
