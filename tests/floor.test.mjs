@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
   FLOOR_SIZE, INSTANCE_FLOATS,
   cellOrigin, composeFloor, floorInstances, floorLayouts, tileRects,
@@ -16,7 +16,7 @@ import {
   normaliseRect, sceneParams, tileNames as namesOf, viewCell, viewNameForAzimuth,
 } from '../www/tiles.mjs';
 
-const { manifest, sheets } = buildTileset('basic', PATTERNS);
+const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
 const layouts = floorLayoutsOrEmpty();
 const random = layouts.at(-1);

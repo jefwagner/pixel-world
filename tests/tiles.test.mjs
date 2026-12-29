@@ -24,10 +24,11 @@ const realManifest = () => JSON.parse(
 
 // A minimal but structurally complete manifest, cloned per test.
 const makeFixture = () => ({
-  version: 1,
+  version: 2,
   spritesheets: [
     { name: "cardinal", file: "cardinal.png", width: 56, height: 112 },
     { name: "diagonal", file: "diagonal.png", width: 80, height: 144 },
+    { name: "walls", file: "walls.png", width: 34, height: 16 },
   ],
   tiles: {
     tile_01: {
@@ -39,6 +40,13 @@ const makeFixture = () => ({
       SE: { sheet: "diagonal", x: 20, y: 0, width: 20, height: 9 },
       SW: { sheet: "diagonal", x: 40, y: 0, width: 20, height: 9 },
       NW: { sheet: "diagonal", x: 60, y: 0, width: 20, height: 9 },
+    },
+  },
+  walls: {
+    wall_01: {
+      front: { sheet: "walls", x: 0,  y: 0, width: 14, height: 12 },
+      left:  { sheet: "walls", x: 14, y: 0, width: 10, height: 16 },
+      right: { sheet: "walls", x: 24, y: 0, width: 10, height: 16 },
     },
   },
 });
@@ -106,7 +114,7 @@ test("the tile manifest validates", () => {
 
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
-    [["cardinal", 56, 35], ["diagonal", 80, 45]],
+    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
@@ -129,7 +137,7 @@ test("validateManifest rejects a missing or unsupported version", () => {
   assert.throws(() => validateManifest(missing), /version/);
 
   const unsupported = makeFixture();
-  unsupported.version = 2;
+  unsupported.version = 1;
   assert.throws(() => validateManifest(unsupported), /version/);
 });
 
@@ -171,6 +179,24 @@ test("validateManifest rejects an empty tile set", () => {
   const manifest = makeFixture();
   manifest.tiles = {};
   assert.throws(() => validateManifest(manifest), /tiles/);
+});
+
+test("validateManifest accepts an empty wall set", () => {
+  const manifest = makeFixture();
+  manifest.walls = {};
+  assert.equal(validateManifest(manifest), manifest);
+});
+
+test("validateManifest rejects bad walls", () => {
+  const rejects = (change, message) => {
+    const manifest = makeFixture();
+    change(manifest);
+    assert.throws(() => validateManifest(manifest), message);
+  };
+  rejects((m) => { delete m.walls; }, /walls/);
+  rejects((m) => { delete m.walls.wall_01.left; }, /wall_01 is missing left/);
+  rejects((m) => { m.walls.wall_01.front.sheet = "nope"; }, /unknown spritesheet/);
+  rejects((m) => { m.walls.wall_01.right.x = 25; }, /outside sheet/);
 });
 
 // --- tileNames ---------------------------------------------------------

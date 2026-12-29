@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "spritesheets": [
     {
       "name": "cardinal",
@@ -12,6 +12,12 @@
       "file": "basic.diagonal.png",
       "width": 80,
       "height": 45
+    },
+    {
+      "name": "walls",
+      "file": "basic.walls.png",
+      "width": 34,
+      "height": 32
     }
   ],
   "tiles": {
@@ -303,6 +309,54 @@
         "y": 36,
         "width": 20,
         "height": 9
+      }
+    }
+  },
+  "walls": {
+    "brick": {
+      "front": {
+        "sheet": "walls",
+        "x": 0,
+        "y": 0,
+        "width": 14,
+        "height": 12
+      },
+      "left": {
+        "sheet": "walls",
+        "x": 14,
+        "y": 0,
+        "width": 10,
+        "height": 16
+      },
+      "right": {
+        "sheet": "walls",
+        "x": 24,
+        "y": 0,
+        "width": 10,
+        "height": 16
+      }
+    },
+    "orientation": {
+      "front": {
+        "sheet": "walls",
+        "x": 0,
+        "y": 16,
+        "width": 14,
+        "height": 12
+      },
+      "left": {
+        "sheet": "walls",
+        "x": 14,
+        "y": 16,
+        "width": 10,
+        "height": 16
+      },
+      "right": {
+        "sheet": "walls",
+        "x": 24,
+        "y": 16,
+        "width": 10,
+        "height": 16
       }
     }
   }

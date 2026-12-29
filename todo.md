@@ -28,7 +28,7 @@ front, at every pixel in all eight views.
   - Tests: the transform agrees with the camera in all eight views; each column
     of a diagonal cell has exactly V texels.
 
-- [ ] **2. Add wall art to the tile set**, so that there is something to draw.
+- [x] **2. Add wall art to the tile set**, so that there is something to draw.
   - The generator draws `brick`, and an orientation wall with a different mark
     on each edge. Each wall has three cells: front, left and right.
   - They go in a third sheet, `basic.walls.png`. The manifest gets a `walls`
