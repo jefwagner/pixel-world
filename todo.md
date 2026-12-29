@@ -42,7 +42,7 @@ The format, decided with jef while planning:
 
 ## Items
 
-- [ ] **1. Read and check a world file**, so that mistakes are reported instead
+- [x] **1. Read and check a world file**, so that mistakes are reported instead
   of drawn.
   - New pure module `www/world.mjs`: checks a world against its tileset, then
     returns its size, terrain and blocks.

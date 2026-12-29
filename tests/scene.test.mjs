@@ -19,6 +19,7 @@ import {
   LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS,
   wallCell, wallCells, wallInstances, wallOrigin,
 } from '../www/walls.mjs';
+import { parseWorld } from '../www/world.mjs';
 
 const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
 const tileNames = namesOf(manifest);
@@ -238,5 +239,25 @@ test('composeScene clips a building at the edge of the buffer', () => {
         compose(surfaces, cameraView), shadeScene(surfaces, cameraView), `${view.azimuth}`,
       );
     }
+  }
+});
+
+test('blocks with nothing under them match the depth-buffer renderer', () => {
+  const world = parseWorld({
+    version: 1,
+    name: 'bridge',
+    tileset: 'basic.json',
+    legend: { g: { top: 'grass' }, h: { top: 'stone', wall: 'brick' } },
+    terrain: { tiles: new Array(8).fill('gggggggg') },
+    buildings: [
+      { x: 3, y: 0, z: 1, block: 'h', height: [[24]] },
+      { x: 3, y: 0, z: 5, block: 'h', height: [[24]] },
+      { x: 3, y: 24, z: 1, block: 'h', height: [[12, 12, 12, 12, 12]] }, // the deck
+      { x: 5, y: 36, z: 3, block: 'h', height: [[12]] }, // floating
+    ],
+  }, manifest);
+  const surfaces = sceneSurfaces(world.blocks, { name: world.name, tiles: world.tiles }, tileNames);
+  for (const { cameraView, label } of snappedViews()) {
+    assertSameImage(compose(surfaces, cameraView), shadeScene(surfaces, cameraView), label);
   }
 });

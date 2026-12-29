@@ -95,6 +95,7 @@ it is exposed over HTTP.
 | `www/floor.mjs` | pure floor layouts and instance data (Node-testable) |
 | `www/walls.mjs` | pure wall geometry, cell transforms and instance data (Node-testable) |
 | `www/scene.mjs` | pure demo scenes and their predicted frame (Node-testable) |
+| `www/world.mjs` | pure world file reader (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
