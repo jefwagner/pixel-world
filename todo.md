@@ -67,7 +67,7 @@ The format, decided with jef while planning:
   - Done when every hash in `notes/snapshot-baselines.md` is unchanged and
     `verifyAllScenes()` reports 144/144. jef runs the browser check.
 
-- [ ] **4. Add a larger world**, using only a new file and its name in the demo's
+- [x] **4. Add a larger world**, using only a new file and its name in the demo's
   list, to show that the files drive the demo.
   - A 16×12 village with a few buildings. POC step 5 can use it for walking.
   - Done when it passes `verifyAllScenes()` in jef's browser, its baselines are

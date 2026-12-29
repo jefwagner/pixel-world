@@ -151,7 +151,7 @@ function assertSameImage(actual, expected, label) {
 test('every world file is valid and uses the basic tileset', () => {
   const basic = new URL('../www/assets/basic/basic.json', import.meta.url);
   const committed = validateManifest(JSON.parse(readFileSync(basic, 'utf8')));
-  for (const name of ['floor', 'block', 'building']) assert.ok(worldFiles[name], name);
+  for (const name of ['floor', 'block', 'building', 'village']) assert.ok(worldFiles[name], name);
   for (const name of worldNames) {
     const world = readWorld(name, committed);
     assert.equal(world.name, name);
@@ -305,6 +305,9 @@ const BASELINES = {
   block: [
     '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
   ],
+  village: [
+    '39bd575d', 'f377943f', '9ba6b0a5', 'f593fb9f', '20b553a9', 'dcd042ee', 'efde42c5', 'a709f2c0',
+  ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',
   ],
@@ -312,9 +315,10 @@ const BASELINES = {
 
 test('the recorded baselines have not changed', () => {
   for (const [name, hashes] of Object.entries(BASELINES)) {
+    const { width, depth } = worldOf(name);
     const surfaces = surfacesOfWorld(name);
     const actual = VIEWS.map((view) => {
-      const { cameraView } = placeCamera(view, [4, 0, 4]);
+      const { cameraView } = placeCamera(view, [width / 2, 0, depth / 2]);
       return summarise({ ...compose(surfaces, cameraView), format: 'rgba8unorm' }).hash;
     });
     assert.deepEqual(actual, hashes, name);

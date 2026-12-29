@@ -66,7 +66,7 @@ import { composeScene, sceneSurfaces } from './scene.mjs';
 import { parseWorld } from './world.mjs';
 
 // The worlds in ./worlds/, in the order B cycles them, and the one shown first.
-const WORLD_FILES = ['floor.json', 'block.json', 'building.json'];
+const WORLD_FILES = ['floor.json', 'block.json', 'building.json', 'village.json'];
 const START_WORLD = 'building.json';
 
 // Nearer means a larger depth in our camera matrix, so the depth buffer clears

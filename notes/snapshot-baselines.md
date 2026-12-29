@@ -3,16 +3,16 @@
 Expected hashes for the demo in the browser. Update this file in the same
 commit as any change that is meant to alter the picture.
 
-All are for the worlds in `www/worlds/` on their own floor, a fixed random mix,
-with the camera at their centre and no arrow keys pressed. The demo starts on
+All are for the worlds in `www/worlds/` on their own floor, with the camera at
+their centre and no arrow keys pressed. The demo starts on
 the building in view NE. `V` steps to the next view and `B` to the next world.
 `tests/scene.test.mjs` holds the full-buffer hashes too, so change both.
 
 ## Building (2026-12-29)
 
 **Status: checked by jef in the browser, 2026-12-29.** `verifyAllScenes()`
-reported 144/144 ok with the worlds loaded from files, and the startup hashes
-match.
+reported 144/144 ok, before the village was added, with the worlds loaded from
+files, and the startup hashes match.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
@@ -26,7 +26,7 @@ match.
 | NW | `e24b374b` | `f93f412b` |
 
 To check everything, reload the page and run this in the console. It compares
-every pixel in all 144 combinations of scene, floor and view, then prints the
+every pixel in all 192 combinations of world, floor and view, then prints the
 hashes in the table, starting with NE:
 
 ```js
@@ -38,6 +38,22 @@ for (let i = 0; i < 8; i++) {
   dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
 }
 ```
+
+## Village (2026-12-29)
+
+**Status: confirmed by jef in the browser, 2026-12-29.** `verifyAllScenes()`
+reported 192/192 ok, and the hash for view NE matches.
+
+| View | `snapshot()` | `snapshot({ window: true })` |
+|---|---|---|
+| N | `39bd575d` | `7572b205` |
+| NE | `f377943f` | `fb29b7e1` |
+| E | `9ba6b0a5` | `90cc8e21` |
+| SE | `f593fb9f` | `f3219ed4` |
+| S | `20b553a9` | `dfcf6c11` |
+| SW | `dcd042ee` | `fdb27bcb` |
+| W | `efde42c5` | `acfc3ad5` |
+| NW | `a709f2c0` | `5ec071ac` |
 
 ## One block (2026-12-29)
 
