@@ -183,7 +183,53 @@ fn fs_wall(in: WallOutput) -> @location(0) vec4<f32> {
     return colour;
 }
 
-// Sprites: a third draw in the same pass. They stand upright and face the camera
+// Roofs: slopes, drawn with the walls' layout but their own texture and cells.
+// Gables are half walls, so they are drawn with the walls.
+
+// Place one slope. vertex = s, t, height below the ridge; corner = the left end
+// of its ridge, right = the direction along the ridge. It leans out by one tile,
+// to the side that a wall there would face
+@vertex
+fn vs_roof(
+    @location(0) vertex: vec3<f32>,
+    @location(1) corner: vec3<f32>,
+    @location(2) right: vec2<f32>,
+    @location(3) cellIndex: f32
+) -> WallOutput {
+    let along = vertex.x * vec3<f32>(right.x, 0.0, right.y);
+    let lean = vertex.y * vec3<f32>(-right.y, 0.0, right.x);
+    let world = corner + along + lean - vec3<f32>(0.0, vertex.z, 0.0);
+    let roofCell = wallCells[u32(cellIndex)];
+    var out: WallOutput;
+    out.clip_position = uniforms.cameraMatrix * vec4<f32>(world, 1.0);
+    out.st = vertex.xy;
+    out.transform = roofCell.transform;
+    out.cell = roofCell.cell;
+    out.rect = roofCell.rect;
+    return out;
+}
+
+// Map a slope's UV to its cell, then sample it 1:1. During a turn, stay inside
+// the cell, as nearestRoofTexel() in roofs.mjs
+@fragment
+fn fs_roof(in: WallOutput) -> @location(0) vec4<f32> {
+    let t = in.transform;
+    var cell = vec2<f32>(
+        t.x * in.st.x + t.y * in.st.y,
+        t.z * in.st.x + t.w * in.st.y,
+    ) + in.cell.xy;
+    if (uniforms.turning > 0.5) {
+        cell = clamp(floor(cell), vec2<f32>(0.0), in.cell.zw - 1.0) + 0.5;
+    }
+    let atlasUv = mix(in.rect.xy, in.rect.zw, cell / in.cell.zw);
+    let colour = textureSample(wallTexture, mySampler, atlasUv);
+    if (!hasSwitched(in.clip_position)) {
+        discard;
+    }
+    return colour;
+}
+
+// Sprites: a fourth draw in the same pass. They stand upright and face the camera
 // in x and z. The camera and the sampler are shared.
 
 // One sprite facing one way, for the current view

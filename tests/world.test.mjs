@@ -95,13 +95,14 @@ test('arrows become slopes on top of the blocks', () => {
   assert.deepEqual(flat.slopes, []);
 });
 
-test('worlds without slopes have an empty list', () => {
+test('only buildings with arrows have slopes', () => {
   const json = makeWorld();
   assert.deepEqual(parseWorld(json, manifest).slopes, []);
   json.buildings[0].slopes = ['.']; // needs no roof in the legend
   assert.deepEqual(parseWorld(json, manifest).slopes, []);
   for (const name of Object.keys(worldFiles)) {
-    assert.deepEqual(readWorld(name, manifest).slopes, [], name);
+    const { length } = readWorld(name, manifest).slopes;
+    assert.equal(length, name === 'village' ? 6 : 0, name);
   }
 });
 

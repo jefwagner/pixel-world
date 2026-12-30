@@ -7,9 +7,11 @@ import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
 import {
-  isOnGable, isOnSlope, roofCell, roofCellTransform, roofCells, roofInstances, roofOrigin,
+  isOnGable, isOnSlope, nearestRoofTexel, roofCell, roofCellTransform, roofCells, roofInstances,
+  roofOrigin,
 } from '../www/roofs.mjs';
 import { ROOF_CELLS, roofNames } from '../www/tiles.mjs';
+import { turnCamera } from '../www/turning.mjs';
 import { LEVEL_HEIGHT, WALL_FACES, wallCell, wallCellTransform } from '../www/walls.mjs';
 import { PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 
@@ -44,12 +46,15 @@ function wallQuad(face, x, z, level) {
 
 // World [x, y, z] to buffer pixels [x, y], y down, through the real camera.
 function projector(view, target) {
-  const C = createCamera(placeCamera(view, target).cameraView);
-  const project = ([x, y, z]) => [
+  return Object.assign(projectorFor(placeCamera(view, target).cameraView), { target });
+}
+
+function projectorFor(cameraView) {
+  const C = createCamera(cameraView);
+  return ([x, y, z]) => [
     (C[0] * x + C[4] * y + C[8] * z + C[12] + 1) / 2 * BUFFER_WIDTH,
     (1 - (C[1] * x + C[5] * y + C[9] * z + C[13])) / 2 * BUFFER_HEIGHT,
   ];
-  return Object.assign(project, { target });
 }
 
 // Which pixel centres a quad covers. null if it faces away or is edge-on.
@@ -325,4 +330,42 @@ test('visible slopes and gables wind counter-clockwise', () => {
       }
     }
   }
+});
+
+// --- turning -----------------------------------------------------------
+
+test('nearestRoofTexel stays inside the cell', () => {
+  for (const cell of ROOF_CELLS) {
+    const { width, height } = roofCellTransform(cell);
+    for (let x = -2; x <= width + 2; x += 0.25) {
+      for (let y = -2; y <= height + 2; y += 0.25) {
+        const found = nearestRoofTexel(cell, x, y);
+        const label = `${cell} ${x},${y}`;
+        assert.ok(found.x > 0 && found.x < width && found.x % 1 === 0.5, `${label}: ${found.x}`);
+        assert.ok(found.y > 0 && found.y < height && found.y % 1 === 0.5, `${label}: ${found.y}`);
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+          assert.deepEqual(found, { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 }, label);
+        }
+      }
+    }
+  }
+});
+
+test('a slope that shows during a turn is seen from one of the two views', () => {
+  let seen = 0;
+  VIEWS.forEach((from, i) => {
+    for (const to of [VIEWS[(i + 1) % 8], VIEWS[(i + 7) % 8]]) {
+      const [start, end] = [from, to].map((view) => placeCamera(view, TARGETS[0]));
+      for (let step = 1; step <= 20; step++) {
+        const project = projectorFor(turnCamera(start, end, step / 21).cameraView);
+        for (const uphill of DIRECTIONS) {
+          if (onScreen(project, slopeQuad(uphill, 3, 3, 0)) === null) continue;
+          seen++;
+          const cell = roofCell(uphill, from.azimuth) ?? roofCell(uphill, to.azimuth);
+          assert.notEqual(cell, null, `${uphill}, ${from.azimuth} to ${to.azimuth}, ${step}`);
+        }
+      }
+    }
+  });
+  assert.ok(seen > 700, `${seen}`);
 });

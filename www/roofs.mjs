@@ -190,3 +190,20 @@ export function roofCells(manifest, roofNames, azimuth, otherAzimuth = azimuth) 
   });
   return cells;
 }
+
+/**
+ * Move a point in a roof cell to the middle of the nearest texel in the cell.
+ * Only needed during a turn, when a sample can fall just outside. Roof cells have
+ * no empty texels, so staying in the rectangle is enough. fs_roof in shader.wgsl
+ * repeats this.
+ *
+ * @param {'up'|'left'|'right'|'upLeft'|'upRight'} cell
+ * @param {number} x  in texels from the cell's left edge
+ * @param {number} y  in texels from its top edge
+ * @returns {{x: number, y: number}}
+ */
+export function nearestRoofTexel(cell, x, y) {
+  const { width, height } = roofCellTransform(cell);
+  const inside = (value, size) => Math.max(0, Math.min(size - 1, Math.floor(value))) + 0.5;
+  return { x: inside(x, width), y: inside(y, height) };
+}

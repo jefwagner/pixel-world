@@ -37,7 +37,7 @@ needs five cells: one facing the viewer, two sideways and two diagonal.
     eight views.
   - If this grows beyond one commit, stop and replan.
 
-- [ ] **4. Draw slopes on the GPU.**
+- [x] **4. Draw slopes on the GPU.**
   - Also during turns, without holes.
   - The village gets a new house with a slate roof, clear of the paths.
   - Done when `verifyAllScenes()` passes in jef's browser, the baselines are

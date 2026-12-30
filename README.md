@@ -19,8 +19,8 @@ which every pixel on screen was drawn by hand for the view you see it in.
 
 A proof of concept in progress: a two-stage renderer (`www/demo.js`) — a tiled
 floor with buildings and sprites on it, loaded from a world file and drawn with
-one instanced call each for floors and roofs, walls, and sprites, with a depth
-buffer, rendered into a 180×150 internal buffer, cropped to a 160×120 visible
+instanced calls for floors and flat roofs, walls, sloped roofs, and sprites, with
+a depth buffer, rendered into a 180×150 internal buffer, cropped to a 160×120 visible
 window and presented at 4× integer scale with nearest-neighbour filtering. `Q`
 and `E` turn the camera between the eight `VIEWS`, and `V` jumps to the next
 one. In a still view, each frame is snapped to the Ch3 constraint grid and the

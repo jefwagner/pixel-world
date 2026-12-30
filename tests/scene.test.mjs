@@ -14,7 +14,7 @@ import {
   BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y, SCREEN_WIDTH, SCREEN_HEIGHT, VIEWS,
   createCamera, placeCamera,
 } from '../www/projection.mjs';
-import { roofCells, roofInstances } from '../www/roofs.mjs';
+import { nearestRoofTexel, roofCell, roofCells, roofInstances } from '../www/roofs.mjs';
 import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
@@ -60,7 +60,7 @@ const compose = (surfaces, cameraView) => composeScene({
 });
 const surfacesOfWorld = (name) => {
   const world = worldOf(name);
-  return sceneSurfaces(world.blocks, world, tileNames);
+  return sceneSurfaces(world.blocks, world, tileNames, world.slopes);
 };
 // The frame composeScene() predicts for a world with its objects.
 const composeWorld = (world, cameraView, objects = world.objects) => composeScene({
@@ -84,13 +84,15 @@ const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' 
 // that supplies the walls it can't see. picturesFrom is the view for the sprites.
 // turning moves samples to filled texels. onTopOf is a picture to draw over, and
 // only pixels that have switched by that share of the turn are drawn.
-// empty.count adds up the pixels that took an empty texel from a floor or wall.
+// empty.count adds up the pixels that took an empty texel from a floor or wall,
+// and stray.count the ones that took a texel from outside a roof's cell.
 function shadeScene(
   surfaces, cameraView, isNearer = (depth, best) => depth > best,
   {
     objects = [], isUpright = true,
     cellsFrom = cameraView.azimuth, otherView = cellsFrom, picturesFrom = cellsFrom,
-    turning = false, onTopOf = null, switched = 1, empty = { count: 0 },
+    turning = false, onTopOf = null, switched = 1,
+    empty = { count: 0 }, stray = { count: 0 },
   } = {},
 ) {
   const C = createCamera(cameraView);
@@ -202,8 +204,19 @@ function shadeScene(
     ] = slopeCells.subarray(index * 12, index * 12 + 12);
     if (width === 0) continue;
     drawQuad([x, y, z], [rightX, 0, rightZ], [-rightZ, -LEVEL_HEIGHT, rightX], sheets.roofs, (s, t) => {
-      const cellU = (m00 * s + m01 * t + offsetX) / width;
-      const cellV = (m10 * s + m11 * t + offsetY) / height;
+      let cell = { x: m00 * s + m01 * t + offsetX, y: m10 * s + m11 * t + offsetY };
+      if (turning) {
+        const { uphill } = slopes[i / WALL_INSTANCE_FLOATS];
+        cell = nearestRoofTexel(
+          roofCell(uphill, cellsFrom) ?? roofCell(uphill, otherView), cell.x, cell.y,
+        );
+      }
+      if (cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height) {
+        stray.count++;
+        return [0, 0];
+      }
+      const cellU = cell.x / width;
+      const cellV = cell.y / height;
       return [
         Math.floor((u0 + (u1 - u0) * cellU) * sheets.roofs.width),
         Math.floor((v0 + (v1 - v0) * cellV) * sheets.roofs.height),
@@ -516,7 +529,7 @@ test('blocks with nothing under them match the depth-buffer renderer', () => {
       { x: 5, y: 36, z: 3, block: 'h', height: [[12]] }, // floating
     ],
   }, manifest);
-  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames, world.slopes);
   for (const { cameraView, label } of snappedViews()) {
     assertSameImage(compose(surfaces, cameraView), shadeScene(surfaces, cameraView), label);
   }
@@ -531,7 +544,7 @@ test('a world that is not square matches the depth-buffer renderer', () => {
     terrain: { tiles: ['ggggggggd', 'ggggggggg', 'gggdddggg', 'ggggggggg', 'dgggggggg'] },
     buildings: [{ x: 1, y: 0, z: 5, block: 'h', height: [[24, 12], [24, 0]] }],
   }, manifest);
-  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames, world.slopes);
   // Both renderers draw these surfaces, so check where the ground is first.
   const ground = surfaces.floors.filter(({ level }) => level === 0);
   assert.equal(ground.length, 45);
@@ -552,7 +565,7 @@ const BASELINES = {
     '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
   ],
   village: [
-    '44156b75', '80f2667f', 'a1e94305', 'a34efe4c', 'ccf35193', '782d8584', '268fecc5', '5b3228b5',
+    'db978f7f', '1e3d444d', 'e7a0204b', 'ee3abf68', '20ed416b', '3ef063ff', 'f1035a45', '9862b8cf',
   ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',
@@ -670,7 +683,7 @@ test('a sprite in the open is copied unchanged', () => {
 
 test('awkwardly placed sprites match the depth-buffer renderer', () => {
   const world = stagedWorld();
-  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames, world.slopes);
   for (const { cameraView, label } of snappedViews()) {
     const shaded = shadeScene(surfaces, cameraView, undefined, { objects: world.objects });
     assertSameImage(composeWorld(world, cameraView), shaded, label);
@@ -679,7 +692,7 @@ test('awkwardly placed sprites match the depth-buffer renderer', () => {
 
 test('sprites at random places in the village match too', () => {
   const world = worldOf('village');
-  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames, world.slopes);
   let seed = 7;
   const random = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -733,7 +746,7 @@ test('at the same depth, the object listed first is in front', () => {
 
 test('a sprite needs its upright depth to match', () => {
   const world = stagedWorld();
-  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames, world.slopes);
   for (const { cameraView, label } of snappedViews()) {
     const flat = shadeScene(
       surfaces, cameraView, undefined, { objects: world.objects, isUpright: false },
@@ -989,4 +1002,26 @@ test('sprites around sloped houses match the depth-buffer renderer', () => {
     }
     assert.ok(hidden > 500, `${name}: slopes hide ${hidden} pixels`);
   }
+});
+
+test('during a turn, slopes take texels only from their own cells', () => {
+  const { blocks, slopes } = sloped['a gabled house'];
+  const surfaces = surfacesWith(blocks, slopes);
+  const stray = { count: 0 };
+  const unlimited = { count: 0 };
+  for (const [i, from] of VIEWS.entries()) {
+    for (const to of [VIEWS[(i + 1) % 8], VIEWS[(i + 7) % 8]]) {
+      const [start, end] = [from, to].map((view) => placeCamera(view, [4, 0, 4]));
+      for (const done of [0.1, 0.45, 0.55, 0.9]) {
+        const { cameraView } = turnCamera(start, end, done);
+        for (const [cells, other] of [[from, to], [to, from]]) {
+          const options = { cellsFrom: cells.azimuth, otherView: other.azimuth };
+          shadeScene(surfaces, cameraView, undefined, { ...options, turning: true, stray });
+          shadeScene(surfaces, cameraView, undefined, { ...options, stray: unlimited });
+        }
+      }
+    }
+  }
+  assert.equal(stray.count, 0);
+  assert.ok(unlimited.count > 100, `only ${unlimited.count} without the limit`);
 });
