@@ -26,7 +26,7 @@ import {
   LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS, nearestWallTexel,
   wallCell, wallCells, wallInstances, wallOrigin,
 } from '../www/walls.mjs';
-import { turnCamera } from '../www/turning.mjs';
+import { hasSwitched, turnCamera } from '../www/turning.mjs';
 import { parseWorld } from '../www/world.mjs';
 import { readWorld, resolveFromWorlds, worldFiles } from './worldFiles.mjs';
 
@@ -77,13 +77,16 @@ const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' 
 // of its feet, which is wrong.
 //
 // In a turn, cellsFrom is the view whose cells are used, and otherView the one
-// that supplies the walls it can't see. turning moves samples to filled texels.
+// that supplies the walls it can't see. picturesFrom is the view for the sprites.
+// turning moves samples to filled texels. onTopOf is a picture to draw over, and
+// only pixels that have switched by that share of the turn are drawn.
 // empty.count adds up the pixels that took an empty texel from a floor or wall.
 function shadeScene(
   surfaces, cameraView, isNearer = (depth, best) => depth > best,
   {
     objects = [], isUpright = true,
-    cellsFrom = cameraView.azimuth, otherView = cellsFrom, turning = false, empty = { count: 0 },
+    cellsFrom = cameraView.azimuth, otherView = cellsFrom, picturesFrom = cellsFrom,
+    turning = false, onTopOf = null, switched = 1, empty = { count: 0 },
   } = {},
 ) {
   const C = createCamera(cameraView);
@@ -94,6 +97,7 @@ function shadeScene(
   ];
   const data = new Uint8Array(BUFFER_WIDTH * BUFFER_HEIGHT * 4);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  if (onTopOf) data.set(onTopOf.data);
   const depths = new Array(BUFFER_WIDTH * BUFFER_HEIGHT).fill(null);
 
   const drawQuad = (corner, edgeA, edgeB, sheet, texelAt) => {
@@ -119,6 +123,7 @@ function shadeScene(
         const s = (b[1] * dx - b[0] * dy) / det;
         const t = (a[0] * dy - a[1] * dx) / det;
         if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue;
+        if (!hasSwitched(x, y, switched)) continue;
 
         const at = y * BUFFER_WIDTH + x;
         const depth = o[2] + s * a[2] + t * b[2];
@@ -178,7 +183,7 @@ function shadeScene(
 
   // Sprites: the feet are projected, and the quad is moved to whole pixels.
   const sheet = sheets.sprites;
-  const pictures = spriteCells(manifest, spriteNames, cellsFrom);
+  const pictures = spriteCells(manifest, spriteNames, picturesFrom);
   const instances = spriteInstances(objects, spriteNames);
   const snap = (value) => Math.round(value - 1 / 256);
   for (let i = 0; i < instances.length; i += SPRITE_INSTANCE_FLOATS) {
@@ -193,6 +198,7 @@ function shadeScene(
         const px = left + column;
         const py = bottom - height + row;
         if (px < 0 || py < 0 || px >= BUFFER_WIDTH || py >= BUFFER_HEIGHT) continue;
+        if (!hasSwitched(px, py, switched)) continue;
         const texelX = Math.floor((u0 + (u1 - u0) * (column + 0.5) / width) * sheet.width);
         const texelY = Math.floor((v0 + (v1 - v0) * (row + 0.5) / height) * sheet.height);
         const from = (texelY * sheet.width + texelX) * 4;
@@ -589,8 +595,10 @@ test('a walking hero matches the depth-buffer renderer in every frame', () => {
 
 // --- turning -----------------------------------------------------------
 
-// All 16 turns in the village, following its player. frameAt(t) is the scene
-// buffer part of the way through, and count is of empty texels.
+// All 16 turns in the village, following its player. frameAt(done) is the scene
+// buffer part of the way through: drawn with the old view's cells, then with the
+// new view's on top. oldCells and newCells are those two alone, and count is of
+// empty texels.
 function* villageTurns() {
   const world = worldOf('village');
   const surfaces = surfacesOfWorld('village');
@@ -598,16 +606,20 @@ function* villageTurns() {
   for (const [i, from] of VIEWS.entries()) {
     for (const to of [VIEWS[(i + 1) % 8], VIEWS[(i + 7) % 8]]) {
       const [start, end] = [from, to].map((view) => followCamera(view, player, manifest));
-      const frameAt = (t, turning = true) => {
-        const [near, far] = t < 0.5 ? [from, to] : [to, from];
-        const turned = turnCamera(start, end, t);
+      const frameAt = (done, turning = true) => {
+        const near = done < 0.5 ? from : to;
         const picture = spritePicture(manifest, player, near.azimuth);
-        const { cameraView } = aimAtObject(turned.cameraView, player, picture);
+        const { cameraView } = aimAtObject(
+          turnCamera(start, end, done).cameraView, player, picture,
+        );
         const empty = { count: 0 };
-        const image = shadeScene(surfaces, cameraView, undefined, {
-          objects: world.objects, cellsFrom: near.azimuth, otherView: far.azimuth, turning, empty,
+        const draw = (cells, other, options) => shadeScene(surfaces, cameraView, undefined, {
+          objects: world.objects, cellsFrom: cells.azimuth, otherView: other.azimuth,
+          picturesFrom: near.azimuth, turning, ...options,
         });
-        return { image, count: empty.count };
+        const oldCells = draw(from, to, { empty });
+        const image = draw(to, from, { empty, onTopOf: oldCells, switched: done });
+        return { image, oldCells, newCells: () => draw(to, from), count: empty.count };
       };
       yield { world, start, end, frameAt, label: `${from.azimuth} to ${to.azimuth}` };
     }
@@ -623,6 +635,40 @@ test('no pixel of a floor or wall is empty during a turn', () => {
     // halfway.
     const holes = frameAt(0.45, false).count + frameAt(0.55, false).count;
     assert.ok(holes > 500, `${label} has only ${holes} holes without the fix`);
+  }
+});
+
+test('each pixel of a turn shows the old cells or the new ones', () => {
+  for (const { frameAt, label } of villageTurns()) {
+    for (const done of [0.1, 0.45, 0.55, 0.9]) {
+      const { image, oldCells, newCells } = frameAt(done);
+      const after = newCells();
+      let different = 0;
+      for (let i = 0; i < image.data.length; i += 4) {
+        const at = i / 4;
+        const isNew = hasSwitched(at % BUFFER_WIDTH, Math.floor(at / BUFFER_WIDTH), done);
+        const expected = isNew ? after : oldCells;
+        for (const j of [i, i + 1, i + 2]) {
+          if (image.data[j] !== expected.data[j]) assert.fail(`${label} at ${done}, pixel ${at}`);
+          if (oldCells.data[j] !== after.data[j]) different++;
+        }
+      }
+      assert.ok(different > 1000, `${label}: the two pictures are nearly the same`);
+    }
+  }
+});
+
+test('a turn shows only colours from the sheets', () => {
+  const colourAt = (data, i) => data[i] << 16 | data[i + 1] << 8 | data[i + 2];
+  const colours = new Set([0]); // the background
+  for (const { data } of Object.values(sheets)) {
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) colours.add(colourAt(data, i));
+  }
+  for (const { frameAt, label } of villageTurns()) {
+    const { data } = frameAt(0.4).image;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!colours.has(colourAt(data, i))) assert.fail(`${label}, pixel ${i / 4}`);
+    }
   }
 });
 

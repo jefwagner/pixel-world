@@ -121,3 +121,27 @@ export function advanceTurn(heading, seconds) {
 export function neighbour(viewIndex, step) {
   return (viewIndex + step + VIEWS.length) % VIEWS.length;
 }
+
+// When each pixel of a 4 x 4 block switches, first to last. Neighbours are far
+// apart in time, so the pixels that have switched are always spread out.
+const SWITCH_ORDER = [
+  0, 8, 2, 10,
+  12, 4, 14, 6,
+  3, 11, 1, 9,
+  15, 7, 13, 5,
+];
+
+/**
+ * Whether a pixel of the scene buffer shows the new view's cells yet. Each pixel
+ * of a 4 x 4 block switches at its own moment, spread evenly over the turn.
+ *
+ * hasSwitched() in shader.wgsl repeats this.
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {number} done  share of the turn completed
+ * @returns {boolean}
+ */
+export function hasSwitched(x, y, done) {
+  return done > (SWITCH_ORDER[(y % 4) * 4 + x % 4] + 0.5) / 16;
+}

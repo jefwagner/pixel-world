@@ -11,7 +11,7 @@ import {
   aimAtObject, followCamera, projectFeet, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import {
-  TURN_SECONDS, advanceTurn, neighbour, pressTurn, stillAt, turnCamera,
+  TURN_SECONDS, advanceTurn, hasSwitched, neighbour, pressTurn, stillAt, turnCamera,
 } from '../www/turning.mjs';
 
 const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
@@ -278,4 +278,31 @@ test('two turns sweep from one view through the next', () => {
   }
   assert.ok(closest < 5, `${closest} degrees from NE`);
   assert.deepEqual(camera, placed[2]);
+});
+
+// --- which pixels ------------------------------------------------------
+
+test('every pixel switches once, spread evenly over a turn', () => {
+  const block = Array.from({ length: 16 }, (_, i) => [i % 4, Math.floor(i / 4)]);
+  const switchedAt = (done) => block.map(([x, y]) => hasSwitched(x, y, done));
+  assert.ok(switchedAt(0).every((switched) => !switched));
+  assert.ok(switchedAt(1).every((switched) => switched));
+  assert.equal(switchedAt(0.5).filter(Boolean).length, 8);
+
+  let last = switchedAt(0);
+  for (let i = 1; i <= 320; i++) {
+    const now = switchedAt(i / 320);
+    assert.ok(now.every((switched, j) => switched || !last[j]), `switched back at ${i / 320}`);
+    const changed = now.filter((switched, j) => switched !== last[j]).length;
+    assert.ok(changed <= 1, `${changed} switched together at ${i / 320}`);
+    last = now;
+  }
+
+  for (const done of [0.2, 0.5, 0.7]) {
+    for (const [x, y] of block) {
+      for (const [dx, dy] of [[4, 0], [0, 4], [176, 144]]) {
+        assert.equal(hasSwitched(x + dx, y + dy, done), hasSwitched(x, y, done));
+      }
+    }
+  }
 });

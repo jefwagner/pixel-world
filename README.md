@@ -33,9 +33,8 @@ the camera. `S` turns the camera snapping off, which spoils the seams in
 diagonal views. `window.snapshot()` reads the internal buffer back as a pixel
 fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
-Next is POC step 6, view transitions. Still to come after that: a public demo and
-write-up. A Rust/wgpu version follows the
-proof of concept.
+Next is POC step 7: reference scenes, a public demo and a write-up. A Rust/wgpu
+version follows the proof of concept.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at

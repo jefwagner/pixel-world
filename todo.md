@@ -43,7 +43,7 @@ outside a cell. Moving each sample to the nearest filled texel removed them all.
   - `V` still jumps straight to the next view, for debugging. `verifyScene()`
     waits for a turn to end.
 
-- [ ] **4. Compare swapping with fading, and choose.**
+- [x] **4. Compare swapping with fading, and choose.**
   - `F` switches the ground and walls between the halfway swap and a crossfade.
     Sprites always swap.
   - jef chooses by eye. Keep that one, remove the other along with `F`, and record

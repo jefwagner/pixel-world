@@ -525,7 +525,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   // These three are rewritten every frame, so they are created once and
   // never resized.
   const cameraBuffer = device.createBuffer({
-    size: (16 + 4) * 4, // the matrix, and whether the view is turning, padded
+    size: (16 + 4) * 4, // the matrix, and two numbers about a turn, padded
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const paramsBuffer = device.createBuffer({
@@ -799,7 +799,11 @@ function createSpriteResources(device, assets, format, scene, spriteCount, maxOb
 
   const bindGroupLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'uniform' },
+      },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
       {
@@ -980,13 +984,17 @@ function walkPlayer(seconds) {
   uploadObjects(world);
 }
 
-// Work out the camera for this frame, and which view's cells and pictures to use.
-// During a turn that is the nearer view, and otherView is the farther
-// one. In a still view they are the same.
+// Work out the camera for this frame, and what to draw with it.
+//
+// A still view is drawn once. During a turn the scene is drawn with the old
+// view's cells, and then again on top with the new view's, only where a pixel has
+// switched. Sprites use the nearer view's pictures in both.
 //
 // @returns {{placed: import('./projection.mjs').PlacedCamera,
-//            view: import('./projection.mjs').View,
-//            otherView: import('./projection.mjs').View, isTurning: boolean}}
+//            pictures: import('./projection.mjs').View, isTurning: boolean,
+//            draws: {cells: import('./projection.mjs').View,
+//                    otherCells: import('./projection.mjs').View,
+//                    switched: number}[]}}
 function placeCurrentView() {
   const { viewIndex, step, done } = state.heading;
   const { objects, player: playerIndex } = state.worlds[state.worldIndex];
@@ -997,47 +1005,41 @@ function placeCurrentView() {
     : followCamera(view, player, state.manifest, options));
 
   const from = VIEWS[viewIndex];
-  if (step === 0) return { placed: place(from), view: from, otherView: from, isTurning: false };
+  if (step === 0) {
+    const draws = [{ cells: from, otherCells: from, switched: 1 }];
+    return { placed: place(from), pictures: from, isTurning: false, draws };
+  }
 
   const to = VIEWS[neighbour(viewIndex, step)];
-  const [view, otherView] = done < 0.5 ? [from, to] : [to, from];
+  const pictures = done < 0.5 ? from : to;
   const turned = turnCamera(place(from), place(to), done);
   const placed = player === null ? turned : aimAtObject(
-    turned.cameraView, player, spritePicture(state.manifest, player, view.azimuth),
+    turned.cameraView, player, spritePicture(state.manifest, player, pictures.azimuth),
   );
-  return { placed, view, otherView, isTurning: true };
+  const draws = [
+    { cells: from, otherCells: to, switched: 1 },
+    { cells: to, otherCells: from, switched: done },
+  ];
+  return { placed, pictures, isTurning: true, draws };
 }
 
-// Encode and submit exactly one frame: the scene pass into the internal
-// buffer, then the present pass from that buffer to the canvas.
-//
-// The camera matrix is recomputed and re-uploaded every frame rather than
-// cached. At this scale that is free, and it means edits to heading or
-// viewTarget take effect on the next frame with no invalidation step.
-function renderFrame() {
-  const { placed, view, otherView, isTurning } = placeCurrentView();
-  state.cameraView = placed.cameraView;
-  state.cropOffset = placed.cropOffset;
-
+// Encode and submit one scene pass into the internal buffer, with the current
+// camera. isOnTop keeps the picture that is there, but not its depths. Each pass
+// is submitted by itself, because the next one rewrites the same buffers.
+function drawScene({ cells, otherCells, switched }, { pictures, isTurning, isOnTop }) {
   state.device.queue.writeBuffer(state.scene.cameraBuffer, 0, new Float32Array([
-    ...createCamera(state.cameraView), isTurning ? 1 : 0, 0, 0, 0,
+    ...createCamera(state.cameraView), isTurning ? 1 : 0, switched, 0, 0,
   ]));
-  state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(view.azimuth));
+  state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(cells.azimuth));
   state.device.queue.writeBuffer(state.scene.rectsBuffer, 0, tileRects(
-    state.manifest, state.tileNames, view.azimuth,
+    state.manifest, state.tileNames, cells.azimuth,
   ));
   state.device.queue.writeBuffer(state.walls.cellsBuffer, 0, wallCells(
-    state.manifest, state.wallNames, view.azimuth, otherView.azimuth,
+    state.manifest, state.wallNames, cells.azimuth, otherCells.azimuth,
   ));
   state.device.queue.writeBuffer(state.sprites.cellsBuffer, 0, spriteCells(
-    state.manifest, state.spriteNames, view.azimuth,
+    state.manifest, state.spriteNames, pictures.azimuth,
   ));
-  state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
-
-  // There can be no async calls between getting the canvas texture and
-  // queueing the commands.
-  const canvasTexture = state.context.getCurrentTexture();
-  const canvasTextureView = canvasTexture.createView();
 
   const commandEncoder = state.device.createCommandEncoder();
 
@@ -1045,7 +1047,7 @@ function renderFrame() {
     colorAttachments: [{
       view: state.sceneTextureView,
       clearValue: { r: 0, g: 0, b: 0, a: 1 },
-      loadOp: 'clear',
+      loadOp: isOnTop ? 'load' : 'clear',
       storeOp: 'store',
     }],
     depthStencilAttachment: {
@@ -1077,7 +1079,31 @@ function renderFrame() {
   scenePassEncoder.setBindGroup(0, state.sprites.bindGroup);
   scenePassEncoder.drawIndexed(state.scene.indexCount, state.sprites.instanceCount);
   scenePassEncoder.end();
+  state.device.queue.submit([commandEncoder.finish()]);
+}
 
+// Encode and submit exactly one frame: one or two scene passes into the internal
+// buffer, then the present pass from that buffer to the canvas.
+//
+// The camera matrix is recomputed and re-uploaded every frame rather than
+// cached. At this scale that is free, and it means edits to heading or
+// viewTarget take effect on the next frame with no invalidation step.
+function renderFrame() {
+  const { placed, pictures, isTurning, draws } = placeCurrentView();
+  state.cameraView = placed.cameraView;
+  state.cropOffset = placed.cropOffset;
+
+  draws.forEach((draw, i) => {
+    drawScene(draw, { pictures, isTurning, isOnTop: i > 0 });
+  });
+  state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
+
+  // There can be no async calls between getting the canvas texture and
+  // queueing the commands.
+  const canvasTexture = state.context.getCurrentTexture();
+  const canvasTextureView = canvasTexture.createView();
+
+  const commandEncoder = state.device.createCommandEncoder();
   const presentPassEncoder = commandEncoder.beginRenderPass({
     colorAttachments: [{
       view: canvasTextureView,

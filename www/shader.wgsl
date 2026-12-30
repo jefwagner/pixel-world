@@ -3,10 +3,14 @@
 //-------------------
 
 // Uniforms for first pass
-// turning: 1 during a turn between views, 0 in a still view
+// turning:  1 during a turn between views, 0 in a still view
+// switched: how much of the turn is done while drawing the new view's cells over
+//           the old view's, which skips the pixels that haven't switched yet.
+//           Otherwise 1, which skips nothing
 struct Uniforms {
     cameraMatrix: mat4x4<f32>,
     turning: f32,
+    switched: f32,
 };
 
 // Per-view UV-to-texel transform for the first pass, shared by every tile.
@@ -50,6 +54,19 @@ fn vs_scene(
     return out;
 }
 
+// Whether a pixel shows the cells being drawn, as hasSwitched() in turning.mjs.
+// position is the fragment's, in pixels of the scene buffer
+fn hasSwitched(position: vec4<f32>) -> bool {
+    var order = array<f32, 16>(
+        0.0, 8.0, 2.0, 10.0,
+        12.0, 4.0, 14.0, 6.0,
+        3.0, 11.0, 1.0, 9.0,
+        15.0, 7.0, 13.0, 5.0,
+    );
+    let pixel = vec2<u32>(position.xy) % 4u;
+    return uniforms.switched > (order[pixel.y * 4u + pixel.x] + 0.5) / 16.0;
+}
+
 // The middle of the nearest filled texel in a floor cell, as nearestFloorTexel()
 // in tiles.mjs. During a turn some samples fall just outside the filled shape
 fn nearestFloorTexel(cell: vec2<f32>, size: vec2<f32>, isDiagonal: bool) -> vec2<f32> {
@@ -63,6 +80,7 @@ fn nearestFloorTexel(cell: vec2<f32>, size: vec2<f32>, isDiagonal: bool) -> vec2
 // Map square UV to the authored view cell, then sample it 1:1
 @fragment
 fn fs_scene(
+    @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) @interpolate(flat) rect: vec4<f32>
 ) -> @location(0) vec4<f32> {
@@ -77,10 +95,16 @@ fn fs_scene(
 	let cellUv = cell / sceneParams.cell.zw;
 	let atlasUv = mix(rect.xy, rect.zw, cellUv);
 
+	var colour: vec4<f32>;
 	if (sceneParams.flags.x > 0.5) {
-		return textureSample(diagonalTexture, mySampler, atlasUv);
+		colour = textureSample(diagonalTexture, mySampler, atlasUv);
+	} else {
+		colour = textureSample(cardinalTexture, mySampler, atlasUv);
 	}
-	return textureSample(cardinalTexture, mySampler, atlasUv);
+	if (!hasSwitched(position)) {
+		discard;
+	}
+	return colour;
 }
 
 // Walls: a second draw in the same pass. It shares the camera and the sampler.
@@ -152,7 +176,11 @@ fn fs_wall(in: WallOutput) -> @location(0) vec4<f32> {
         cell = nearestWallTexel(cell, in.cell.z, t.z);
     }
     let atlasUv = mix(in.rect.xy, in.rect.zw, cell / in.cell.zw);
-    return textureSample(wallTexture, mySampler, atlasUv);
+    let colour = textureSample(wallTexture, mySampler, atlasUv);
+    if (!hasSwitched(in.clip_position)) {
+        discard;
+    }
+    return colour;
 }
 
 // Sprites: a third draw in the same pass. They stand upright and face the camera
@@ -217,7 +245,7 @@ fn vs_sprite(
 @fragment
 fn fs_sprite(in: SpriteOutput) -> @location(0) vec4<f32> {
     let colour = textureSample(spriteTexture, mySampler, in.uv);
-    if (colour.a < 0.5) {
+    if (colour.a < 0.5 || !hasSwitched(in.clip_position)) {
         discard;
     }
     return colour;
