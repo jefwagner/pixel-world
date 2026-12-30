@@ -176,6 +176,11 @@ Each part gets its own goal or plan later.
    simple walking simulator: collision, stairs and levels. The source format is
    readable and diffable, and a packed binary bundle is built from it. TOML and
    msgpack are candidates, not decisions.
+   - **Camera and character controller.** The two shouldn't be tied one to one, as
+     they are in the POC. jef's first idea is a rubber band: a dead zone where the
+     character moves and the camera doesn't, then a pull that brings the camera
+     along, up to a maximum distance. It should also settle how the two move while
+     the view turns; in the POC the character waits.
 
 The old Rust pages in `~/wiki/projects/pixel-world/` are input to this part, not
 a plan to follow.
