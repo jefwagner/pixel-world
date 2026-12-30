@@ -28,7 +28,7 @@ Decided with jef while planning:
     which becomes version 3. The other sheets don't change. `ASSETS.md` gets a
     row, and `notes/tile-sheet-format.md` describes the section.
 
-- [ ] **2. Place sprites in world files**, so that a world says what stands in it.
+- [x] **2. Place sprites in world files**, so that a world says what stands in it.
   - `"objects": [{ "sprite": "hero", "x": 5.5, "y": 0, "z": 6.25, "facing": "S" }]`
   - `x` and `z` are where the feet are, in tiles, so 5.5 is the middle of tile 5.
     `y` is in whole pixels.

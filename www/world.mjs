@@ -8,8 +8,19 @@
 //
 // Run the tests with: node --test tests/world.test.mjs
 
-import { tileNames } from './tiles.mjs';
+import { COMPASS_VIEWS, tileNames } from './tiles.mjs';
 import { WALL_HEIGHT } from './walls.mjs';
+
+/**
+ * Something drawn as a sprite. x and z are where its feet are, in tiles.
+ *
+ * @typedef {Object} WorldObject
+ * @property {string} sprite
+ * @property {number} x
+ * @property {number} y  height of the feet, in whole pixels
+ * @property {number} z
+ * @property {number | null} facing  degrees, 0 is N; null if it looks the same all round
+ */
 
 /**
  * @typedef {Object} World
@@ -19,6 +30,7 @@ import { WALL_HEIGHT } from './walls.mjs';
  * @property {number} depth    tiles along z
  * @property {number[]} tiles  tile numbers; tile (x, z) is at z * width + x
  * @property {import('./scene.mjs').Block[]} blocks
+ * @property {WorldObject[]} objects
  */
 
 const fail = (place, problem) => { throw new Error(`${place}: ${problem}`); };
@@ -42,6 +54,16 @@ function checkString(value, place) {
 
 function checkInteger(value, place) {
   if (!Number.isInteger(value)) fail(place, `expected a whole number, found ${show(value)}`);
+}
+
+function checkNumber(value, place) {
+  if (!Number.isFinite(value)) fail(place, `expected a number, found ${show(value)}`);
+}
+
+// The height of a building's base or an object's feet.
+function checkBase(y, place) {
+  checkInteger(y, place);
+  if (y < 0) fail(place, `${y} is not supported yet (use 0 or more)`);
 }
 
 function checkFilledArray(value, place) {
@@ -130,9 +152,9 @@ function readTerrain(terrain, legend, names) {
 // Add one building's blocks. owners says which building fills each space.
 function readBuilding(building, place, { legend, width, depth, owners, blocks }) {
   checkObject(building, place, ['x', 'y', 'z', 'block', 'height']);
-  for (const axis of ['x', 'y', 'z']) checkInteger(building[axis], `${place}.${axis}`);
+  for (const axis of ['x', 'z']) checkInteger(building[axis], `${place}.${axis}`);
   const { x: baseX, y, z: baseZ, height } = building;
-  if (y < 0) fail(`${place}.y`, `${y} is not supported yet (use 0 or more)`);
+  checkBase(y, `${place}.y`);
   checkMultiple(y, `${place}.y`);
 
   checkString(building.block, `${place}.block`);
@@ -167,6 +189,34 @@ function readBuilding(building, place, { legend, width, depth, owners, blocks })
   }));
 }
 
+// Objects may overlap anything: the depth test decides what is seen.
+function readObject(object, place, { sprites, width, depth }) {
+  checkObject(object, place, ['sprite', 'x', 'y', 'z', 'facing']);
+  const { sprite, x, y, z, facing } = object;
+  checkString(sprite, `${place}.sprite`);
+  if (!Object.hasOwn(sprites, sprite)) fail(`${place}.sprite`, `unknown sprite "${sprite}"`);
+
+  checkNumber(x, `${place}.x`);
+  checkBase(y, `${place}.y`);
+  checkNumber(z, `${place}.z`);
+  if (x < 0 || x >= width || z < 0 || z >= depth) {
+    fail(place, `feet are outside the map, at x ${x}, z ${z}`);
+  }
+
+  if (sprites[sprite].any) {
+    if (facing !== undefined) {
+      fail(`${place}.facing`, `"${sprite}" looks the same from every side`);
+    }
+    return { sprite, x, y, z, facing: null };
+  }
+  if (facing === undefined) {
+    fail(`${place}.facing`, `expected a direction, because "${sprite}" has eight pictures`);
+  }
+  const direction = COMPASS_VIEWS.indexOf(facing);
+  if (direction < 0) fail(`${place}.facing`, `unknown direction ${show(facing)}`);
+  return { sprite, x, y, z, facing: direction * 45 };
+}
+
 /**
  * Check a parsed world file against its tileset, and turn it into what the
  * scene code uses. Throws on the first problem.
@@ -178,8 +228,7 @@ function readBuilding(building, place, { legend, width, depth, owners, blocks })
 export function parseWorld(json, manifest) {
   checkObject(json, 'world');
   if (json.version !== 1) fail('version', `expected 1, found ${show(json.version)}`);
-  if (json.objects !== undefined) fail('objects', 'not supported yet');
-  const fields = ['version', 'name', 'tileset', 'legend', 'terrain', 'buildings'];
+  const fields = ['version', 'name', 'tileset', 'legend', 'terrain', 'buildings', 'objects'];
   const unknown = Object.keys(json).find((key) => !fields.includes(key));
   if (unknown !== undefined) throw new Error(`unknown field "${unknown}"`);
   checkString(json.name, 'name');
@@ -196,5 +245,13 @@ export function parseWorld(json, manifest) {
     readBuilding(building, `buildings[${i}]`, { legend, width, depth, owners, blocks });
   });
 
-  return { name: json.name, tileset: json.tileset, width, depth, tiles, blocks };
+  const objects = json.objects ?? [];
+  if (!Array.isArray(objects)) fail('objects', 'expected an array');
+  const placed = objects.map((object, i) => (
+    readObject(object, `objects[${i}]`, { sprites: manifest.sprites, width, depth })
+  ));
+
+  return {
+    name: json.name, tileset: json.tileset, width, depth, tiles, blocks, objects: placed,
+  };
 }
