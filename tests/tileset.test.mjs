@@ -12,9 +12,11 @@ import {
 import {
   COMPASS_VIEWS, cellTransform, validateManifest, viewNameForAzimuth,
 } from '../www/tiles.mjs';
+import { roofCellTransform } from '../www/roofs.mjs';
 import { wallCellTransform } from '../www/walls.mjs';
 import {
-  PATTERNS, SPRITES, WALL_PATTERNS, buildTileset, encodePng, squarePoint, wallPoint,
+  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS,
+  buildTileset, encodePng, squarePoint, wallPoint,
 } from '../tools/tileset.mjs';
 
 const CARDINALS = ['N', 'E', 'S', 'W'];
@@ -159,7 +161,7 @@ test('the orientation bars sit on the expected sides in all eight views', () => 
 
 // --- buildTileset ------------------------------------------------------
 
-test('buildTileset makes a valid version 4 manifest and matching sheets', () => {
+test('buildTileset makes a valid version 5 manifest and matching sheets', () => {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
   const count = Object.keys(PATTERNS).length;
 
@@ -424,15 +426,99 @@ test('encodePng round-trips an image', () => {
   assert.deepEqual(decodePng(encodePng(image)), image);
 });
 
+// --- roofs -------------------------------------------------------------
+
+const ROOF_CELLS = ['up', 'left', 'right', 'upLeft', 'upRight'];
+const brightness = (colour) => (colour[0] + colour[1] + colour[2]) / 3;
+
+test('buildTileset draws the five cells of a roof, with no empty texels', () => {
+  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
+  validateManifest(manifest);
+  assert.deepEqual(manifest.spritesheets.find(({ name }) => name === 'roofs'), {
+    name: 'roofs', file: 'basic.roofs.png', width: 82, height: 21,
+  });
+  assert.deepEqual(Object.keys(manifest.roofs.slate), ROOF_CELLS);
+
+  let left = 0;
+  for (const cell of ROOF_CELLS) {
+    const m = roofCellTransform(cell);
+    const rect = manifest.roofs.slate[cell];
+    assert.deepEqual(rect, { sheet: 'roofs', x: left, y: 0, width: m.width, height: m.height });
+    left += m.width;
+    const det = m.m00 * m.m11 - m.m01 * m.m10;
+    let onSlope = 0;
+    for (let y = 0; y < m.height; y++) {
+      for (let x = 0; x < m.width; x++) {
+        const [r, g, b, a] = texelAt(sheets.roofs, rect.x + x, y);
+        assert.equal(a, 255, `${cell} ${x},${y}`);
+        const [dx, dy] = [x + 0.5 - m.offsetX, y + 0.5 - m.offsetY];
+        const s = (m.m11 * dx - m.m01 * dy) / det;
+        const t = (m.m00 * dy - m.m10 * dx) / det;
+        if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue;
+        onSlope++;
+        assert.deepEqual([r, g, b], ROOF_PATTERNS.slate(s, t), `${cell} ${x},${y}`);
+      }
+    }
+    assert.equal(onSlope, Math.abs(det), cell);
+  }
+
+  const plain = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+  validateManifest(plain.manifest);
+  assert.deepEqual(plain.manifest.roofs, {});
+  assert.equal(plain.sheets.roofs, undefined);
+});
+
+test('slate is dark grey with squarish highlights, and has no seams', () => {
+  const { slate } = ROOF_PATTERNS;
+  const STEPS = 280;
+  const isLight = (s, t) => brightness(slate(s, t)) > 90;
+  let light = 0;
+  for (let i = 0; i < STEPS; i++) {
+    for (let j = 0; j < STEPS; j++) {
+      const colour = slate((i + 0.5) / STEPS, (j + 0.5) / STEPS);
+      // Grey, perhaps a little blue.
+      assert.ok(Math.max(...colour) - Math.min(...colour) < 30, `${colour}`);
+      if (isLight((i + 0.5) / STEPS, (j + 0.5) / STEPS)) light++;
+    }
+  }
+  const share = light / STEPS ** 2;
+  assert.ok(share > 0.1 && share < 0.35, `${share} is light`);
+
+  // Where dark lines start, over two tiles in a row. They stay evenly spaced
+  // across the seam.
+  const lines = (colourAt) => {
+    const gap = Math.min(...Array.from({ length: STEPS }, (_, i) => (
+      brightness(colourAt((i + 0.5) / STEPS)))));
+    const starts = [];
+    for (let i = 1; i < 2 * STEPS; i++) {
+      const [before, now] = [i - 0.5, i + 0.5].map((v) => (
+        brightness(colourAt((v / STEPS) % 1)) === gap));
+      if (now && !before) starts.push(i);
+    }
+    return starts;
+  };
+  const assertEven = (starts, label) => {
+    assert.ok(starts.length >= 5, label);
+    const gaps = starts.slice(1).map((start, i) => start - starts[i]);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 2, `${label}: ${gaps}`);
+  };
+  for (const t of [0.1, 0.35, 0.6, 0.85]) assertEven(lines((s) => slate(s, t)), `along ${t}`);
+  // A column that misses the joints between shingles in every course.
+  assertEven(lines((t) => slate(0.45, t)), 'down');
+  // Courses are staggered, also from the last of one tile to the first of the next.
+  const first = [0.1, 0.35, 0.6, 0.85].map((t) => lines((s) => slate(s, t))[0]);
+  first.forEach((start, i) => assert.notEqual(start, first[(i + 1) % 4], `course ${i}`));
+});
+
 // --- committed files ---------------------------------------------------
 
 test('the committed manifest matches a fresh build', () => {
-  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
   assert.deepEqual(JSON.parse(committed('basic.json')), manifest);
 });
 
 test('the committed sheets match a fresh build', () => {
-  const { sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+  const { sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
   for (const [name, image] of Object.entries(sheets)) {
     assert.deepEqual(decodePng(committed(`basic.${name}.png`)), image, name);
   }

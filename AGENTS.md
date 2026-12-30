@@ -27,7 +27,7 @@ Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 - `www/` — the document root: the only directory that is ever served
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
-  `www/walls.mjs`, `www/scene.mjs`, `www/world.mjs`, `www/sprites.mjs`,
+  `www/walls.mjs`, `www/roofs.mjs`, `www/scene.mjs`, `www/world.mjs`, `www/sprites.mjs`,
   `www/walking.mjs`, `www/turning.mjs`, `www/snapshotPixels.mjs` are the pure
   modules behind it, and `www/assets/basic/` the per-view spritesheets
 - `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format

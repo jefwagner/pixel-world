@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "spritesheets": [
     {
       "name": "cardinal",
@@ -18,6 +18,12 @@
       "file": "basic.walls.png",
       "width": 34,
       "height": 32
+    },
+    {
+      "name": "roofs",
+      "file": "basic.roofs.png",
+      "width": 82,
+      "height": 21
     },
     {
       "name": "sprites",
@@ -363,6 +369,45 @@
         "y": 16,
         "width": 10,
         "height": 16
+      }
+    }
+  },
+  "roofs": {
+    "slate": {
+      "up": {
+        "sheet": "roofs",
+        "x": 0,
+        "y": 0,
+        "width": 14,
+        "height": 19
+      },
+      "left": {
+        "sheet": "roofs",
+        "x": 14,
+        "y": 0,
+        "width": 14,
+        "height": 19
+      },
+      "right": {
+        "sheet": "roofs",
+        "x": 28,
+        "y": 0,
+        "width": 14,
+        "height": 19
+      },
+      "upLeft": {
+        "sheet": "roofs",
+        "x": 42,
+        "y": 0,
+        "width": 20,
+        "height": 21
+      },
+      "upRight": {
+        "sheet": "roofs",
+        "x": 62,
+        "y": 0,
+        "width": 20,
+        "height": 21
       }
     }
   },

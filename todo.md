@@ -17,7 +17,7 @@ needs five cells: one facing the viewer, two sideways and two diagonal.
 
 ## Items
 
-- [ ] **1. Slate art and roof cells**, so that a slope has a picture in every view.
+- [x] **1. Slate art and roof cells**, so that a slope has a picture in every view.
   - The generator draws dark slate grey with squarish lighter highlights, in five
     cells. The manifest becomes version 5, with a `roofs` section.
   - Tests prove the pixel match: in all eight views, every slope tile covers the
