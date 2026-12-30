@@ -8,9 +8,9 @@ unsupervised.
 **POC goal:** a small public demo, and a write-up a person can follow, showing
 texel-perfect terrain, buildings and sprites in all eight views.
 
-**Now:** POC steps 1 to 5, the floor grid, vertical walls, world files,
-billboards, and walking with a camera that follows, are built. **Next:** POC
-step 6, view transitions.
+**Now:** POC steps 1 to 6, the floor grid, vertical walls, world files,
+billboards, walking with a camera that follows, and view transitions, are built.
+**Next:** POC step 7, reference scenes and release.
 
 ## Built so far
 
@@ -44,6 +44,10 @@ and drawn exactly in all eight views.
   village, at the same speed along the ground in every direction. "Up" is up the
   screen in every view. The hero is a circle on the ground that slides along walls
   and round trees, and passes under a gate. It has a four-frame walk.
+- **View transitions (POC step 6).** `Q` and `E` turn the view by 45° in 0.3 s. A
+  second press during a turn carries on through the view between without
+  stopping. Both ends are exactly the still views. The hero waits meanwhile, and
+  stays on its screen pixel.
 
 Later steps rely on these facts:
 
@@ -83,6 +87,19 @@ Later steps rely on these facts:
   whole art pixels. Aiming at the exact position would shake the hero in every
   frame. The scrolling is visibly jumpy, so `backlog.md` has an entry to compare
   the options.
+- **Dithering between views.** During a turn, each pixel of a 4 × 4 block changes
+  from the old view's cells to the new view's at its own moment. jef compared this
+  with swapping everything halfway and with a crossfade. At full speed they were
+  hard to tell apart; slowed down, dithering looked best. It is gradual, yet every
+  pixel keeps a colour from the art, which a crossfade doesn't. The scene is drawn
+  twice while turning, with sprites changing picture halfway.
+- **Samples during a turn.** Between views, 1 or 2 pixels in 100 sample just
+  outside a cell's filled shape. The shader moves them to the nearest filled
+  texel. A wall that is edge-on in one of the two views uses its cell from the
+  other.
+- **`~/wiki/kb/View-Transitions.md` differs:** it changes azimuth instantly, uses
+  smoothstep and settles on a crossfade. Here azimuth turns smoothly, the turn
+  speeds up and brakes, and the pixels dither.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
   window of it is shown at 4×. The window slides while the tiles stay put. It
   can move by single screen pixels, a quarter of a buffer pixel, and stay
@@ -124,29 +141,9 @@ See "Built so far".
 
 See "Built so far".
 
-### POC step 6: view transitions
+### POC step 6: view transitions (built 2026-12-30)
 
-**Goal.** A quick eased turn between neighbouring views, in the style of Fez.
-
-- The camera target stays fixed during the turn.
-- Azimuth, elevation, `s_x` and `s_y` are interpolated with easing, such as
-  smoothstep, `t²(3 − 2t)`. Azimuth takes the short way round (315° to 0°).
-- A 90° turn is two 45° turns, passing through the view between them.
-- Terrain and buildings keep sampling their textures as the mesh turns.
-  Texel-perfect sampling is not required until the turn ends.
-- Billboards stay upright, keep facing the camera in x and z, and swap direction
-  halfway.
-- Some walls are edge-on in the cardinal view, so they have no cardinal cell.
-  Where only one of the two cells exists, use it throughout.
-- Each view snaps the camera differently. Ease the snap offset too, or the
-  picture can jump by about a pixel at either end.
-
-`~/wiki/kb/View-Transitions.md` differs: it changes azimuth instantly, and
-treats the crossfade as settled. This roadmap turns azimuth smoothly and leaves
-the crossfade open.
-
-**Verify.** The first and last frames of a turn match the still views' hashes,
-and nothing jumps at either end.
+See "Built so far".
 
 ### POC step 7: reference scenes and release
 
@@ -176,6 +173,11 @@ Each part gets its own goal or plan later.
    simple walking simulator: collision, stairs and levels. The source format is
    readable and diffable, and a packed binary bundle is built from it. TOML and
    msgpack are candidates, not decisions.
+   - **Camera and character controller.** The two shouldn't be tied one to one, as
+     they are in the POC. jef's first idea is a rubber band: a dead zone where the
+     character moves and the camera doesn't, then a pull that brings the camera
+     along, up to a maximum distance. It should also settle how the two move while
+     the view turns; in the POC the character waits.
 
 The old Rust pages in `~/wiki/projects/pixel-world/` are input to this part, not
 a plan to follow.
@@ -189,9 +191,6 @@ a plan to follow.
 
 ## Open questions
 
-- **Terrain textures in a transition:** crossfade the cardinal and diagonal
-  cells, or swap halfway like the billboards? Control suggests the crossfade;
-  jef decides after seeing both.
 - **Sizes:** the demo's buffer and window.
 - **Hosting:** where the public demo lives.
 

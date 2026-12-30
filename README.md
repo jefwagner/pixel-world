@@ -21,21 +21,20 @@ A proof of concept in progress: a two-stage renderer (`www/demo.js`) — a tiled
 floor with buildings and sprites on it, loaded from a world file and drawn with
 one instanced call each for floors and roofs, walls, and sprites, with a depth
 buffer, rendered into a 180×150 internal buffer, cropped to a 160×120 visible
-window and presented at 4× integer scale with nearest-neighbour filtering. The
-camera steps through the eight `VIEWS` with `V`, snapping each frame to the Ch3
-constraint grid and sliding the crop window by the sub-pixel remainder. The
-scene pass samples the per-view tile spritesheets 1:1 for the current view; `T`
-cycles the floor layouts: the world's own, then one filled with each of the five
-tiles. `B` cycles the worlds in `www/worlds/`: a bare floor, one block, a
-building, and a village. In the village the arrow keys walk a hero, and the
-camera follows; elsewhere they move the camera. `S` turns the camera snapping
-off, which spoils the seams in diagonal views. `window.snapshot()` reads the
-internal buffer back as a pixel fingerprint, and `verifyScene()` compares every
-pixel with a predicted frame.
+window and presented at 4× integer scale with nearest-neighbour filtering. `Q`
+and `E` turn the camera between the eight `VIEWS`, and `V` jumps to the next
+one. In a still view, each frame is snapped to the Ch3 constraint grid and the
+crop window slides by the remainder. The scene pass samples the per-view tile
+spritesheets 1:1 for the current view; `T` cycles the floor layouts: the world's
+own, then one filled with each of the five tiles. `B` cycles the worlds in
+`www/worlds/`: a bare floor, one block, a building, and a village. In the
+village the arrow keys walk a hero, and the camera follows; elsewhere they move
+the camera. `S` turns the camera snapping off, which spoils the seams in
+diagonal views. `window.snapshot()` reads the internal buffer back as a pixel
+fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
-Next is POC step 6, view transitions. Still to come after that: a public demo and
-write-up. A Rust/wgpu version follows the
-proof of concept.
+Next is POC step 7: reference scenes, a public demo and a write-up. A Rust/wgpu
+version follows the proof of concept.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at

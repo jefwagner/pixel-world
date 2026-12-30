@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-30 — POC step 6: view transitions
+
+Done with jef in tdd mode on `agent/turning`.
+
+- **Turning.** `Q` and `E` turn the view by 45° in 0.3 s. The hero waits and stays
+  on its screen pixel, and both ends of a turn are exactly the still views. `V`
+  still jumps, for debugging.
+- **Quick presses carry on.** The latest press during a turn is remembered. The
+  first version eased each 45° by itself, and jef found that a double tap clearly
+  stopped halfway. Now a turn speeds up, and brakes only as it nears the last view
+  it's heading for.
+- **No holes.** Between views, some samples fall just outside a cell's filled
+  shape. The shader moves them to the nearest filled texel, only while turning. A
+  wall that is edge-on in one of the two views uses its cell from the other.
+- **Dithering.** Each pixel of a 4 × 4 block changes from the old view's cells to
+  the new view's at its own moment. jef compared this with a swap halfway and a
+  crossfade, and liked it best when slowed down. Every pixel keeps a colour from
+  the art. The scene is drawn twice while turning.
+- **For the MVP,** `ROADMAP.md` notes jef's idea for a looser link between camera
+  and character: a rubber band with a dead zone and a maximum distance.
+- **Verification.** jef confirmed in the browser that all 192 combinations of
+  world, floor and view match, and that `verifyScene()` passes after turning.
+  Pictures in the middle of a turn are checked in Node only, with a CPU renderer.
+- There are 235 tests, up from 213.
+- Next is POC step 7, reference scenes and release.
+
 ## 2026-12-30 — POC step 5: walking and camera follow
 
 Done with jef in tdd mode on `agent/walking`.

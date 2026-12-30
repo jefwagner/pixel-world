@@ -11,6 +11,7 @@
 //   world.mjs          - reads and checks world files (no GPU)
 //   sprites.mjs        - sprite pictures, positions and instances (no GPU)
 //   walking.mjs        - directions, movement and collisions (no GPU)
+//   turning.mjs        - turns between views (no GPU)
 //   demo.js            - this file: WebGPU setup, per-frame encoding, loop
 //
 // The split exists so the pure modules can be unit-tested with `node --test`,
@@ -71,11 +72,14 @@ import {
   SPRITE_INSTANCE_FLOATS,
   SPRITE_NUDGE,
   SPRITE_ORDER_STEP,
+  aimAtObject,
   followCamera,
   spriteCells,
   spriteInstances,
+  spritePicture,
   worldHeight,
 } from './sprites.mjs';
+import { advanceTurn, neighbour, pressTurn, stillAt, turnCamera } from './turning.mjs';
 import { findObstacles, walk, walkHeading } from './walking.mjs';
 import { parseWorld } from './world.mjs';
 
@@ -134,10 +138,11 @@ const state = {
   // Whether the camera snaps to the view's pixel grid; S turns it off and on.
   snap: true,
 
-  // Index into VIEWS; starts on the diagonal azimuth 45.
-  viewIndex: 1,
+  // The view, as an index into VIEWS, and any turn under way. Starts on the
+  // diagonal azimuth 45.
+  heading: stillAt(1),
 
-  // Derived each frame by placeCamera() or followCamera().
+  // Derived each frame by placeCurrentView().
   cameraView: null,
   cropOffset: { x: 0, y: 0 },
 };
@@ -201,6 +206,7 @@ async function snapshotBuffer(device, sceneTexture, width, height, format, origi
 // @returns {Promise<{nonBlack: number, total: number, rowWidths: string,
 //                    hash: string}>}
 async function snapshot({ window: visibleWindow = false } = {}) {
+  await stillView();
   const width = visibleWindow ? SCREEN_WIDTH : BUFFER_WIDTH;
   const height = visibleWindow ? SCREEN_HEIGHT : BUFFER_HEIGHT;
   const origin = visibleWindow
@@ -227,6 +233,19 @@ async function snapshot({ window: visibleWindow = false } = {}) {
 // every frame would bury the console.
 window.snapshot = snapshot;
 
+// Resolves once the next frame has been drawn.
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+// Resolves when no turn is under way: only still views have a known picture.
+async function stillView() {
+  while (state.heading.step !== 0) await nextFrame();
+}
+
+// Show a view at once, dropping any turn under way.
+function jumpToView(viewIndex) {
+  state.heading = stillAt(viewIndex);
+}
+
 // Compare the whole scene buffer with the frame composeScene() predicts, for
 // the current scene, layout and view. Colours only: alpha isn't part of the
 // picture.
@@ -236,7 +255,8 @@ window.snapshot = snapshot;
 //                    first: {x: number, y: number}|null}>}
 async function verifyScene() {
   // Let the loop render the current state before copying the buffer.
-  await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  await nextFrame();
+  await stillView();
 
   const { blocks, objects } = state.worlds[state.worldIndex];
   const expected = composeScene({ ...state, blocks, objects });
@@ -267,11 +287,12 @@ window.verifyScene = verifyScene;
 // Verify every world on every floor in every view, then restore the current
 // ones and the camera target.
 async function verifyAllScenes() {
-  const { worldIndex, layoutIndex, viewIndex } = state;
+  await stillView();
+  const { worldIndex, layoutIndex, heading: { viewIndex } } = state;
   const target = state.viewTarget.slice();
   const results = [];
   for (let view = 0; view < VIEWS.length; view++) {
-    state.viewIndex = view;
+    jumpToView(view);
     for (let world = 0; world < state.worlds.length; world++) {
       for (let layout = 0; layout < state.layouts.length; layout++) {
         setWorld(world, layout);
@@ -279,7 +300,7 @@ async function verifyAllScenes() {
       }
     }
   }
-  state.viewIndex = viewIndex;
+  jumpToView(viewIndex);
   setWorld(worldIndex, layoutIndex);
   state.viewTarget.set(target);
 
@@ -504,7 +525,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   // These three are rewritten every frame, so they are created once and
   // never resized.
   const cameraBuffer = device.createBuffer({
-    size: 16 * 4,
+    size: (16 + 4) * 4, // the matrix, and two numbers about a turn, padded
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const paramsBuffer = device.createBuffer({
@@ -535,7 +556,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
     entries: [
       {
         binding: 0,
-        visibility: GPUShaderStage.VERTEX,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
         buffer: { type: 'uniform' },
       },
       {
@@ -681,7 +702,11 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
 
   const bindGroupLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'uniform' },
+      },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
       {
@@ -774,7 +799,11 @@ function createSpriteResources(device, assets, format, scene, spriteCount, maxOb
 
   const bindGroupLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'uniform' },
+      },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
       {
@@ -943,50 +972,74 @@ function uploadObjects({ objects }) {
 
 // Move the current world's player, if it has one, the way the held keys point.
 // The new position is kept in the world, so it's still there after changing
-// worlds and back.
+// worlds and back. It waits while the view turns.
 function walkPlayer(seconds) {
+  if (state.heading.step !== 0) return;
   const world = state.worlds[state.worldIndex];
   if (world.player === null) return;
-  const heading = walkHeading(state.held, VIEWS[state.viewIndex].azimuth);
+  const heading = walkHeading(state.held, VIEWS[state.heading.viewIndex].azimuth);
   const player = world.objects[world.player];
   if (heading === null && player.walked === undefined) return; // already standing
   world.objects[world.player] = walk(player, heading, seconds, state.obstacles);
   uploadObjects(world);
 }
 
-// Encode and submit exactly one frame: the scene pass into the internal
-// buffer, then the present pass from that buffer to the canvas.
+// Work out the camera for this frame, and what to draw with it.
 //
-// The camera matrix is recomputed and re-uploaded every frame rather than
-// cached. At this scale that is free, and it means edits to viewIndex or
-// viewTarget take effect on the next frame with no invalidation step.
-function renderFrame() {
-  const view = VIEWS[state.viewIndex];
-  const { objects, player } = state.worlds[state.worldIndex];
-  const placed = player === null
-    ? placeCamera(view, state.viewTarget, { snap: state.snap })
-    : followCamera(view, objects[player], state.manifest, { snap: state.snap });
-  state.cameraView = placed.cameraView;
-  state.cropOffset = placed.cropOffset;
+// A still view is drawn once. During a turn the scene is drawn with the old
+// view's cells, and then again on top with the new view's, only where a pixel has
+// switched. Sprites use the nearer view's pictures in both.
+//
+// @returns {{placed: import('./projection.mjs').PlacedCamera,
+//            pictures: import('./projection.mjs').View, isTurning: boolean,
+//            draws: {cells: import('./projection.mjs').View,
+//                    otherCells: import('./projection.mjs').View,
+//                    switched: number}[]}}
+function placeCurrentView() {
+  const { viewIndex, step, done } = state.heading;
+  const { objects, player: playerIndex } = state.worlds[state.worldIndex];
+  const player = playerIndex === null ? null : objects[playerIndex];
+  const options = { snap: state.snap };
+  const place = (view) => (player === null
+    ? placeCamera(view, state.viewTarget, options)
+    : followCamera(view, player, state.manifest, options));
 
-  const cameraMatrix = createCamera(state.cameraView);
-  state.device.queue.writeBuffer(state.scene.cameraBuffer, 0, cameraMatrix);
-  state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(view.azimuth));
+  const from = VIEWS[viewIndex];
+  if (step === 0) {
+    const draws = [{ cells: from, otherCells: from, switched: 1 }];
+    return { placed: place(from), pictures: from, isTurning: false, draws };
+  }
+
+  const to = VIEWS[neighbour(viewIndex, step)];
+  const pictures = done < 0.5 ? from : to;
+  const turned = turnCamera(place(from), place(to), done);
+  const placed = player === null ? turned : aimAtObject(
+    turned.cameraView, player, spritePicture(state.manifest, player, pictures.azimuth),
+  );
+  const draws = [
+    { cells: from, otherCells: to, switched: 1 },
+    { cells: to, otherCells: from, switched: done },
+  ];
+  return { placed, pictures, isTurning: true, draws };
+}
+
+// Encode and submit one scene pass into the internal buffer, with the current
+// camera. isOnTop keeps the picture that is there, but not its depths. Each pass
+// is submitted by itself, because the next one rewrites the same buffers.
+function drawScene({ cells, otherCells, switched }, { pictures, isTurning, isOnTop }) {
+  state.device.queue.writeBuffer(state.scene.cameraBuffer, 0, new Float32Array([
+    ...createCamera(state.cameraView), isTurning ? 1 : 0, switched, 0, 0,
+  ]));
+  state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(cells.azimuth));
   state.device.queue.writeBuffer(state.scene.rectsBuffer, 0, tileRects(
-    state.manifest, state.tileNames, view.azimuth,
+    state.manifest, state.tileNames, cells.azimuth,
   ));
   state.device.queue.writeBuffer(state.walls.cellsBuffer, 0, wallCells(
-    state.manifest, state.wallNames, view.azimuth,
+    state.manifest, state.wallNames, cells.azimuth, otherCells.azimuth,
   ));
   state.device.queue.writeBuffer(state.sprites.cellsBuffer, 0, spriteCells(
-    state.manifest, state.spriteNames, view.azimuth,
+    state.manifest, state.spriteNames, pictures.azimuth,
   ));
-  state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
-
-  // There can be no async calls between getting the canvas texture and
-  // queueing the commands.
-  const canvasTexture = state.context.getCurrentTexture();
-  const canvasTextureView = canvasTexture.createView();
 
   const commandEncoder = state.device.createCommandEncoder();
 
@@ -994,7 +1047,7 @@ function renderFrame() {
     colorAttachments: [{
       view: state.sceneTextureView,
       clearValue: { r: 0, g: 0, b: 0, a: 1 },
-      loadOp: 'clear',
+      loadOp: isOnTop ? 'load' : 'clear',
       storeOp: 'store',
     }],
     depthStencilAttachment: {
@@ -1026,7 +1079,31 @@ function renderFrame() {
   scenePassEncoder.setBindGroup(0, state.sprites.bindGroup);
   scenePassEncoder.drawIndexed(state.scene.indexCount, state.sprites.instanceCount);
   scenePassEncoder.end();
+  state.device.queue.submit([commandEncoder.finish()]);
+}
 
+// Encode and submit exactly one frame: one or two scene passes into the internal
+// buffer, then the present pass from that buffer to the canvas.
+//
+// The camera matrix is recomputed and re-uploaded every frame rather than
+// cached. At this scale that is free, and it means edits to heading or
+// viewTarget take effect on the next frame with no invalidation step.
+function renderFrame() {
+  const { placed, pictures, isTurning, draws } = placeCurrentView();
+  state.cameraView = placed.cameraView;
+  state.cropOffset = placed.cropOffset;
+
+  draws.forEach((draw, i) => {
+    drawScene(draw, { pictures, isTurning, isOnTop: i > 0 });
+  });
+  state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
+
+  // There can be no async calls between getting the canvas texture and
+  // queueing the commands.
+  const canvasTexture = state.context.getCurrentTexture();
+  const canvasTextureView = canvasTexture.createView();
+
+  const commandEncoder = state.device.createCommandEncoder();
   const presentPassEncoder = commandEncoder.beginRenderPass({
     colorAttachments: [{
       view: canvasTextureView,
@@ -1044,16 +1121,18 @@ function renderFrame() {
   state.device.queue.submit([commandEncoder.finish()]);
 }
 
-// The most walking that one frame can do, in seconds.
+// The most walking and turning that one frame can do, in seconds.
 const MAX_FRAME_SECONDS = 0.1;
 
 // Drive renderFrame from the display's refresh. Only GPU *resources* are
-// created during init; per-frame work is walking, encoding and submission.
+// created during init; per-frame work is moving, encoding and submission.
 function startRenderLoop() {
   let last = null;
   requestAnimationFrame(function loop(now) {
-    // After a long pause, such as a hidden tab, don't walk all of it at once.
-    walkPlayer(Math.min((now - (last ?? now)) / 1000, MAX_FRAME_SECONDS));
+    // After a long pause, such as a hidden tab, don't move all of it at once.
+    const seconds = Math.min((now - (last ?? now)) / 1000, MAX_FRAME_SECONDS);
+    state.heading = advanceTurn(state.heading, seconds);
+    walkPlayer(seconds);
     last = now;
     renderFrame();
     requestAnimationFrame(loop);
@@ -1064,7 +1143,8 @@ const ARROW_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 };
 
-// Debug controls. V cycles the eight views; T cycles the floor layouts;
+// Controls. E and Q turn the view. The rest are for debugging: V jumps to the next
+// view; T cycles the floor layouts;
 // B cycles the worlds; S turns camera snapping off and on.
 // Arrows walk the player. In worlds without one they nudge the continuous view
 // target (Shift = quarter step), so the camera snaps at cell boundaries while the
@@ -1082,11 +1162,18 @@ function installViewDebugKeys() {
     const key = event.key.toLowerCase();
 
     if (key === 'v') {
-      state.viewIndex = (state.viewIndex + 1) % VIEWS.length;
-      const view = VIEWS[state.viewIndex];
+      jumpToView(neighbour(state.heading.viewIndex, 1));
+      const { viewIndex } = state.heading;
+      const view = VIEWS[viewIndex];
       console.log(
-        `[view] index=${state.viewIndex} azimuth=${view.azimuth} kind=${view.kind}`,
+        `[view] index=${viewIndex} azimuth=${view.azimuth} kind=${view.kind}`,
       );
+      return;
+    }
+
+    if (key === 'e' || key === 'q') {
+      // Holding the key down is one press.
+      if (!event.repeat) state.heading = pressTurn(state.heading, key === 'e' ? 1 : -1);
       return;
     }
 
@@ -1114,6 +1201,7 @@ function installViewDebugKeys() {
     event.preventDefault();
     state.held[ARROW_KEYS[event.key]] = true;
     if (state.worlds[state.worldIndex].player !== null) return; // walkPlayer() does the rest
+    if (state.heading.step !== 0) return; // the target waits during a turn
 
     const step = event.shiftKey ? 0.0025 : 0.01;
     let dx = 0;

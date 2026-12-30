@@ -10,7 +10,7 @@ import {
 import { viewNameForAzimuth, wallNames } from '../www/tiles.mjs';
 import {
   LEVEL_HEIGHT, WALL_FACES, WALL_HEIGHT, WALL_INSTANCE_FLOATS,
-  wallCell, wallCells, wallCellTransform, wallInstances,
+  nearestWallTexel, wallCell, wallCells, wallCellTransform, wallInstances,
 } from '../www/walls.mjs';
 
 const FACES = ['+x', '-x', '+z', '-z'];
@@ -245,4 +245,58 @@ test('visible walls wind counter-clockwise, so culling hides the others', () => 
       assert.equal(area < -1e-3, wallCell(face, view.azimuth) !== null, `${view.azimuth} ${face}`);
     }
   }
+});
+
+test('nearestWallTexel finds a filled texel in the nearest column', () => {
+  const { manifest, sheets: { walls: sheet } } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+  for (const cell of CELLS) {
+    const rect = manifest.walls.brick[cell];
+    const isFilled = (column, row) => (
+      column >= 0 && column < rect.width && row >= 0 && row < rect.height
+      && sheet.data[((rect.y + row) * sheet.width + rect.x + column) * 4 + 3] === 255
+    );
+    for (let row = -2; row < rect.height + 2; row++) {
+      for (let column = -2; column < rect.width + 2; column++) {
+        for (const [dx, dy] of [[0.01, 0.01], [0.5, 0.5], [0.99, 0.99]]) {
+          const label = `${cell} ${column + dx},${row + dy}`;
+          const found = nearestWallTexel(cell, column + dx, row + dy);
+          assert.ok(isFilled(found.x - 0.5, found.y - 0.5), label);
+          if (isFilled(column, row)) {
+            assert.deepEqual(found, { x: column + 0.5, y: row + 0.5 }, label);
+          } else {
+            assert.equal(found.x, Math.max(0, Math.min(rect.width - 1, column)) + 0.5, label);
+            // No filled texel of that column is closer.
+            const distance = Math.abs(found.y - row - 0.5);
+            for (let other = 0; other < rect.height; other++) {
+              if (isFilled(found.x - 0.5, other)) {
+                assert.ok(Math.abs(other - row) >= distance, label);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('during a turn, every wall that either view sees has a cell', () => {
+  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+  const names = wallNames(manifest);
+  VIEWS.forEach(({ azimuth }, i) => {
+    const alone = wallCells(manifest, names, azimuth);
+    assert.deepEqual(wallCells(manifest, names, azimuth, azimuth), alone);
+    for (const step of [1, 7]) {
+      const other = VIEWS[(i + step) % 8].azimuth;
+      const both = wallCells(manifest, names, azimuth, other);
+      const otherAlone = wallCells(manifest, names, other);
+      names.forEach((name, number) => FACES.forEach((face, j) => {
+        const at = (number * 4 + j) * 12;
+        const cellOf = (cells) => [...cells.subarray(at, at + 12)];
+        const expected = wallCell(face, azimuth) ? alone : otherAlone;
+        assert.deepEqual(cellOf(both), cellOf(expected), `${name} ${face} ${azimuth} ${other}`);
+        const isSeen = wallCell(face, azimuth) !== null || wallCell(face, other) !== null;
+        assert.equal(cellOf(both)[6] > 0, isSeen, `${name} ${face} ${azimuth} ${other}`);
+      }));
+    }
+  });
 });

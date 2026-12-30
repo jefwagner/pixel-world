@@ -18,8 +18,9 @@ Current state: a WebGPU proof of concept in vanilla JavaScript. It loads small
 worlds from JSON files and draws their floors, buildings and sprites exactly in
 all eight views, through a two-stage renderer (internal buffer, then an
 integer-scale nearest-neighbor blit). A hero walks around the village, with
-collisions and a camera that follows. Next is POC step 6, view transitions, then
-a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
+collisions and a camera that follows. The view turns smoothly between
+neighbouring views. Next is POC step 7, reference scenes and a public demo. A
+Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 
@@ -27,8 +28,8 @@ a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
   `www/walls.mjs`, `www/scene.mjs`, `www/world.mjs`, `www/sprites.mjs`,
-  `www/walking.mjs`, `www/snapshotPixels.mjs` are the pure modules behind it, and
-  `www/assets/basic/` the per-view spritesheets
+  `www/walking.mjs`, `www/turning.mjs`, `www/snapshotPixels.mjs` are the pure
+  modules behind it, and `www/assets/basic/` the per-view spritesheets
 - `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
