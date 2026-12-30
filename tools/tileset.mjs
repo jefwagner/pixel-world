@@ -9,7 +9,10 @@
 
 import { crc32, deflateSync } from 'node:zlib';
 
-import { COMPASS_VIEWS, WALK_FRAMES, cellTransform, orientedCellTransform } from '../www/tiles.mjs';
+import {
+  COMPASS_VIEWS, ROOF_CELLS, WALK_FRAMES, cellTransform, orientedCellTransform,
+} from '../www/tiles.mjs';
+import { roofCellTransform } from '../www/roofs.mjs';
 import { wallCellTransform } from '../www/walls.mjs';
 
 // Column order in each sheet.
@@ -21,9 +24,9 @@ const WALL_CELLS = ['front', 'left', 'right'];
 
 /**
  * Colour at a point on the surface's own square: s runs right and t runs down,
- * both in (0, 1). A tile is seen from above in the N view, and a wall from
- * outside. Never return pure
- * black: it is the background, so a black texel would look like a gap.
+ * both in (0, 1). A tile is seen from above in the N view, a wall from outside,
+ * and a roof from its low side. Never return pure black: it is the background, so
+ * a black texel would look like a gap.
  *
  * @typedef {(s: number, t: number) => [number, number, number]} Pattern
  */
@@ -129,6 +132,26 @@ export const WALL_PATTERNS = {
 
   orientation: orientationPattern(3 / 12),
 };
+
+const SLATE = {
+  gap: [38, 44, 54],
+  dark: [68, 78, 91],
+  mid: [98, 108, 121],
+  light: [128, 138, 150],
+};
+
+// Four staggered courses of three shingles, with a dark line below each course
+// and between shingles. A few shingles are lighter.
+function slate(s, t) {
+  const course = Math.floor(t * 4);
+  const along = (s * 3 + (course % 2) / 2) % 3; // in shingles
+  const shingle = Math.floor(along);
+  if (t * 4 - course > 0.72 || along - shingle < 0.2) return SLATE.gap;
+  return { 0: SLATE.light, 3: SLATE.mid }[(shingle * 7 + course * 5) % 6] ?? SLATE.dark;
+}
+
+/** @type {Record<string, Pattern>} */
+export const ROOF_PATTERNS = { slate };
 
 /**
  * Colour of one texel, or null where the sprite is transparent. facing is in
@@ -328,23 +351,26 @@ function invert(m, x, y) {
 }
 
 /**
- * The sheets and the version 4 manifest, one row per tile, wall or sprite in
+ * The sheets and the version 5 manifest, one row per tile, wall, roof or sprite in
  * name order.
  *
  * @param {string} name  file stem, e.g. 'basic'
  * @param {Record<string, Pattern>} patterns
  * @param {Record<string, Pattern>} wallPatterns
  * @param {Record<string, SpriteArt>} [sprites]  no sheet is made if empty
+ * @param {Record<string, Pattern>} [roofPatterns]  the same
  * @returns {{manifest: object,
- *            sheets: {cardinal: Image, diagonal: Image, walls: Image, sprites?: Image}}}
+ *            sheets: {cardinal: Image, diagonal: Image, walls: Image, roofs?: Image,
+ *                     sprites?: Image}}}
  */
-export function buildTileset(name, patterns, wallPatterns, sprites = {}) {
+export function buildTileset(name, patterns, wallPatterns, sprites = {}, roofPatterns = {}) {
   const tileNames = Object.keys(patterns).sort();
   const manifest = {
-    version: 4,
+    version: 5,
     spritesheets: [],
     tiles: Object.fromEntries(tileNames.map((tileName) => [tileName, {}])),
     walls: {},
+    roofs: {},
     sprites: {},
   };
   const sheets = {};
@@ -389,9 +415,41 @@ export function buildTileset(name, patterns, wallPatterns, sprites = {}) {
     });
   });
 
+  addRoofs(roofPatterns, manifest, addSheet);
   addSprites(sprites, manifest, addSheet);
 
   return { manifest, sheets };
+}
+
+// Add the roof sheet: one row per roof, with its five cells. Texels beside the
+// slope take the nearest colour on it, so a sample that falls just outside during
+// a turn isn't empty.
+function addRoofs(roofPatterns, manifest, addSheet) {
+  const names = Object.keys(roofPatterns).sort();
+  if (names.length === 0) return;
+
+  const transforms = ROOF_CELLS.map((cell) => roofCellTransform(cell));
+  const rowHeight = Math.max(...transforms.map(({ height }) => height));
+  const image = addSheet(
+    'roofs',
+    transforms.reduce((total, { width }) => total + width, 0),
+    rowHeight * names.length,
+  );
+  const inside = (v) => Math.max(0.001, Math.min(0.999, v));
+  names.forEach((name, row) => {
+    manifest.roofs[name] = {};
+    let left = 0;
+    ROOF_CELLS.forEach((cell, i) => {
+      const { width, height } = transforms[i];
+      const rect = { sheet: 'roofs', x: left, y: row * rowHeight, width, height };
+      manifest.roofs[name][cell] = rect;
+      drawTexels(image, rect, (x, y) => {
+        const [s, t] = invert(transforms[i], x, y);
+        return roofPatterns[name](inside(s), inside(t));
+      });
+      left += width;
+    });
+  });
 }
 
 // Add the sprite sheet: one row per sprite, with its pictures from left to right.

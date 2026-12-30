@@ -15,6 +15,7 @@ import {
   viewUvOrientation,
   orientedCellTransform,
   nearestFloorTexel,
+  roofNames,
   sceneParams,
   spriteNames,
   wallNames,
@@ -28,12 +29,13 @@ const realManifest = () => JSON.parse(
 
 // A minimal but structurally complete manifest, cloned per test.
 const makeFixture = () => ({
-  version: 4,
+  version: 5,
   spritesheets: [
     { name: "cardinal", file: "cardinal.png", width: 56, height: 112 },
     { name: "diagonal", file: "diagonal.png", width: 80, height: 144 },
     { name: "walls", file: "walls.png", width: 34, height: 16 },
     { name: "sprites", file: "sprites.png", width: 112, height: 40 },
+    { name: "roofs", file: "roofs.png", width: 82, height: 21 },
   ],
   tiles: {
     tile_01: {
@@ -52,6 +54,15 @@ const makeFixture = () => ({
       front: { sheet: "walls", x: 0,  y: 0, width: 14, height: 12 },
       left:  { sheet: "walls", x: 14, y: 0, width: 10, height: 16 },
       right: { sheet: "walls", x: 24, y: 0, width: 10, height: 16 },
+    },
+  },
+  roofs: {
+    roof_01: {
+      up:      { sheet: "roofs", x: 0,  y: 0, width: 14, height: 19 },
+      left:    { sheet: "roofs", x: 14, y: 0, width: 14, height: 19 },
+      right:   { sheet: "roofs", x: 28, y: 0, width: 14, height: 19 },
+      upLeft:  { sheet: "roofs", x: 42, y: 0, width: 20, height: 21 },
+      upRight: { sheet: "roofs", x: 62, y: 0, width: 20, height: 21 },
     },
   },
   sprites: {
@@ -131,7 +142,8 @@ test("the tile manifest validates", () => {
 
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
-    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["sprites", 112, 150]],
+    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["roofs", 82, 21],
+      ["sprites", 112, 150]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
@@ -153,7 +165,7 @@ test("validateManifest rejects a missing or unsupported version", () => {
   delete missing.version;
   assert.throws(() => validateManifest(missing), /version/);
 
-  for (const version of [1, 2, 3]) {
+  for (const version of [1, 2, 3, 4]) {
     const unsupported = makeFixture();
     unsupported.version = version;
     assert.throws(() => validateManifest(unsupported), /version/);
@@ -240,6 +252,29 @@ test("validateManifest rejects bad sprites", () => {
   rejects((s) => { s.walker.pictures.E.width = 13; }, /sprite walker has pictures of different sizes/);
   rejects((s) => { s.shrub.pictures.any.sheet = "nope"; }, /sprite shrub\/any references unknown spritesheet/);
   rejects((s) => { s.shrub.pictures.any.y = 30; }, /sprite shrub\/any is outside sheet/);
+});
+
+test("validateManifest checks the roofs", () => {
+  const change = (edit) => {
+    const manifest = makeFixture();
+    edit(manifest);
+    return () => validateManifest(manifest);
+  };
+  assert.doesNotThrow(change(() => {}));
+  assert.doesNotThrow(change((m) => { m.roofs = {}; }));
+  assert.deepEqual(roofNames(makeFixture()), ["roof_01"]);
+  assert.deepEqual(roofNames({ roofs: { b: {}, a: {} } }), ["a", "b"]);
+
+  assert.throws(change((m) => { delete m.roofs; }), /manifest.roofs must be an object/);
+  assert.throws(change((m) => { m.roofs.roof_01 = null; }), /roof roof_01 is missing up/);
+  for (const cell of ["up", "left", "right", "upLeft", "upRight"]) {
+    assert.throws(
+      change((m) => { delete m.roofs.roof_01[cell]; }), new RegExp(`roof roof_01 is missing ${cell}`),
+    );
+  }
+  assert.throws(
+    change((m) => { m.roofs.roof_01.upRight.x = 63; }), /roof roof_01\/upRight is outside sheet/,
+  );
 });
 
 test("validateManifest checks a sprite's radius and fields", () => {

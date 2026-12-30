@@ -48,6 +48,9 @@ and drawn exactly in all eight views.
   second press during a turn carries on through the view between without
   stopping. Both ends are exactly the still views. The hero waits meanwhile, and
   stays on its screen pixel.
+- **Sloped roofs (stretch goal).** A building can have slopes that rise one level
+  across a tile, with gables at the sides. They have their own instanced draw and
+  a slate texture. Gables are half walls, drawn as one triangle each.
 
 Later steps rely on these facts:
 
@@ -71,6 +74,10 @@ Later steps rely on these facts:
   building's storey is two levels, 24 px. That suits characters about 1 tile
   wide and 1.5 tall. A wall V pixels tall is `V / (14·cos 30°)` world units in
   every view, and walls keep the same snap as floors.
+- **Roof pitch.** A slope that rises 12 px per tile, 45°, covers the same pixels on
+  every tile in all eight views. Most other pitches don't. A slope that faces away
+  is hidden, so a roof texture has five cells. Their corners are filled in, so
+  nothing in them is empty during a turn.
 - **Depth runs backwards.** In our camera matrix nearer means a *larger* depth,
   so the depth buffer clears to 0 and keeps the greater value.
 - **Upright sprites.** One pixel of a sprite's height is one pixel of a wall's, so
@@ -118,8 +125,8 @@ a step, and record new ones when a step changes the picture on purpose.
 
 ## The POC
 
-Only horizontal and vertical surfaces are required. Walking and view transitions
-are both required.
+Only horizontal and vertical surfaces are required; sloped roofs were a stretch
+goal. Walking and view transitions are both required.
 
 ### POC step 1: instanced floor grid (built 2026-12-29)
 
@@ -154,9 +161,11 @@ See "Built so far".
   `~/wiki/kb/` are a starting point.
 - A release from `dev` to `main`.
 
-### Stretch: sloped roofs
+### Stretch: sloped roofs (built 2026-12-30)
 
-With no promise of texel-perfect sampling.
+See "Built so far". They turned out to be texel-perfect. Still open: roofs that
+meet in an L or slope on all four sides, which need triangular roof pieces,
+overhanging eaves, and other pitches.
 
 ---
 

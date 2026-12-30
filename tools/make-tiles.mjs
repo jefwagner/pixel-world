@@ -5,13 +5,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import {
-  PATTERNS, SPRITES, WALL_PATTERNS, buildTileset, encodePng,
+  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset, encodePng,
 } from './tileset.mjs';
 
 const NAME = 'basic';
 const outDir = new URL(`../www/assets/${NAME}/`, import.meta.url);
 
-const { manifest, sheets } = buildTileset(NAME, PATTERNS, WALL_PATTERNS, SPRITES);
+const { manifest, sheets } = buildTileset(
+  NAME, PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS,
+);
 
 mkdirSync(outDir, { recursive: true });
 for (const { name, file } of manifest.spritesheets) {
@@ -23,6 +25,7 @@ writeFileSync(
 );
 console.log(
   `wrote ${Object.keys(manifest.tiles).length} tiles, ` +
-  `${Object.keys(manifest.walls).length} walls and ` +
+  `${Object.keys(manifest.walls).length} walls, ` +
+  `${Object.keys(manifest.roofs).length} roofs and ` +
   `${Object.keys(manifest.sprites).length} sprites to ${outDir.pathname}`,
 );

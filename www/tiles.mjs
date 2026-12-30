@@ -16,6 +16,7 @@ export const WALK_FRAMES = 4;
 
 // The cells of a wall; wallCell() in walls.mjs picks one for a view.
 const WALL_CELLS = Object.freeze(['front', 'left', 'right']);
+export const ROOF_CELLS = Object.freeze(['up', 'left', 'right', 'upLeft', 'upRight']);
 
 const DEGREES_PER_VIEW = 45;
 const FULL_TURN = 360;
@@ -124,7 +125,7 @@ export function validateManifest(manifest) {
     throw new Error('manifest must be an object');
   }
 
-  if (manifest.version !== 4) {
+  if (manifest.version !== 5) {
     throw new Error(`unsupported manifest version: ${manifest.version}`);
   }
 
@@ -188,6 +189,15 @@ export function validateManifest(manifest) {
   }
 
   // May be empty too.
+  if (!isObject(manifest.roofs)) throw new Error('manifest.roofs must be an object');
+  for (const [roofName, roof] of Object.entries(manifest.roofs)) {
+    for (const cell of ROOF_CELLS) {
+      if (!roof?.[cell]) throw new Error(`roof ${roofName} is missing ${cell}`);
+      validateCell(roof[cell], `roof ${roofName}/${cell}`, sheets);
+    }
+  }
+
+  // And so may this.
   if (!isObject(manifest.sprites)) throw new Error('manifest.sprites must be an object');
   for (const [spriteName, sprite] of Object.entries(manifest.sprites)) {
     validateSprite(sprite, `sprite ${spriteName}`, sheets);
@@ -297,6 +307,16 @@ export function tileNames(manifest) {
  */
 export function wallNames(manifest) {
   return Object.keys(manifest.walls).sort();
+}
+
+/**
+ * Roof names in the same kind of order as wallNames().
+ *
+ * @param {object} manifest
+ * @returns {string[]}
+ */
+export function roofNames(manifest) {
+  return Object.keys(manifest.roofs).sort();
 }
 
 /**

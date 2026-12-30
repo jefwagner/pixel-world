@@ -7,6 +7,7 @@
 //   tiles.mjs          - manifest, view-cell and UV-transform helpers (no GPU)
 //   floor.mjs          - floor layouts and instances (no GPU)
 //   walls.mjs          - wall geometry, cells and instances (no GPU)
+//   roofs.mjs          - the same for sloped roofs (no GPU)
 //   scene.mjs          - a world's surfaces and predicted frame (no GPU)
 //   world.mjs          - reads and checks world files (no GPU)
 //   sprites.mjs        - sprite pictures, positions and instances (no GPU)
@@ -49,6 +50,7 @@ import {
   validateManifest,
   spriteNames,
   viewNameForAzimuth,
+  roofNames,
   wallNames,
 } from './tiles.mjs';
 
@@ -66,6 +68,7 @@ import {
   wallInstances,
 } from './walls.mjs';
 
+import { roofCells, roofInstances } from './roofs.mjs';
 import { composeScene, sceneSurfaces } from './scene.mjs';
 import {
   CELLS_PER_SPRITE,
@@ -109,12 +112,14 @@ const state = {
   depthTextureView: null,
   scene: null,
   walls: null,
+  roofs: null,
   sprites: null,
   present: null,
   manifest: null,
   sheets: null, // the sheets' pixels, for composeScene()
   tileNames: null,
   wallNames: null,
+  roofNames: null,
   spriteNames: null,
 
   // The world shown, the floor it stands on, and the surfaces they make.
@@ -389,7 +394,7 @@ async function loadWorlds() {
 // @returns {Promise<{worlds: import('./world.mjs').World[],
 //                    manifest: object, cardinalBitmap: ImageBitmap,
 //                    diagonalBitmap: ImageBitmap, wallsBitmap: ImageBitmap,
-//                    spritesBitmap: ImageBitmap,
+//                    roofsBitmap: ImageBitmap, spritesBitmap: ImageBitmap,
 //                    shaderModule: GPUShaderModule}>}
 async function createAssets(device) {
   console.log("Loading worlds and tile manifest");
@@ -406,10 +411,13 @@ async function createAssets(device) {
   };
 
   console.log("Loading spritesheets");
-  const [cardinalBitmap, diagonalBitmap, wallsBitmap, spritesBitmap] = await Promise.all([
+  const [
+    cardinalBitmap, diagonalBitmap, wallsBitmap, roofsBitmap, spritesBitmap,
+  ] = await Promise.all([
     loadSheet('cardinal'),
     loadSheet('diagonal'),
     loadSheet('walls'),
+    loadSheet('roofs'),
     loadSheet('sprites'),
   ]);
 
@@ -420,7 +428,8 @@ async function createAssets(device) {
   console.log("...shader compiled successfully");
 
   return {
-    worlds, manifest, cardinalBitmap, diagonalBitmap, wallsBitmap, spritesBitmap, shaderModule,
+    worlds, manifest, shaderModule,
+    cardinalBitmap, diagonalBitmap, wallsBitmap, roofsBitmap, spritesBitmap,
   };
 }
 
@@ -501,6 +510,8 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   const indices = new Uint16Array([
     0, 1, 2, // first triangle with ccw orientation
     0, 2, 3, // second triangle with ccw orientation
+    0, 1, 3, // a gable that is tall on the left: a wall without its upper right
+    0, 1, 2, // tall on the right
   ]);
 
   console.log("Copying vertex/index data to GPU buffers");
@@ -649,7 +660,8 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   return {
     vertexBuffer,
     indexBuffer,
-    indexCount: indices.length,
+    indexCount: 6, // of a whole quad
+    gableIndices: { left: 6, right: 9 }, // where each one's three indices start
     instanceBuffer,
     instanceCount: 0, // set by setWorld()
     cameraBuffer,
@@ -661,18 +673,19 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   };
 }
 
-// Buffers, texture, bind group and pipeline for the walls, which are a second
-// instanced draw in the scene pass.
+// Buffers, texture, bind group and pipeline for the walls or the sloped roofs.
+// Each is an instanced draw in the scene pass, and they share a data layout.
 //
 // @param {GPUDevice} device
-// @param {{wallsBitmap: ImageBitmap, shaderModule: GPUShaderModule}} assets
+// @param {{bitmap: ImageBitmap, shaderModule: GPUShaderModule,
+//          vertexEntry: string, fragmentEntry: string}} source
 // @param {string} format
-// @param {object} scene      shares its camera, sampler and index buffer
-// @param {number} wallCount  number of wall types
-// @param {number} maxWalls   most walls in any scene
-// @returns {object} wall resources consumed by renderFrame
-function createWallResources(device, assets, format, scene, wallCount, maxWalls) {
-  const { wallsBitmap, shaderModule } = assets;
+// @param {object} scene         shares its camera, sampler and index buffer
+// @param {number} typeCount     number of wall or roof types
+// @param {number} maxInstances  most of them in any scene
+// @returns {object} resources consumed by renderFrame
+function createSurfaceResources(device, source, format, scene, typeCount, maxInstances) {
+  const { bitmap, shaderModule, vertexEntry, fragmentEntry } = source;
 
   // s, t, height below the top edge. In the same order as the floor quad's
   // corners, so the index buffer is shared: lower left, lower right, upper
@@ -691,12 +704,12 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
 
   // Filled by setWorld(), whatever the view.
   const instanceBuffer = device.createBuffer({
-    size: maxWalls * WALL_INSTANCE_FLOATS * 4,
+    size: maxInstances * WALL_INSTANCE_FLOATS * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   // Rewritten every frame for the current view.
   const cellsBuffer = device.createBuffer({
-    size: wallCount * 4 * 12 * 4, // four faces of 12 floats per wall
+    size: typeCount * 4 * 12 * 4, // four directions of 12 floats per type
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
 
@@ -721,7 +734,7 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
     entries: [
       { binding: 0, resource: { buffer: scene.cameraBuffer } },
       { binding: 1, resource: scene.sampler },
-      { binding: 2, resource: createImageTexture(device, wallsBitmap).createView() },
+      { binding: 2, resource: createImageTexture(device, bitmap).createView() },
       { binding: 3, resource: { buffer: cellsBuffer } },
     ],
   });
@@ -730,7 +743,7 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
     layout: device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] }),
     vertex: {
       module: shaderModule,
-      entryPoint: 'vs_wall',
+      entryPoint: vertexEntry,
       buffers: [{
         arrayStride: 3 * 4,
         attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }],
@@ -746,11 +759,11 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
     },
     fragment: {
       module: shaderModule,
-      entryPoint: 'fs_wall',
+      entryPoint: fragmentEntry,
       targets: [{ format }],
     },
     depthStencil: DEPTH_STATE,
-    // Culling hides the walls that face away from the camera.
+    // Culling hides the ones that face away from the camera.
     primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode: 'back' },
   });
 
@@ -764,8 +777,8 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
   };
 }
 
-// Buffers, texture, bind group and pipeline for the sprites, which are a third
-// instanced draw in the scene pass.
+// Buffers, texture, bind group and pipeline for the sprites, which are the
+// last instanced draw in the scene pass.
 //
 // @param {GPUDevice} device
 // @param {{spritesBitmap: ImageBitmap, shaderModule: GPUShaderModule}} assets
@@ -950,14 +963,21 @@ function setWorld(worldIndex, layoutIndex) {
   state.worldIndex = worldIndex;
   state.layoutIndex = layoutIndex;
   state.surfaces = sceneSurfaces(
-    world.blocks, state.layouts[layoutIndex], state.tileNames,
+    world.blocks, state.layouts[layoutIndex], state.tileNames, world.slopes,
   );
-  const { floors, walls } = state.surfaces;
+  const { floors, walls, slopes, gables } = state.surfaces;
+  // The gables follow the walls in their buffer, by which side is tall.
+  const [left, right] = ['left', 'right'].map((side) => gables.filter(({ tall }) => tall === side));
   const { queue } = state.device;
   queue.writeBuffer(state.scene.instanceBuffer, 0, floorInstances(floors));
-  queue.writeBuffer(state.walls.instanceBuffer, 0, wallInstances(walls, state.wallNames));
+  queue.writeBuffer(state.walls.instanceBuffer, 0, wallInstances(
+    [...walls, ...left, ...right], state.wallNames,
+  ));
+  queue.writeBuffer(state.roofs.instanceBuffer, 0, roofInstances(slopes, state.roofNames));
   state.scene.instanceCount = floors.length;
   state.walls.instanceCount = walls.length;
+  state.walls.gableCounts = { left: left.length, right: right.length };
+  state.roofs.instanceCount = slopes.length;
 
   uploadObjects(world);
 }
@@ -1037,6 +1057,9 @@ function drawScene({ cells, otherCells, switched }, { pictures, isTurning, isOnT
   state.device.queue.writeBuffer(state.walls.cellsBuffer, 0, wallCells(
     state.manifest, state.wallNames, cells.azimuth, otherCells.azimuth,
   ));
+  state.device.queue.writeBuffer(state.roofs.cellsBuffer, 0, roofCells(
+    state.manifest, state.roofNames, cells.azimuth, otherCells.azimuth,
+  ));
   state.device.queue.writeBuffer(state.sprites.cellsBuffer, 0, spriteCells(
     state.manifest, state.spriteNames, pictures.azimuth,
   ));
@@ -1071,6 +1094,21 @@ function drawScene({ cells, otherCells, switched }, { pictures, isTurning, isOnT
   scenePassEncoder.setPipeline(state.walls.pipeline);
   scenePassEncoder.setBindGroup(0, state.walls.bindGroup);
   scenePassEncoder.drawIndexed(state.scene.indexCount, state.walls.instanceCount);
+
+  // The gables are half walls, one triangle each, further on in the same buffer.
+  const { instanceCount, gableCounts } = state.walls;
+  const { gableIndices } = state.scene;
+  scenePassEncoder.drawIndexed(3, gableCounts.left, gableIndices.left, 0, instanceCount);
+  scenePassEncoder.drawIndexed(
+    3, gableCounts.right, gableIndices.right, 0, instanceCount + gableCounts.left,
+  );
+
+  // The slopes share the index buffer too.
+  scenePassEncoder.setVertexBuffer(0, state.roofs.vertexBuffer);
+  scenePassEncoder.setVertexBuffer(1, state.roofs.instanceBuffer);
+  scenePassEncoder.setPipeline(state.roofs.pipeline);
+  scenePassEncoder.setBindGroup(0, state.roofs.bindGroup);
+  scenePassEncoder.drawIndexed(state.scene.indexCount, state.roofs.instanceCount);
 
   // So do the sprites. The depth test puts them in order.
   scenePassEncoder.setVertexBuffer(0, state.sprites.vertexBuffer);
@@ -1245,10 +1283,12 @@ async function init() {
     cardinal: readPixels(assets.cardinalBitmap),
     diagonal: readPixels(assets.diagonalBitmap),
     walls: readPixels(assets.wallsBitmap),
+    roofs: readPixels(assets.roofsBitmap),
     sprites: readPixels(assets.spritesBitmap),
   };
   state.tileNames = tileNames(state.manifest);
   state.wallNames = wallNames(state.manifest);
+  state.roofNames = roofNames(state.manifest);
   state.spriteNames = spriteNames(state.manifest);
   state.worlds = assets.worlds;
 
@@ -1265,15 +1305,24 @@ async function init() {
   // one instance rather than creating two identical ones.
   // The instance buffers are sized for the largest world.
   const everyWorld = state.worlds.map((world) => (
-    sceneSurfaces(world.blocks, world, state.tileNames)
+    sceneSurfaces(world.blocks, world, state.tileNames, world.slopes)
   ));
   state.scene = createSceneResources(
     state.device, assets, state.format, state.tileNames.length,
     Math.max(...everyWorld.map(({ floors }) => floors.length)),
   );
-  state.walls = createWallResources(
-    state.device, assets, state.format, state.scene, state.wallNames.length,
-    Math.max(...everyWorld.map(({ walls }) => walls.length)),
+  const { shaderModule, wallsBitmap, roofsBitmap } = assets;
+  state.walls = createSurfaceResources(
+    state.device,
+    { bitmap: wallsBitmap, shaderModule, vertexEntry: 'vs_wall', fragmentEntry: 'fs_wall' },
+    state.format, state.scene, state.wallNames.length,
+    Math.max(...everyWorld.map(({ walls, gables }) => walls.length + gables.length)),
+  );
+  state.roofs = createSurfaceResources(
+    state.device,
+    { bitmap: roofsBitmap, shaderModule, vertexEntry: 'vs_roof', fragmentEntry: 'fs_roof' },
+    state.format, state.scene, state.roofNames.length,
+    Math.max(...everyWorld.map(({ slopes }) => slopes.length)),
   );
   state.sprites = createSpriteResources(
     state.device, assets, state.format, state.scene, state.spriteNames.length,

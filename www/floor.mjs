@@ -105,14 +105,17 @@ export function cellOrigin(cameraView, rect, x, z, level = 0) {
  * @param {Image} frame
  * @param {number} left  whole pixels
  * @param {number} top
+ * @param {(column: number, row: number) => boolean} [isIncluded]  which of the
+ *   cell's texels to copy; all of them by default
  */
-export function copyCell(sheet, rect, frame, left, top) {
+export function copyCell(sheet, rect, frame, left, top, isIncluded = () => true) {
   for (let y = 0; y < rect.height; y++) {
     for (let x = 0; x < rect.width; x++) {
       const frameX = left + x;
       const frameY = top + y;
       if (frameX < 0 || frameY < 0 || frameX >= frame.width || frameY >= frame.height) continue;
 
+      if (!isIncluded(x, y)) continue;
       const from = ((rect.y + y) * sheet.width + rect.x + x) * 4;
       if (sheet.data[from + 3] === 0) continue;
       frame.data.set(

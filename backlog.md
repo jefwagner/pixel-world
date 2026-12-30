@@ -35,3 +35,7 @@ See `AGENTS.md` for the two-file planning model.
   both in the browser. Other options: draw the hero at screen resolution, off the
   art pixel grid; let the camera ease or lag behind; or pick a walking speed that
   scrolls evenly from frame to frame.
+- Draw more roof shapes. Roofs that meet in an L or slope on all four sides need
+  triangular roof pieces. Overhanging eaves need a rule for surfaces that stick
+  out over a tile's edge. Of the other pitches tried, rises of 4 and 8 px per tile
+  also repeat exactly, but take three tiles to line up with whole wall levels.
