@@ -26,7 +26,7 @@ Decided with jef while planning:
   - `notes/reference-scenes.md` explains the format and the hash well enough to use
     them without reading the JavaScript.
 
-- [ ] **2. Make the demo page fit for visitors.**
+- [x] **2. Make the demo page fit for visitors.**
   - It opens on the village. A short line under the picture explains the keys:
     arrows to walk, `Q` and `E` to turn.
   - The picture uses the largest whole-number scale that fits the browser window.

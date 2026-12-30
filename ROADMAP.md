@@ -63,7 +63,7 @@ Later steps rely on these facts:
 - **Unsnapped seams.** A flat floor never has gaps, because neighbouring tiles
   share exact edges. In diagonal views an unsnapped camera instead samples
   outside the cells, which puts wrong or empty pixels along the seams. Cardinal
-  views stay correct. Press `S` in the demo to see it.
+  views stay correct. Press `G` in the demo to see it.
 - **Wall cells.** With `s` left to right as seen from outside and `t` down, a
   wall V pixels tall maps to its cell like this. Cardinal, 14 × V: `x = 14·s`,
   `y = V·t`. Diagonal, 10 × (V + 4): `x = 10·s`, and `y = V·t + 5·s − 0.5` for
@@ -108,10 +108,10 @@ Later steps rely on these facts:
   smoothstep and settles on a crossfade. Here azimuth turns smoothly, the turn
   speeds up and brakes, and the pixels dither.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
-  window of it is shown at 4×. The window slides while the tiles stay put. It
-  can move by single screen pixels, a quarter of a buffer pixel, and stay
-  sharp: every buffer pixel is still 4 screen pixels wide, except where the
-  window's edge cuts one off.
+  window of it is shown at the largest whole-number scale that fits. The window
+  slides while the tiles stay put. It can move by single screen pixels, a quarter
+  of a buffer pixel at 4×, and stay sharp: every buffer pixel still covers the
+  same number of screen pixels, except where the window's edge cuts one off.
 - **The UV orientation map.** The quad's UVs turn with the camera, but the cells
   are already turned, so each view first reorients its UVs
   (`viewUvOrientation()` in `www/tiles.mjs`). The UV square is mirrored as seen

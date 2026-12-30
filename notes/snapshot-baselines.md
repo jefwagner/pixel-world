@@ -5,7 +5,7 @@ commit as any change that is meant to alter the picture.
 
 All are for the worlds in `www/worlds/` on their own floor, with the camera at
 their centre and no arrow keys pressed. The demo starts on
-the building in view NE. `V` steps to the next view and `B` to the next world.
+the village in view NE. `V` steps to the next view and `B` to the next world.
 `tests/scene.test.mjs` holds the full-buffer hashes too, so change both.
 
 ## Building (2026-12-29)
@@ -17,7 +17,7 @@ files, and the startup hashes match.
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
 | N | `51875025` | `c539c565` |
-| NE (startup) | `d33607f3` | `987293f3` |
+| NE | `d33607f3` | `987293f3` |
 | E | `d7b64645` | `375a19c5` |
 | SE | `5b130bca` | `ec91604a` |
 | S | `2149507d` | `48bf61bd` |
@@ -27,7 +27,7 @@ files, and the startup hashes match.
 
 To check everything, reload the page and run this in the console. It compares
 every pixel in all 192 combinations of world, floor and view, then prints the
-hashes in the table, starting with NE:
+village's hashes, starting with NE. Press `B` first for another world's:
 
 ```js
 await verifyAllScenes();
@@ -49,7 +49,7 @@ hashes hold until the player walks; reload to put it back.
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
 | N | `db978f7f` | `73838cb7` |
-| NE | `1e3d444d` | `cef0e28d` |
+| NE (startup) | `1e3d444d` | `cef0e28d` |
 | E | `e7a0204b` | `340b7491` |
 | SE | `ee3abf68` | `cf2e88da` |
 | S | `20ed416b` | `99546513` |
@@ -90,7 +90,7 @@ added. The scene `floor` should still give the same hashes.
 
 ## With snapping off
 
-`S` turns camera snapping off. On the bare floor with the random mix,
+`G` turns camera snapping off. On the bare floor with the random mix,
 `verifyScene()` then passes in N, E, S and W and fails in the diagonal views.
 **Recorded by jef in the browser, 2026-12-29:** NE 1656, SE 1708, SW 1667 and NW
 1638 differing pixels, the first at (89, 35) each time. With snapping back on,

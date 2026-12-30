@@ -28,7 +28,7 @@ Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 - `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
   implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
   `www/walls.mjs`, `www/roofs.mjs`, `www/scene.mjs`, `www/world.mjs`, `www/sprites.mjs`,
-  `www/walking.mjs`, `www/turning.mjs`, `www/snapshotPixels.mjs` are the pure
+  `www/walking.mjs`, `www/turning.mjs`, `www/snapshotPixels.mjs`, `www/page.mjs` are the pure
   modules behind it, and `www/assets/basic/` the per-view spritesheets
 - `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
