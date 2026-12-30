@@ -14,3 +14,20 @@ node_modules/
 # local secrets — PATs live at ~/.config/jef/<repo>-pat, outside the repo.
 # This is a backstop, not the mechanism.
 *.pat
+
+# marimo editor session caches
+__marimo__/
+
+# Python: the venv postCreate's setup-python.sh builds (python-notebook
+# extra), and bytecode caches
+.venv/
+__pycache__/
+*.py[cod]
+# setup-python.sh creates these at the root when no pyproject.toml exists
+# (a fresh checkout). pixel-world has no Python of its own; remove these two
+# lines if it ever does.
+/pyproject.toml
+/uv.lock
+
+# pi session logs (PI_CODING_AGENT_SESSION_DIR)
+.pi-sessions/

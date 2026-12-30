@@ -1,0 +1,11 @@
+# Pin pi's startup model rather than leaving it to pi's "Automatic"
+# default, so the model a fresh container starts on is part of the
+# environment definition, not an accident of catalog order. /model still
+# changes it per session. pi has no env var for this; settings.json is the
+# only knob, and agent-base does not set it.
+RUN mkdir -p /home/vscode/.pi/agent \
+    && printf '%s\n' '{' \
+         '  "defaultProvider": "openrouter",' \
+         '  "defaultModel": "deepseek/deepseek-v4.1-flash-1017"' \
+         '}' > /home/vscode/.pi/agent/settings.json \
+    && chown -R vscode:vscode /home/vscode/.pi

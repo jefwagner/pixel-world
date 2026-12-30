@@ -14,23 +14,47 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU learning implementation — a two-stage renderer
-(internal buffer + integer-scale nearest-neighbor blit) rendering pixel-art
-tiles at a diagonal view, built up through the roadmap (see `roadmap.md`).
+Current state: the WebGPU proof of concept in vanilla JavaScript is built, but
+not released yet. It loads small worlds from JSON files and draws their floors,
+buildings, sloped roofs and sprites exactly in all eight views, through a
+two-stage renderer (internal buffer, then an integer-scale nearest-neighbor
+blit). A hero walks around the village, with collisions and a camera that
+follows. The view turns smoothly between neighbouring views. Next is the release
+from `dev` to `main`, which publishes the demo on GitHub Pages. Then comes a
+Rust/wgpu port, checked against the pictures and hashes in `references/`. See
+`ROADMAP.md`.
 
 ## System layout
 
-- `demo.js`, `shader.wgsl`, `index.html` — the WebGPU renderer implementation
-- `roadmap.md` — the learning-session roadmap (steps, current state)
+- `www/` — the document root: the only directory that is ever served
+- `www/index.html`, `www/demo.js`, `www/shader.wgsl` — the WebGPU renderer
+  implementation; `www/tiles.mjs`, `www/projection.mjs`, `www/floor.mjs`,
+  `www/walls.mjs`, `www/roofs.mjs`, `www/scene.mjs`, `www/world.mjs`, `www/sprites.mjs`,
+  `www/walking.mjs`, `www/turning.mjs`, `www/snapshotPixels.mjs`, `www/page.mjs` are the pure
+  modules behind it, and `www/assets/basic/` the per-view spritesheets
+- `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
+- `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
+  `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
+- `tools/make-pictures.mjs` — writes the write-up's pictures to `notes/pictures/`.
+  After a deliberate change to the picture, re-run it and `make-references.mjs`
+- `references/` — pictures and hashes of five scenes, written by
+  `tools/make-references.mjs`; `notes/reference-scenes.md` explains them
+- `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
+  with `node --test tests/*.test.mjs`
+- **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
+  (which reads the PAT) live under it; serving the root puts them on the
+  network. The only local fallback is `python3 -m http.server --directory www`.
+- `ROADMAP.md` — the plan: what is built, the POC steps, then the Rust MVP
 - `README.md` — human-facing: how to run it, git workflow, agent credentials, containment
-- `git-askpass.sh` — supplies the repo-scoped PAT to git (see Containment)
-- `.devcontainer/` — the containment boundary; read its Dockerfile comment
-  before changing any mount
-- `notes/wiki-proposals/` — dated proposals for `~/wiki/` updates, awaiting human
-  promotion; see the Wiki section
+- `agentkit.toml` — the container's definition: profile, agents, extras
+- `.devcontainer/` — the containment boundary, **generated from
+  `agentkit.toml` by `agentkit render`; never hand-edited**. Change the toml
+  (or `.devcontainer/Dockerfile.local`, for a repo-specific image step) and
+  re-render. Its `git-askpass.sh` supplies the repo-scoped PAT to git (see
+  Containment); its `devcontainer.json` explains each mount
 - `notes/` — working scratch: brainstorms, plans, drafts. Volatile; freely
-  edited during work. Ingested into `~/wiki/` only via the ingestion procedure
-  when settled — see `~/wiki/AGENTS.md`.
+  edited during work. Lasting knowledge stays here; the orchestrator reads
+  it through its snapshot and carries it into the wiki catalog.
 
 ## Modes of work
 
@@ -50,9 +74,10 @@ in pair, a task in tdd, a whole feature or goal in unsupervised. Stepping up is
 jef's call, not mine — if a task needs many writes, say so and suggest `tdd`
 rather than quietly widening the loop.
 
-This is a passion project, so the wiki *is* updated with committed work. Work
-happens inside the devcontainer, where the containment below is enforced by the
-environment rather than by good intentions — see **Containment**.
+Lasting knowledge goes in `notes/`; the orchestrator carries it into the
+wiki catalog (see the Wiki section). Work happens inside the devcontainer,
+where the containment below is enforced by the environment rather than by
+good intentions — see **Containment**.
 
 ### Pair mode (default)
 
@@ -64,11 +89,13 @@ without checking in between steps.
 
 Freely, without asking:
 
-- read files, search the repo (`rg`, `find`, `grep`), read `notes/`, `roadmap.md`
+- read files, search the repo (`rg`, `find`, `grep`), read `notes/`, `ROADMAP.md`
   and the wiki
 - non-destructive inspection: `ls`, `cat`, `head`, `tail`, `wc`, `git status`,
-  `git log`, `git diff`, and the project's read-only checks — serve the directory
-  on a scratch port and look at the console
+  `git log`, `git diff`, and the project's read-only checks — look at the
+  result in a browser at `https://<tailnet-host>/pixelworld/` (ask jef for the
+  host; it is reachable from inside the devcontainer), and read the console
+  there
 
 Ask for explicit approval, per command, before:
 
@@ -124,18 +151,24 @@ independently — e.g. an overnight job, or a large translation effort like
 5. **Stop and report**: stop when the goal is met, the cap is exceeded, or the
    work is blocked. Push the branch, and write a summary — what was done, what
    was learned, current state, next steps, final spend from
-   `uv run ~/tools/spend.py` — as a file in the branch. **Not an email:** no
-   `msmtp` in this image, by design. Note in the summary what would have gone
-   to `~/wiki/` had the session been supervised.
+   `uv run ~/tools/spend.py` — as a file in the branch. Also send it with
+   `notify-jef --status done|blocked|cap-exceeded --subject "…" --spend <USD>
+   --body-file <summary>`: it drops one message in `~/outbox`, and agentd on
+   the host validates, rate-limits and mails it. The run is expected to report
+   itself that way rather than leave someone to go looking in a branch. Put
+   anything the catalog should know in the summary's "For the catalog"
+   section.
 
 Never merge the branch, never push to `dev` or `main`, never mark a PR ready.
 Leave the branch and stop.
 
 ## Containment
 
-**Work inside the devcontainer.** Open this repo in a devcontainer (VS Code
-"Reopen in Container", or `devcontainer up`) and do agent sessions there. The
-containment below is enforced by the container, not by this file — running a
+**Work inside the devcontainer.** On the host, start it with `agentkit up` in
+the repo and attach with `agentkit shell` (`agentkit shell -- claude` or
+`agentkit shell -- pi` to start an agent), and do agent sessions there. A plain
+`devcontainer up` or VS Code "Reopen in Container" is refused: the container
+starts only through `agentkit up`. The containment below is enforced by the container, not by this file — running a
 session on the host puts an agent on your personal SSH key and defeats all of
 it. If a session is somehow running outside the container, say so before doing
 anything else.
@@ -149,29 +182,43 @@ properties of the environment, not promises about behaviour.
   `ssh-agent`, or `rsync` binary exists. Git has no SSH transport at all, so it
   cannot fall back to `~/.ssh/id_ed25519` — not even if the key were somehow
   mounted, and not even if `GIT_SSH_COMMAND` were unset.
-- **One credential exists**: the repo-scoped PAT, mounted read-only. The
-  `jefscad` PAT and the lab bot credential are not mounted and not reachable.
-- **No `~/.aws`, `~/.azure`, `~/.config/lab-bot`, or host tool directory.**
-- **`~/wiki/` is mounted read-only** — full read access to the knowledge base,
-  including other projects' pages, with no ability to write. Wiki updates go
-  through `notes/wiki-proposals/` and a human promotes them.
-- **`~/tools/llm-instructions/` and `~/tools/spend.py` are mounted read-only**,
+- **Three credentials exist; none is the personal key.** (1) the repo-scoped
+  PAT, mounted read-only, which git pushes with. (2) the lab-bot OpenRouter
+  key, mounted read-only, which pi's model calls go out on. It is shared by
+  every agent capable of unsupervised runs and has its own spend limit at
+  OpenRouter. (3) the Claude Code login, kept in a named Docker volume, not
+  the host `~/.claude`. The other repos' PATs are not mounted and not
+  reachable.
+- **No `msmtp`, no `~/.msmtprc`, no mail recipient.** The only writable mount
+  besides the workspace is this repo's outbox `new/` at `~/outbox`, used by
+  `notify-jef` (from `~/tools/bin-container`, read-only).
+- **No `~/.aws`, `~/.azure`, or host tool directory**, and of the lab-bot
+  config only the one key file above.
+- **`~/wiki/` is mounted read-only** — full read access to the project
+  catalog, including other projects' cards, with no ability to write. The
+  orchestrator maintains it; nothing in this repo writes to it.
+- **`~/tools/llm-instructions/`, agent-kit's worker skills and
+  `~/tools/spend.py` are mounted read-only**,
   so the rules this session is operating under cannot be edited mid-session.
 - `--cap-drop=ALL` and `--security-opt=no-new-privileges:true`.
 
-Together these mean the worst realistic outcome of a bad unattended run is
-**junk commits and branches inside pixel-world**. Nothing outside this
-repository is reachable.
+Together these mean nothing outside this repository is **modifiable**. The
+worst realistic outcome of a bad unattended run is therefore **junk commits and
+branches inside pixel-world**, plus two things that leave the container without
+touching a file: **spend on the shared lab-bot key** — bounded by that key's own
+limit, so the failure mode is eating the other agents' budget rather than an
+unbounded bill — and **messages sent through `notify-jef`**, which agentd on
+the host validates, rate-limits and mails; it is the supported path for
+unsupervised summaries. Nothing else outside the repo is reachable.
 
 ### Credentials
 
 Agent sessions push as `jefwagner` with a fine-grained PAT scoped to this repo
-only. Setup and the full permission list are in
-`~/tools/llm-instructions/pat-setup.md`; the token lives at
-`~/.config/jef/pixel-world-pat` (mode 600, outside the repo), mounted into the
-container at the same relative path.
+only. It lives outside the repo, and `.devcontainer/git-askpass.sh` (tracked,
+generated) reads it at call time. Setup and the permission list are in
+`~/tools/llm-instructions/pat-setup.md`. Model calls use a separate credential
+(see above).
 
-`git-askpass.sh` (tracked, at the repo root) reads it at call time.
 `devcontainer.json` sets `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT=0`, and
 `GIT_SSH_COMMAND=/bin/false`. If a git command prompts interactively, something
 is misconfigured — stop and say so rather than working around it.
@@ -197,7 +244,13 @@ git remote set-url origin https://github.com/jefwagner/pixel-world.git
 The container bounds the *filesystem* and the *credentials*. It does not bound:
 
 - **Spend.** `spend.py` reports and exits non-zero; nothing interrupts. The cap
-  is enforced by treating that exit code as a stop signal.
+  is enforced by treating that exit code as a stop signal. The hard backstop is
+  OpenRouter's own limit on the shared lab-bot key, not anything in this repo:
+  an overrun cannot run away, but it comes out of the other agents' budget.
+- **Mail.** `notify-jef` → `~/outbox` → agentd is a real egress path out of
+  the container. agentd validates and rate-limits, but once a message is in
+  the outbox nothing inside the container can recall it: keep it to what the
+  summary would state anyway.
 - **Repo damage.** `reset --hard`, `rm`, and a force-push to a non-protected
   branch are all still possible *within* this repo. That is why worktrees and
   branch discipline exist.
@@ -211,8 +264,10 @@ The container bounds the *filesystem* and the *credentials*. It does not bound:
 
 ## Git
 
-- Remote is the private repo `jefwagner/pixel-world`; pushes use the agent PAT
-  (see Containment), not the personal SSH key.
+- Remote is the **public** repo `jefwagner/pixel-world`: everything committed
+  and pushed is published, including `notes/`. Never commit secrets, private
+  hostnames, or images without a row in `ASSETS.md`.
+- Pushes use the agent PAT (see Containment), not the personal SSH key.
 - Commit identity is from the user. Commit style: short summary line + longer
   body.
 - Git-flow: `dev` active, `main` holds releases. Solo dev — the only branches
@@ -220,50 +275,31 @@ The container bounds the *filesystem* and the *credentials*. It does not bound:
 - History note: the original Bevy/WASM prototype lives on `abandoned`; it is
   also why `dev` had lost its `.gitignore` (restored alongside these changes).
 
+**jef's host clone.** On the host, jef does his own git and test work in a
+separate clone, `~/src/pixel-world`, never in this working tree
+(`~/projects/pixel-world`), which the container can write. Agent work reaches
+his clone only as a pushed branch he has reviewed. So nothing in `.git/` here
+(hooks, config) ever runs on the host, and a change is "done" when it is
+pushed, not when it is in this working tree. Why: agent-kit's `SECURITY.md`,
+"jef's host practice".
+
 ## Wiki
 
-The knowledge base at `~/wiki/` is **mounted read-only in the devcontainer**.
-Read it freely — that is the point of the mount:
+`~/wiki/` is **mounted read-only**. It is the estate's project catalog,
+maintained by the orchestrator (control) for agents: a card for each repo
+and concept pages for ideas that cross repos. Read and search it freely,
+above all **when a decision has cross-project implications**: the other
+passion projects and the lab experiments share vocabulary with this one,
+and reading them is how a decision gets made consistent with the rest of
+the estate rather than merely locally plausible.
 
-- `~/wiki/kb/` — the distilled fundamentals (Pixel-Math, Pixel-Perfect-Rendering,
-  Camera-Snapping-and-Scrolling, View-Transitions). Read these for the *why*
-  behind the rendering approach.
-- `~/wiki/projects/pixel-world/` — implementation specifics for this project.
-- `~/wiki/projects/<other>/` — **when a decision has cross-project
-  implications.** Architectural choices here do not exist in isolation; the
-  other passion projects and the lab experiments share vocabulary with this
-  one, and reading them is how a decision gets made consistent with the rest of
-  the estate rather than merely locally plausible.
+Until the catalog migration lands, the old layout is still in place:
+`~/wiki/kb/` holds the rendering fundamentals (Pixel-Math,
+Pixel-Perfect-Rendering, Camera-Snapping-and-Scrolling, View-Transitions)
+and `~/wiki/projects/pixel-world/` the implementation specifics.
 
-**You cannot write to `~/wiki/`, and must not try.** No edit, no create, no
-delete, no `git` command aimed at it.
-
-### Proposing an update
-
-At the end of a work chunk, if the wiki would have changed, write a **proposal**
-to `notes/wiki-proposals/YYYY-MM-DD-short-topic.md` (this directory does not
-exist yet — create it). Structure it as the change itself, not as a summary of
-your session:
-
-- the exact target paths under `~/wiki/`,
-- for each, the full new text or a precise before/after,
-- anything `~/wiki/AGENTS.md` requires that the proposal would need — new
-  inbound links, index updates, a matching edit to
-  `kb/Projects-Summary.md`, cross-links to related pages.
-
-So that promoting it is mechanical for a human, not a research project. Commit
-the proposal with the rest of the item, and point at it in the end-of-chunk
-summary.
-
-**Never promote a proposal yourself**, in any mode. Applying it is the human
-gate; producing it is your entire job. The reasoning: the wiki is the one place
-in this estate where an undetected error gets *stronger with use* rather than
-caught, because prose has no failing test and a wrong architectural claim is
-absorbed into the next session's plan and becomes more entrenched each time it
-is read. It is also the step most prone to confident synthesis error — turning
-notes into "the cleanest path through the material" is exactly where a model
-writes something fluent and wrong.
-
-**While unsupervised, do not propose either.** Note in the summary what would
-have been proposed and stop. `~/wiki/` is a separate repository on the personal
-account, and an unmonitored agent must not touch it at all.
+**Never write to `~/wiki/`, and don't write wiki proposals**, in any mode:
+no edit, no create, no delete, no `git` command aimed at it. Things worth
+keeping go in `notes/` (the `close-chunk` skill); unsupervised runs put them
+in the summary's "For the catalog" section. The orchestrator reads both
+through its snapshot and updates the catalog with jef.
