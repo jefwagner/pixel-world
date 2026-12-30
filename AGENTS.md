@@ -33,6 +33,8 @@ Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 - `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
+- `references/` — pictures and hashes of five scenes, written by
+  `tools/make-references.mjs`; `notes/reference-scenes.md` explains them
 - `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
   with `node --test tests/*.test.mjs`
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`

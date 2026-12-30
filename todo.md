@@ -16,10 +16,10 @@ Decided with jef while planning:
 
 ## Items
 
-- [ ] **1. Save the reference scenes as pictures**, so that the Rust port has
+- [x] **1. Save the reference scenes as pictures**, so that the Rust port has
   something to match.
   - Five scenes in all eight views: the four worlds, and the village with the hero
-    walking behind something. The village includes the slate roof.
+    in an alley between two houses. The village includes the slate roof.
   - `tools/make-references.mjs` writes one PNG per scene, and a JSON file with each
     scene's world, camera, objects and hashes. A test checks that the committed
     files match a fresh build. Each PNG gets a row in `ASSETS.md`.

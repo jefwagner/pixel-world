@@ -109,9 +109,11 @@ it is exposed over HTTP.
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
+| `references/` | reference pictures and hashes of five scenes, written by `node tools/make-references.mjs` |
 | `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
+| `notes/reference-scenes.md` | how to check another renderer against `references/` |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
 | `ROADMAP.md` | the plan: what is built and the steps ahead |
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
