@@ -30,7 +30,7 @@ export const SPRITE_ORDER_STEP = 2 ** -21;
 // Added to the rounding of positions. The middle of a tile falls exactly
 // between two pixel rows, where noise could round it either way. Common
 // fractions of a tile never land on a tie with this nudge.
-const NUDGE = 1 / 256;
+export const SPRITE_NUDGE = 1 / 256;
 
 /**
  * The picture that shows an object in a view.
@@ -57,8 +57,8 @@ export function spritePicture(manifest, { sprite, facing }, azimuth) {
 export function spriteOrigin(cameraView, object, { width, height }) {
   const feet = projectFeet(cameraView, object);
   return {
-    x: Math.round(feet.x - width / 2 - NUDGE),
-    y: Math.round(feet.y - NUDGE) - height,
+    x: Math.round(feet.x - width / 2 - SPRITE_NUDGE),
+    y: Math.round(feet.y - SPRITE_NUDGE) - height,
   };
 }
 

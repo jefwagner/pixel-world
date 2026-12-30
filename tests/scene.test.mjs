@@ -56,6 +56,16 @@ const surfacesOfWorld = (name) => {
   const world = worldOf(name);
   return sceneSurfaces(world.blocks, world, tileNames);
 };
+// The frame composeScene() predicts for a world with its objects.
+const composeWorld = (world, cameraView, objects = world.objects) => composeScene({
+  manifest,
+  sheets,
+  tileNames,
+  surfaces: sceneSurfaces(world.blocks, world, tileNames),
+  cameraView,
+  blocks: world.blocks,
+  objects,
+});
 const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' });
 
 // A CPU version of the scene pass with a depth buffer, reading the same buffers
@@ -266,11 +276,11 @@ test('wall cells sit against their roof cell', () => {
 
 test('composeScene matches a CPU depth-buffer renderer at every pixel', () => {
   for (const name of worldNames) {
+    const world = worldOf(name);
     const surfaces = surfacesOfWorld(name);
     for (const { cameraView, label } of snappedViews()) {
-      assertSameImage(
-        compose(surfaces, cameraView), shadeScene(surfaces, cameraView), `${name} ${label}`,
-      );
+      const shaded = shadeScene(surfaces, cameraView, undefined, { objects: world.objects });
+      assertSameImage(composeWorld(world, cameraView), shaded, `${name} ${label}`);
     }
   }
 });
@@ -348,7 +358,7 @@ const BASELINES = {
     '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
   ],
   village: [
-    '39bd575d', 'f377943f', '9ba6b0a5', 'f593fb9f', '20b553a9', 'dcd042ee', 'efde42c5', 'a709f2c0',
+    'a294f84d', 'de70546d', '7fd0c14c', '0b19f791', '0928a933', '2268ee4f', '7b09aa23', '6015cc6d',
   ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',
@@ -357,28 +367,16 @@ const BASELINES = {
 
 test('the recorded baselines have not changed', () => {
   for (const [name, hashes] of Object.entries(BASELINES)) {
-    const { width, depth } = worldOf(name);
-    const surfaces = surfacesOfWorld(name);
+    const world = worldOf(name);
     const actual = VIEWS.map((view) => {
-      const { cameraView } = placeCamera(view, [width / 2, 0, depth / 2]);
-      return summarise({ ...compose(surfaces, cameraView), format: 'rgba8unorm' }).hash;
+      const { cameraView } = placeCamera(view, [world.width / 2, 0, world.depth / 2]);
+      return summarise({ ...composeWorld(world, cameraView), format: 'rgba8unorm' }).hash;
     });
     assert.deepEqual(actual, hashes, name);
   }
 });
 
 // --- sprites -----------------------------------------------------------
-
-// The frame composeScene() predicts for a world with its objects.
-const composeWorld = (world, cameraView, objects = world.objects) => composeScene({
-  manifest,
-  sheets,
-  tileNames,
-  surfaces: sceneSurfaces(world.blocks, world, tileNames),
-  cameraView,
-  blocks: world.blocks,
-  objects,
-});
 
 const field = (objects, buildings = []) => parseWorld({
   version: 1,

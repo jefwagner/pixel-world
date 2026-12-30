@@ -46,7 +46,7 @@ Decided with jef while planning:
   - Tests compare it with the CPU depth-buffer renderer, including sprites that
     overlap walls and each other.
 
-- [ ] **4. Draw sprites on the GPU**, exact in all eight views.
+- [x] **4. Draw sprites on the GPU**, exact in all eight views.
   - A third instanced draw with the same depth buffer. Transparent texels are
     discarded.
   - The village gets characters, trees and bushes, with someone under the gate

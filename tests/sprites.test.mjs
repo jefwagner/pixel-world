@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 
 import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import { cellOrigin } from '../www/floor.mjs';
-import { VIEWS, placeCamera } from '../www/projection.mjs';
 import {
-  SPRITE_INSTANCE_FLOATS, spriteCells, spriteInstances, spriteOrigin, spritePicture,
+  BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
+} from '../www/projection.mjs';
+import {
+  SPRITE_INSTANCE_FLOATS, SPRITE_NUDGE, spriteCells, spriteInstances, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import { spriteNames as namesOf, viewCell, viewNameForAzimuth } from '../www/tiles.mjs';
 import { LEVEL_HEIGHT } from '../www/walls.mjs';
@@ -62,6 +64,33 @@ test('rounding noise never moves a sprite', () => {
             if (moved.x !== origin.x || moved.y !== origin.y) {
               assert.fail(`${view.azimuth} at ${at.x},${at.z}`);
             }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('32-bit arithmetic puts sprites on the same pixels', () => {
+  // The position maths of vs_sprite, rounding every step as the GPU does.
+  const f = Math.fround;
+  const { width, height } = manifest.sprites.hero.N;
+  const project = (camera, row, x, z) => f(f(f(f(camera[row] * f(x)) + 0)
+    + f(camera[8 + row] * f(z))) + camera[12 + row]);
+  const snap = (value) => Math.floor(f(f(value - SPRITE_NUDGE) + 0.5));
+  for (const view of VIEWS) {
+    const { cameraView } = placeCamera(view, [8, 0, 6]);
+    const camera = createCamera(cameraView);
+    for (const parts of [2, 4, 10, 100]) {
+      // Every fraction of a tile, on tiles spread over the whole map.
+      for (let i = 0; i < parts; i++) {
+        for (let j = 0; j < parts; j++) {
+          const at = hero({ x: (i * 5) % 16 + i / parts, z: (j * 7) % 12 + j / parts });
+          const feetX = f(f(f(project(camera, 0, at.x, at.z) + 1) * 0.5) * BUFFER_WIDTH);
+          const feetY = f(f(f(1 - project(camera, 1, at.x, at.z)) * 0.5) * BUFFER_HEIGHT);
+          const origin = spriteOrigin(cameraView, at, { width, height });
+          if (snap(f(feetX - width / 2)) !== origin.x || snap(feetY) - height !== origin.y) {
+            assert.fail(`${view.azimuth} at ${at.x},${at.z}`);
           }
         }
       }

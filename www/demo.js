@@ -9,6 +9,7 @@
 //   walls.mjs          - wall geometry, cells and instances (no GPU)
 //   scene.mjs          - a world's surfaces and predicted frame (no GPU)
 //   world.mjs          - reads and checks world files (no GPU)
+//   sprites.mjs        - sprite pictures, positions and instances (no GPU)
 //   demo.js            - this file: WebGPU setup, per-frame encoding, loop
 //
 // The split exists so the pure modules can be unit-tested with `node --test`,
@@ -44,6 +45,7 @@ import {
   sheetFor,
   tileNames,
   validateManifest,
+  spriteNames,
   viewNameForAzimuth,
   wallNames,
 } from './tiles.mjs';
@@ -63,6 +65,14 @@ import {
 } from './walls.mjs';
 
 import { composeScene, sceneSurfaces } from './scene.mjs';
+import {
+  SPRITE_INSTANCE_FLOATS,
+  SPRITE_NUDGE,
+  SPRITE_ORDER_STEP,
+  spriteCells,
+  spriteInstances,
+  worldHeight,
+} from './sprites.mjs';
 import { parseWorld } from './world.mjs';
 
 // The worlds in ./worlds/, in the order B cycles them, and the one shown first.
@@ -91,11 +101,13 @@ const state = {
   depthTextureView: null,
   scene: null,
   walls: null,
+  sprites: null,
   present: null,
   manifest: null,
   sheets: null, // the sheets' pixels, for composeScene()
   tileNames: null,
   wallNames: null,
+  spriteNames: null,
 
   // The world shown, the floor it stands on, and the surfaces they make.
   // Change them through setWorld().
@@ -217,7 +229,8 @@ async function verifyScene() {
   // Let the loop render the current state before copying the buffer.
   await new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-  const expected = composeScene(state);
+  const { blocks, objects } = state.worlds[state.worldIndex];
+  const expected = composeScene({ ...state, blocks, objects });
   const snap = await snapshotBuffer(
     state.device, state.sceneTexture, BUFFER_WIDTH, BUFFER_HEIGHT, state.format,
   );
@@ -346,6 +359,7 @@ async function loadWorlds() {
 // @returns {Promise<{worlds: import('./world.mjs').World[],
 //                    manifest: object, cardinalBitmap: ImageBitmap,
 //                    diagonalBitmap: ImageBitmap, wallsBitmap: ImageBitmap,
+//                    spritesBitmap: ImageBitmap,
 //                    shaderModule: GPUShaderModule}>}
 async function createAssets(device) {
   console.log("Loading worlds and tile manifest");
@@ -362,10 +376,11 @@ async function createAssets(device) {
   };
 
   console.log("Loading spritesheets");
-  const [cardinalBitmap, diagonalBitmap, wallsBitmap] = await Promise.all([
+  const [cardinalBitmap, diagonalBitmap, wallsBitmap, spritesBitmap] = await Promise.all([
     loadSheet('cardinal'),
     loadSheet('diagonal'),
     loadSheet('walls'),
+    loadSheet('sprites'),
   ]);
 
   console.log("Loading shader");
@@ -374,7 +389,9 @@ async function createAssets(device) {
   const shaderModule = device.createShaderModule({ code: shaderCode });
   console.log("...shader compiled successfully");
 
-  return { worlds, manifest, cardinalBitmap, diagonalBitmap, wallsBitmap, shaderModule };
+  return {
+    worlds, manifest, cardinalBitmap, diagonalBitmap, wallsBitmap, spritesBitmap, shaderModule,
+  };
 }
 
 // The internal low-res render target. Larger than the visible window in both
@@ -713,6 +730,105 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
   };
 }
 
+// Buffers, texture, bind group and pipeline for the sprites, which are a third
+// instanced draw in the scene pass.
+//
+// @param {GPUDevice} device
+// @param {{spritesBitmap: ImageBitmap, shaderModule: GPUShaderModule}} assets
+// @param {string} format
+// @param {object} scene        shares its camera, sampler and index buffer
+// @param {number} spriteCount  number of sprite types
+// @param {number} maxObjects   most objects in any world
+// @returns {object} sprite resources consumed by renderFrame
+function createSpriteResources(device, assets, format, scene, spriteCount, maxObjects) {
+  const { spritesBitmap, shaderModule } = assets;
+
+  // Right and up from the lower left, in the same order as the floor quad's
+  // corners, so the index buffer is shared.
+  const vertices = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  const vertexBuffer = device.createBuffer({
+    size: vertices.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(vertexBuffer, 0, vertices);
+
+  // Filled by setWorld(), whatever the view. A buffer can't be empty.
+  const instanceBuffer = device.createBuffer({
+    size: Math.max(1, maxObjects) * SPRITE_INSTANCE_FLOATS * 4,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  // Rewritten every frame for the current view.
+  const cellsBuffer = device.createBuffer({
+    size: spriteCount * 8 * 8 * 4, // eight facings of 8 floats per sprite
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+
+  const bindGroupLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+      {
+        binding: 3,
+        visibility: GPUShaderStage.VERTEX,
+        buffer: { type: 'read-only-storage' },
+      },
+    ],
+  });
+  const bindGroup = device.createBindGroup({
+    layout: bindGroupLayout,
+    entries: [
+      { binding: 0, resource: { buffer: scene.cameraBuffer } },
+      { binding: 1, resource: scene.sampler },
+      { binding: 2, resource: createImageTexture(device, spritesBitmap).createView() },
+      { binding: 3, resource: { buffer: cellsBuffer } },
+    ],
+  });
+
+  const pipeline = device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] }),
+    vertex: {
+      module: shaderModule,
+      entryPoint: 'vs_sprite',
+      constants: {
+        BUFFER_WIDTH,
+        BUFFER_HEIGHT,
+        PIXEL_HEIGHT: worldHeight(1),
+        NUDGE: SPRITE_NUDGE,
+        ORDER_STEP: SPRITE_ORDER_STEP,
+      },
+      buffers: [{
+        arrayStride: 2 * 4,
+        attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
+      }, {
+        arrayStride: SPRITE_INSTANCE_FLOATS * 4,
+        stepMode: 'instance',
+        attributes: [
+          { shaderLocation: 1, offset: 0, format: 'float32x3' },   // feet
+          { shaderLocation: 2, offset: 3 * 4, format: 'float32' }, // cell index
+          { shaderLocation: 3, offset: 4 * 4, format: 'float32' }, // steps forward
+        ],
+      }],
+    },
+    fragment: {
+      module: shaderModule,
+      entryPoint: 'fs_sprite',
+      targets: [{ format }],
+    },
+    depthStencil: DEPTH_STATE,
+    primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode: 'back' },
+  });
+
+  return {
+    vertexBuffer,
+    instanceBuffer,
+    instanceCount: 0, // set by setWorld()
+    cellsBuffer,
+    pipeline,
+    bindGroup,
+  };
+}
+
 // Pipeline and bind group for the present pass, which upscales the internal
 // buffer to the canvas. The present pipeline is deliberately vertex-buffer
 // free: vs_present generates one large triangle from vertex_index alone.
@@ -802,6 +918,10 @@ function setWorld(worldIndex, layoutIndex) {
   queue.writeBuffer(state.walls.instanceBuffer, 0, wallInstances(walls, state.wallNames));
   state.scene.instanceCount = floors.length;
   state.walls.instanceCount = walls.length;
+
+  const objects = spriteInstances(world.objects, state.spriteNames);
+  queue.writeBuffer(state.sprites.instanceBuffer, 0, objects);
+  state.sprites.instanceCount = world.objects.length;
 }
 
 // Encode and submit exactly one frame: the scene pass into the internal
@@ -824,6 +944,9 @@ function renderFrame() {
   ));
   state.device.queue.writeBuffer(state.walls.cellsBuffer, 0, wallCells(
     state.manifest, state.wallNames, view.azimuth,
+  ));
+  state.device.queue.writeBuffer(state.sprites.cellsBuffer, 0, spriteCells(
+    state.manifest, state.spriteNames, view.azimuth,
   ));
   state.device.queue.writeBuffer(state.present.windowBuffer, 0, placed.windowRect);
 
@@ -862,6 +985,13 @@ function renderFrame() {
   scenePassEncoder.setPipeline(state.walls.pipeline);
   scenePassEncoder.setBindGroup(0, state.walls.bindGroup);
   scenePassEncoder.drawIndexed(state.scene.indexCount, state.walls.instanceCount);
+
+  // So do the sprites. The depth test puts them in order.
+  scenePassEncoder.setVertexBuffer(0, state.sprites.vertexBuffer);
+  scenePassEncoder.setVertexBuffer(1, state.sprites.instanceBuffer);
+  scenePassEncoder.setPipeline(state.sprites.pipeline);
+  scenePassEncoder.setBindGroup(0, state.sprites.bindGroup);
+  scenePassEncoder.drawIndexed(state.scene.indexCount, state.sprites.instanceCount);
   scenePassEncoder.end();
 
   const presentPassEncoder = commandEncoder.beginRenderPass({
@@ -971,9 +1101,11 @@ async function init() {
     cardinal: readPixels(assets.cardinalBitmap),
     diagonal: readPixels(assets.diagonalBitmap),
     walls: readPixels(assets.wallsBitmap),
+    sprites: readPixels(assets.spritesBitmap),
   };
   state.tileNames = tileNames(state.manifest);
   state.wallNames = wallNames(state.manifest);
+  state.spriteNames = spriteNames(state.manifest);
   state.worlds = assets.worlds;
 
   state.sceneTexture = createSceneTexture(state.device, state.format);
@@ -998,6 +1130,10 @@ async function init() {
   state.walls = createWallResources(
     state.device, assets, state.format, state.scene, state.wallNames.length,
     Math.max(...everyWorld.map(({ walls }) => walls.length)),
+  );
+  state.sprites = createSpriteResources(
+    state.device, assets, state.format, state.scene, state.spriteNames.length,
+    Math.max(...state.worlds.map(({ objects }) => objects.length)),
   );
   setWorld(WORLD_FILES.indexOf(START_WORLD), 0); // on its own terrain
   state.present = createPresentResources(

@@ -14,11 +14,12 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU proof of concept in vanilla JavaScript. It loads
-small worlds from JSON files and draws their floors and buildings exactly in all
-eight views, through a two-stage renderer (internal buffer, then an
-integer-scale nearest-neighbor blit). Next is POC step 4, sprites; walking and
-view transitions follow, then a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
+Current state: a WebGPU proof of concept in vanilla JavaScript. It loads small
+worlds from JSON files and draws their floors, buildings and sprites exactly in
+all eight views, through a two-stage renderer (internal buffer, then an
+integer-scale nearest-neighbor blit). Next is POC step 5, walking and camera
+follow; view transitions come after it, then a public demo. A Rust/wgpu port
+comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 

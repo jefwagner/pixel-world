@@ -39,21 +39,22 @@ for (let i = 0; i < 8; i++) {
 }
 ```
 
-## Village (2026-12-29)
+## Village (2026-12-30)
 
-**Status: confirmed by jef in the browser, 2026-12-29.** `verifyAllScenes()`
-reported 192/192 ok, and the hash for view NE matches.
+**Status: confirmed by jef in the browser, 2026-12-30,** after sprites were added
+to the village. `verifyAllScenes()` reported 192/192 ok, and the hash for view NE
+matches.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
-| N | `39bd575d` | `7572b205` |
-| NE | `f377943f` | `fb29b7e1` |
-| E | `9ba6b0a5` | `90cc8e21` |
-| SE | `f593fb9f` | `f3219ed4` |
-| S | `20b553a9` | `dfcf6c11` |
-| SW | `dcd042ee` | `fdb27bcb` |
-| W | `efde42c5` | `acfc3ad5` |
-| NW | `a709f2c0` | `5ec071ac` |
+| N | `a294f84d` | `af728e3d` |
+| NE | `de70546d` | `d38d35b5` |
+| E | `7fd0c14c` | `0af79e4e` |
+| SE | `0b19f791` | `bed1e3ca` |
+| S | `0928a933` | `a915c43d` |
+| SW | `2268ee4f` | `8a6572e8` |
+| W | `7b09aa23` | `2a5b4d95` |
+| NW | `6015cc6d` | `d73e40f9` |
 
 ## One block (2026-12-29)
 

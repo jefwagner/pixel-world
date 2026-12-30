@@ -8,13 +8,13 @@ unsupervised.
 **POC goal:** a small public demo, and a write-up a person can follow, showing
 texel-perfect terrain, buildings and sprites in all eight views.
 
-**Now:** POC steps 1 to 3, the floor grid, vertical walls and world files, are
-built. **Next:** POC step 4, billboards.
+**Now:** POC steps 1 to 4, the floor grid, vertical walls, world files and
+billboards, are built. **Next:** POC step 5, walking and camera follow.
 
 ## Built so far
 
-Small worlds of tiled floors and brick buildings, loaded from JSON files and
-drawn exactly in all eight views.
+Small worlds of tiled floors, brick buildings and sprites, loaded from JSON files
+and drawn exactly in all eight views.
 
 - **Render loop and readback.** GPU resources are created once, and each frame
   only encodes and submits. `snapshot()` reads the internal buffer back as a
@@ -23,8 +23,8 @@ drawn exactly in all eight views.
   the view's pixel grid and returns the leftover as a crop offset.
 - **1:1 sampling.** Each view samples its own pre-drawn cell from a tilesheet.
 - **The floor grid (POC step 1).** One instanced call draws every floor tile from
-  a shared quad. An instance is a position and a tile number; a small buffer, rewritten for
-  each view, gives every tile's place in the sheet.
+  a shared quad. An instance is a position and a tile number; a small buffer,
+  rewritten for each view, gives every tile's place in the sheet.
 - **Walls and depth (POC step 2).** Walls are a second instanced draw, with a
   depth buffer to hide what is behind them. Roofs are floor tiles at a higher
   level. `verifyScene()` compares each pixel with a frame that `composeScene()`
@@ -34,6 +34,11 @@ drawn exactly in all eight views.
   terrain map and buildings, and `parseWorld()` checks it. Heights are whole
   pixels, and buildings may float. `notes/world-format.md` describes the format
   and what isn't supported yet, such as raised ground.
+- **Billboards (POC step 4).** Characters, trees and bushes are flat cut-outs that
+  stand upright and turn to face the camera in x and z. A third instanced draw
+  places them, showing one of eight pictures or a single one. They go anywhere in
+  x and z, and the depth test settles every overlap. Transparent texels are
+  discarded, so nothing is sorted or blended. The art is a placeholder.
 
 Later steps rely on these facts:
 
@@ -59,6 +64,15 @@ Later steps rely on these facts:
   every view, and walls keep the same snap as floors.
 - **Depth runs backwards.** In our camera matrix nearer means a *larger* depth,
   so the depth buffer clears to 0 and keeps the greater value.
+- **Upright sprites.** One pixel of a sprite's height is one pixel of a wall's, so
+  its depth changes up its height. Giving it all the depth of its feet would let
+  walls behind it cut off its head.
+- **Sprite snapping.** The middle of a tile falls exactly between two pixel rows,
+  so a sprite's position is rounded after a nudge of 1/256 px. Halves then always
+  go up the screen, and rounding noise can't move the sprite.
+- **Equal depths.** Every object comes forward by a tiny step, the first in the
+  list most. So the first of two at the same depth is in front, and a sprite
+  exactly in the plane of a wall is visible.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
   window of it is shown at 4×. The window slides while the tiles stay put. It
   can move by single screen pixels, a quarter of a buffer pixel, and stay
@@ -92,20 +106,9 @@ See "Built so far".
 
 See "Built so far".
 
-### POC step 4: billboards
+### POC step 4: billboards (built 2026-12-30)
 
-**Goal.** Camera-facing sprites for characters, trees and bushes.
-
-- Eight directions per sprite, instanced, drawn 1:1 and snapped to whole buffer
-  pixels.
-- Alpha-test the sprites: each texel is either drawn or discarded. Depth then
-  works without sorting, and there is no blending to choose.
-- Watch for sprites cutting into nearby walls, above all in diagonal views.
-- The sprite art follows the rule in `ASSETS.md`.
-- World files gain an `objects` list that places the sprites.
-
-**Verify.** Sprites match their cells exactly in all eight views, with clean
-edges, and are hidden correctly by walls in front of them.
+See "Built so far".
 
 ### POC step 5: walking and camera follow
 
@@ -114,7 +117,8 @@ edges, and are hidden correctly by walls in front of them.
 - Movement is relative to the screen, so "up" stays up in every view.
 - The character's position is continuous; only the camera snaps. The follow
   feeds that position to `placeCamera()`, which already does the snap and crop.
-- Simple blocking at walls.
+- Simple blocking at walls, with collision shapes that belong to the sprite in the
+  tileset.
 
 **Verify.** While walking, tiles never change their pixels; the picture slides by
 single screen pixels. The sprite and the world should not jitter against each
@@ -130,7 +134,8 @@ other. Walls stop the character in all eight views.
 - A 90° turn is two 45° turns, passing through the view between them.
 - Terrain and buildings keep sampling their textures as the mesh turns.
   Texel-perfect sampling is not required until the turn ends.
-- Billboards stay camera-facing and swap direction halfway.
+- Billboards stay upright, keep facing the camera in x and z, and swap direction
+  halfway.
 - Some walls are edge-on in the cardinal view, so they have no cardinal cell.
   Where only one of the two cells exists, use it throughout.
 - Each view snaps the camera differently. Ease the snap offset too, or the
