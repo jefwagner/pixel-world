@@ -8,6 +8,13 @@ and every texture is pre-authored per view — the engine samples, it never warp
 **This README is for you. `AGENTS.md` is for the agent.** They overlap only
 where the agent needs the same rules you do.
 
+## Why
+
+The top-down adventure games and JRPGs of the pixel-art era felt like 3D worlds,
+though they weren't. Modern "HD-2D" games are 3D, but lose the sense that every
+pixel was placed with intention. PixelWorld aims for both: a real 3D world in
+which every pixel on screen was drawn by hand for the view you see it in.
+
 ## Current state
 
 A proof of concept in progress: a two-stage renderer (`www/demo.js`) — a tiled
