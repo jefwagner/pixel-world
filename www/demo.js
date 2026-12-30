@@ -504,7 +504,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
   // These three are rewritten every frame, so they are created once and
   // never resized.
   const cameraBuffer = device.createBuffer({
-    size: 16 * 4,
+    size: (16 + 4) * 4, // the matrix, and whether the view is turning, padded
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const paramsBuffer = device.createBuffer({
@@ -535,7 +535,7 @@ function createSceneResources(device, assets, format, tileCount, maxFloors) {
     entries: [
       {
         binding: 0,
-        visibility: GPUShaderStage.VERTEX,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
         buffer: { type: 'uniform' },
       },
       {
@@ -681,7 +681,11 @@ function createWallResources(device, assets, format, scene, wallCount, maxWalls)
 
   const bindGroupLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'uniform' },
+      },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
       {
@@ -969,8 +973,10 @@ function renderFrame() {
   state.cameraView = placed.cameraView;
   state.cropOffset = placed.cropOffset;
 
-  const cameraMatrix = createCamera(state.cameraView);
-  state.device.queue.writeBuffer(state.scene.cameraBuffer, 0, cameraMatrix);
+  const turning = 0;
+  state.device.queue.writeBuffer(state.scene.cameraBuffer, 0, new Float32Array([
+    ...createCamera(state.cameraView), turning, 0, 0, 0,
+  ]));
   state.device.queue.writeBuffer(state.scene.paramsBuffer, 0, sceneParams(view.azimuth));
   state.device.queue.writeBuffer(state.scene.rectsBuffer, 0, tileRects(
     state.manifest, state.tileNames, view.azimuth,

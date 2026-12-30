@@ -435,3 +435,25 @@ export function cellTransform(kind) {
 
   throw new Error(`unknown view kind: ${kind}`);
 }
+
+/**
+ * Move a point in a floor cell to the middle of the nearest filled texel: to the
+ * nearest row, then along it. In a still view every sample is inside a filled
+ * texel already. During a turn some fall just outside, where the sheet is empty.
+ *
+ * fs_scene in shader.wgsl repeats this.
+ *
+ * @param {'cardinal'|'diagonal'} kind
+ * @param {number} x  in texels from the cell's left edge
+ * @param {number} y  in texels from its top edge
+ * @returns {{x: number, y: number}}
+ */
+export function nearestFloorTexel(kind, x, y) {
+  const { width, height } = cellTransform(kind);
+  const row = Math.max(0, Math.min(height - 1, Math.floor(y)));
+  // A diamond's rows are 4, 8, 12, 16, 20, 16, 12, 8 and 4 texels wide.
+  const half = kind === 'diagonal' ? 2 + 2 * Math.min(row, height - 1 - row) : width / 2;
+  const left = width / 2 - half;
+  const column = Math.max(left, Math.min(left + 2 * half - 1, Math.floor(x)));
+  return { x: column + 0.5, y: row + 0.5 };
+}

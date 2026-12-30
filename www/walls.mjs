@@ -166,13 +166,15 @@ export function wallInstances(walls, wallNames) {
  * @param {object} manifest
  * @param {string[]} wallNames
  * @param {number} azimuth
+ * @param {number} [otherAzimuth]  the other view in a turn, for the walls that
+ *   can't be seen from the first
  * @returns {Float32Array}
  */
-export function wallCells(manifest, wallNames, azimuth) {
+export function wallCells(manifest, wallNames, azimuth, otherAzimuth = azimuth) {
   const cells = new Float32Array(wallNames.length * FACE_NAMES.length * CELL_FLOATS);
   wallNames.forEach((name, number) => {
     FACE_NAMES.forEach((face, i) => {
-      const cell = wallCell(face, azimuth);
+      const cell = wallCell(face, azimuth) ?? wallCell(face, otherAzimuth);
       if (cell === null) return;
       const m = wallCellTransform(cell);
       const rect = manifest.walls[name][cell];
@@ -185,4 +187,24 @@ export function wallCells(manifest, wallNames, azimuth) {
     });
   });
   return cells;
+}
+
+/**
+ * Move a point in a wall cell to the middle of the nearest filled texel: to the
+ * nearest column, then along it. Only needed during a turn, as for
+ * nearestFloorTexel(). fs_wall in shader.wgsl repeats this.
+ *
+ * @param {'front'|'left'|'right'} cell
+ * @param {number} x  in texels from the cell's left edge
+ * @param {number} y  in texels from its top edge
+ * @returns {{x: number, y: number}}
+ */
+export function nearestWallTexel(cell, x, y) {
+  const { width } = wallCellTransform(cell);
+  const column = Math.max(0, Math.min(width - 1, Math.floor(x)));
+  // The slanted cells step down a row every two columns.
+  const tops = { front: 0, left: Math.floor(column / 2), right: Math.floor((9 - column) / 2) };
+  const top = tops[cell];
+  const row = Math.max(top, Math.min(top + WALL_HEIGHT - 1, Math.floor(y)));
+  return { x: column + 0.5, y: row + 0.5 };
 }

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { PATTERNS, WALL_PATTERNS, buildTileset } from "../tools/tileset.mjs";
 import {
   COMPASS_VIEWS,
   viewNameForAzimuth,
@@ -13,6 +14,7 @@ import {
   cellTransform,
   viewUvOrientation,
   orientedCellTransform,
+  nearestFloorTexel,
   sceneParams,
   spriteNames,
   wallNames,
@@ -485,5 +487,44 @@ test("orientedCellTransform preserves the cell centre", () => {
       [t.width / 2, t.height / 2],
       viewName,
     );
+  }
+});
+
+// --- nearestFloorTexel -------------------------------------------------
+
+test("nearestFloorTexel finds a filled texel in the nearest row", () => {
+  const { manifest, sheets } = buildTileset("basic", PATTERNS, WALL_PATTERNS);
+  for (const [kind, azimuth] of [["cardinal", 0], ["diagonal", 45]]) {
+    const { rect } = viewCell(manifest, "grass", azimuth);
+    const isFilled = (column, row) => (
+      column >= 0 && column < rect.width && row >= 0 && row < rect.height
+      && sheets[kind].data[
+        ((rect.y + row) * sheets[kind].width + rect.x + column) * 4 + 3
+      ] === 255
+    );
+    let moved = 0;
+    for (let row = -2; row < rect.height + 2; row++) {
+      for (let column = -2; column < rect.width + 2; column++) {
+        for (const [dx, dy] of [[0.01, 0.01], [0.5, 0.5], [0.99, 0.99]]) {
+          const label = `${kind} ${column + dx},${row + dy}`;
+          const found = nearestFloorTexel(kind, column + dx, row + dy);
+          assert.ok(isFilled(found.x - 0.5, found.y - 0.5), label);
+          if (isFilled(column, row)) {
+            assert.deepEqual(found, { x: column + 0.5, y: row + 0.5 }, label);
+          } else {
+            moved++;
+            assert.equal(found.y, Math.max(0, Math.min(rect.height - 1, row)) + 0.5, label);
+            // No filled texel of that row is closer.
+            const distance = Math.abs(found.x - column - 0.5);
+            for (let other = 0; other < rect.width; other++) {
+              if (isFilled(other, found.y - 0.5)) {
+                assert.ok(Math.abs(other - column) >= distance, label);
+              }
+            }
+          }
+        }
+      }
+    }
+    assert.ok(moved > 0);
   }
 });

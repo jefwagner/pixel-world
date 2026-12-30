@@ -16,16 +16,17 @@ import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
   SPRITE_INSTANCE_FLOATS, SPRITE_ORDER_STEP,
-  followCamera, projectFeet, spriteCells, spriteInstances, spriteOrigin, spritePicture,
+  aimAtObject, followCamera, projectFeet, spriteCells, spriteInstances, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import {
-  sceneParams, spriteNames as spriteNamesOf, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
+  nearestFloorTexel, sceneParams, spriteNames as spriteNamesOf, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
   wallNames as wallNamesOf,
 } from '../www/tiles.mjs';
 import {
-  LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS,
+  LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS, nearestWallTexel,
   wallCell, wallCells, wallInstances, wallOrigin,
 } from '../www/walls.mjs';
+import { turnCamera } from '../www/turning.mjs';
 import { parseWorld } from '../www/world.mjs';
 import { readWorld, resolveFromWorlds, worldFiles } from './worldFiles.mjs';
 
@@ -74,9 +75,16 @@ const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' 
 //
 // objects are drawn as sprites. isUpright = false gives a whole sprite the depth
 // of its feet, which is wrong.
+//
+// In a turn, cellsFrom is the view whose cells are used, and otherView the one
+// that supplies the walls it can't see. turning moves samples to filled texels.
+// empty.count adds up the pixels that took an empty texel from a floor or wall.
 function shadeScene(
   surfaces, cameraView, isNearer = (depth, best) => depth > best,
-  { objects = [], isUpright = true } = {},
+  {
+    objects = [], isUpright = true,
+    cellsFrom = cameraView.azimuth, otherView = cellsFrom, turning = false, empty = { count: 0 },
+  } = {},
 ) {
   const C = createCamera(cameraView);
   const project = ([x, y, z]) => [
@@ -118,13 +126,14 @@ function shadeScene(
         depths[at] = depth;
         const [texelX, texelY] = texelAt(s, t);
         const from = (texelY * sheet.width + texelX) * 4;
+        if (sheet.data[from + 3] !== 255) empty.count++;
         data.set(sheet.data.subarray(from, from + 4), at * 4);
       }
     }
   };
 
-  const p = sceneParams(cameraView.azimuth);
-  const rects = tileRects(manifest, tileNames, cameraView.azimuth);
+  const p = sceneParams(cellsFrom);
+  const rects = tileRects(manifest, tileNames, cellsFrom);
   const tileSheet = p[8] > 0.5 ? sheets.diagonal : sheets.cardinal;
   const floors = floorInstances(surfaces.floors);
   for (let i = 0; i < floors.length; i += INSTANCE_FLOATS) {
@@ -133,8 +142,10 @@ function shadeScene(
     drawQuad([x, height, z], [1, 0, 0], [0, 0, 1], tileSheet, (alongX, alongZ) => {
       const u = 1 - alongZ;
       const v = 1 - alongX;
-      const cellU = (p[0] * u + p[1] * v + p[4]) / p[6];
-      const cellV = (p[2] * u + p[3] * v + p[5]) / p[7];
+      let cell = { x: p[0] * u + p[1] * v + p[4], y: p[2] * u + p[3] * v + p[5] };
+      if (turning) cell = nearestFloorTexel(p[8] > 0.5 ? 'diagonal' : 'cardinal', cell.x, cell.y);
+      const cellU = cell.x / p[6];
+      const cellV = cell.y / p[7];
       return [
         Math.floor((u0 + (u1 - u0) * cellU) * tileSheet.width),
         Math.floor((v0 + (v1 - v0) * cellV) * tileSheet.height),
@@ -142,7 +153,7 @@ function shadeScene(
     });
   }
 
-  const cells = wallCells(manifest, wallNames, cameraView.azimuth);
+  const cells = wallCells(manifest, wallNames, cellsFrom, otherView);
   const walls = wallInstances(surfaces.walls, wallNames);
   for (let i = 0; i < walls.length; i += WALL_INSTANCE_FLOATS) {
     const [x, y, z, rightX, rightZ, index] = walls.subarray(i, i + WALL_INSTANCE_FLOATS);
@@ -151,8 +162,13 @@ function shadeScene(
     ] = cells.subarray(index * 12, index * 12 + 12);
     if (width === 0) continue; // the GPU culls these as back faces
     drawQuad([x, y, z], [rightX, 0, rightZ], [0, -LEVEL_HEIGHT, 0], sheets.walls, (s, t) => {
-      const cellU = (m00 * s + m01 * t + offsetX) / width;
-      const cellV = (m10 * s + m11 * t + offsetY) / height;
+      let cell = { x: m00 * s + m01 * t + offsetX, y: m10 * s + m11 * t + offsetY };
+      if (turning) {
+        const name = m10 === 0 ? 'front' : m10 > 0 ? 'left' : 'right';
+        cell = nearestWallTexel(name, cell.x, cell.y);
+      }
+      const cellU = cell.x / width;
+      const cellV = cell.y / height;
       return [
         Math.floor((u0 + (u1 - u0) * cellU) * sheets.walls.width),
         Math.floor((v0 + (v1 - v0) * cellV) * sheets.walls.height),
@@ -162,7 +178,7 @@ function shadeScene(
 
   // Sprites: the feet are projected, and the quad is moved to whole pixels.
   const sheet = sheets.sprites;
-  const pictures = spriteCells(manifest, spriteNames, cameraView.azimuth);
+  const pictures = spriteCells(manifest, spriteNames, cellsFrom);
   const instances = spriteInstances(objects, spriteNames);
   const snap = (value) => Math.round(value - 1 / 256);
   for (let i = 0; i < instances.length; i += SPRITE_INSTANCE_FLOATS) {
@@ -568,5 +584,64 @@ test('a walking hero matches the depth-buffer renderer in every frame', () => {
       return actual;
     });
     assert.ok(countDifferences(frames[0], frames[2]).count > 20, `${view.azimuth} strides`);
+  }
+});
+
+// --- turning -----------------------------------------------------------
+
+// All 16 turns in the village, following its player. frameAt(t) is the scene
+// buffer part of the way through, and count is of empty texels.
+function* villageTurns() {
+  const world = worldOf('village');
+  const surfaces = surfacesOfWorld('village');
+  const player = world.objects[world.player];
+  for (const [i, from] of VIEWS.entries()) {
+    for (const to of [VIEWS[(i + 1) % 8], VIEWS[(i + 7) % 8]]) {
+      const [start, end] = [from, to].map((view) => followCamera(view, player, manifest));
+      const frameAt = (t, turning = true) => {
+        const [near, far] = t < 0.5 ? [from, to] : [to, from];
+        const turned = turnCamera(start, end, t);
+        const picture = spritePicture(manifest, player, near.azimuth);
+        const { cameraView } = aimAtObject(turned.cameraView, player, picture);
+        const empty = { count: 0 };
+        const image = shadeScene(surfaces, cameraView, undefined, {
+          objects: world.objects, cellsFrom: near.azimuth, otherView: far.azimuth, turning, empty,
+        });
+        return { image, count: empty.count };
+      };
+      yield { world, start, end, frameAt, label: `${from.azimuth} to ${to.azimuth}` };
+    }
+  }
+}
+
+test('no pixel of a floor or wall is empty during a turn', () => {
+  for (const { frameAt, label } of villageTurns()) {
+    for (const t of [0.05, 0.2, 0.35, 0.45, 0.499, 0.5, 0.6, 0.8, 0.95]) {
+      assert.equal(frameAt(t).count, 0, `${label} at ${t}`);
+    }
+    // Nearly all of the holes come from diagonal cells, so look on both sides of
+    // halfway.
+    const holes = frameAt(0.45, false).count + frameAt(0.55, false).count;
+    assert.ok(holes > 500, `${label} has only ${holes} holes without the fix`);
+  }
+});
+
+test('the first and last frames of a turn are the still views', () => {
+  for (const { world, start, end, frameAt, label } of villageTurns()) {
+    assertSameImage(composeWorld(world, start.cameraView), frameAt(0).image, `${label} start`);
+    assertSameImage(composeWorld(world, end.cameraView), frameAt(1).image, `${label} end`);
+  }
+});
+
+test('moving samples to filled texels changes no still view', () => {
+  for (const name of worldNames) {
+    const { objects } = worldOf(name);
+    const surfaces = surfacesOfWorld(name);
+    for (const { cameraView, label } of snappedViews()) {
+      const [on, off] = [true, false].map((turning) => (
+        shadeScene(surfaces, cameraView, undefined, { objects, turning })
+      ));
+      assertSameImage(on, off, `${name} ${label}`);
+    }
   }
 });

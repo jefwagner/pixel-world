@@ -24,7 +24,7 @@ outside a cell. Moving each sample to the nearest filled texel removed them all.
   - The snapped camera centre eases too, so nothing jumps at either end.
   - The camera still aims at the drawn hero, who stays on one screen pixel.
 
-- [ ] **2. Draw the world without holes at any angle.**
+- [x] **2. Draw the world without holes at any angle.**
   - Each frame uses the old view's cells until halfway, then the new view's. A
     wall that is edge-on in one of the two views uses its cell from the other
     throughout.

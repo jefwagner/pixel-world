@@ -3,8 +3,10 @@
 //-------------------
 
 // Uniforms for first pass
+// turning: 1 during a turn between views, 0 in a still view
 struct Uniforms {
     cameraMatrix: mat4x4<f32>,
+    turning: f32,
 };
 
 // Per-view UV-to-texel transform for the first pass, shared by every tile.
@@ -48,6 +50,16 @@ fn vs_scene(
     return out;
 }
 
+// The middle of the nearest filled texel in a floor cell, as nearestFloorTexel()
+// in tiles.mjs. During a turn some samples fall just outside the filled shape
+fn nearestFloorTexel(cell: vec2<f32>, size: vec2<f32>, isDiagonal: bool) -> vec2<f32> {
+    let row = clamp(floor(cell.y), 0.0, size.y - 1.0);
+    let half = select(size.x * 0.5, 2.0 + 2.0 * min(row, size.y - 1.0 - row), isDiagonal);
+    let left = size.x * 0.5 - half;
+    let column = clamp(floor(cell.x), left, left + 2.0 * half - 1.0);
+    return vec2<f32>(column, row) + 0.5;
+}
+
 // Map square UV to the authored view cell, then sample it 1:1
 @fragment
 fn fs_scene(
@@ -55,10 +67,13 @@ fn fs_scene(
     @location(1) @interpolate(flat) rect: vec4<f32>
 ) -> @location(0) vec4<f32> {
 	let t = sceneParams.transform;
-	let cell = vec2<f32>(
+	var cell = vec2<f32>(
 		t.x * uv.x + t.y * uv.y,
 		t.z * uv.x + t.w * uv.y,
 	) + sceneParams.cell.xy;
+	if (uniforms.turning > 0.5) {
+		cell = nearestFloorTexel(cell, sceneParams.cell.zw, sceneParams.flags.x > 0.5);
+	}
 	let cellUv = cell / sceneParams.cell.zw;
 	let atlasUv = mix(rect.xy, rect.zw, cellUv);
 
@@ -111,14 +126,31 @@ fn vs_wall(
     return out;
 }
 
+// The same for a wall cell, as nearestWallTexel() in walls.mjs. slant is above 0
+// for a left cell, below 0 for a right one, and 0 for the front
+fn nearestWallTexel(cell: vec2<f32>, width: f32, slant: f32) -> vec2<f32> {
+    let column = clamp(floor(cell.x), 0.0, width - 1.0);
+    var top = 0.0;
+    if (slant > 0.0) {
+        top = floor(column / 2.0);
+    } else if (slant < 0.0) {
+        top = floor((9.0 - column) / 2.0);
+    }
+    let row = clamp(floor(cell.y), top, top + 11.0);
+    return vec2<f32>(column, row) + 0.5;
+}
+
 // Map wall UV to its cell, then sample it 1:1
 @fragment
 fn fs_wall(in: WallOutput) -> @location(0) vec4<f32> {
     let t = in.transform;
-    let cell = vec2<f32>(
+    var cell = vec2<f32>(
         t.x * in.st.x + t.y * in.st.y,
         t.z * in.st.x + t.w * in.st.y,
     ) + in.cell.xy;
+    if (uniforms.turning > 0.5) {
+        cell = nearestWallTexel(cell, in.cell.z, t.z);
+    }
     let atlasUv = mix(in.rect.xy, in.rect.zw, cell / in.cell.zw);
     return textureSample(wallTexture, mySampler, atlasUv);
 }
