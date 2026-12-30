@@ -123,6 +123,7 @@ it is exposed over HTTP.
 | `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
+| `notes/write-up-material.md`, `notes/pictures/` | facts, numbers and pictures for the blog post |
 | `notes/publishing.md` | how the public demo is published |
 | `notes/reference-scenes.md` | how to check another renderer against `references/` |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |

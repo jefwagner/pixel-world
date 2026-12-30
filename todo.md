@@ -39,7 +39,7 @@ Decided with jef while planning:
     "GitHub Actions".
   - `README.md` links to the demo and explains how it's published.
 
-- [ ] **4. Gather the material for the write-up.**
+- [x] **4. Gather the material for the write-up.**
   - `notes/write-up-material.md`: the ideas in order, the numbers behind them, the
     choices made and why, and where the old wiki pages are wrong. Facts and
     references, not prose.
