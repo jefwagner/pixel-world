@@ -113,7 +113,18 @@ export function projectFeet(cameraView, { x, y, z }) {
  */
 export function followCamera(view, object, manifest, options) {
   const { cameraView } = placeCamera(view, [object.x, 0, object.z], options);
-  const picture = spritePicture(manifest, object, view.azimuth);
+  return aimAtObject(cameraView, object, spritePicture(manifest, object, view.azimuth));
+}
+
+/**
+ * Aim any camera at one object, so that it stays on the same screen pixel.
+ *
+ * @param {import('./projection.mjs').CameraView} cameraView
+ * @param {import('./world.mjs').WorldObject} object
+ * @param {{width: number, height: number}} picture  the one it is drawn with
+ * @returns {import('./projection.mjs').PlacedCamera}
+ */
+export function aimAtObject(cameraView, object, picture) {
   const origin = spriteOrigin(cameraView, object, picture);
   const cropOffset = {
     x: origin.x + picture.width / 2 - BUFFER_WIDTH / 2,

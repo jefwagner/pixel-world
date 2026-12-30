@@ -17,7 +17,7 @@ outside a cell. Moving each sample to the nearest filled texel removed them all.
 
 ## Items
 
-- [ ] **1. Work out the camera during a turn, in pure code**, so that it can be
+- [x] **1. Work out the camera during a turn, in pure code**, so that it can be
   tested in Node.
   - New module `www/turning.mjs`: azimuth, elevation and stretch ease from one
     view to the next with smoothstep, the short way round (315° to 0°).
