@@ -12,7 +12,19 @@
 //
 // Run the tests with: node --test tests/roofs.test.mjs
 
-import { WALL_FACES, towardsViewer } from './walls.mjs';
+import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
+import { normaliseRect, sheetFor } from './tiles.mjs';
+import {
+  LEVEL_HEIGHT, WALL_FACES, WALL_INSTANCE_FLOATS, towardsViewer, wallCellTransform,
+} from './walls.mjs';
+
+// Floats per cell in roofCells(), as in wallCells().
+const CELL_FLOATS = 12;
+
+// A cell index is roof number * 4 + the uphill direction's place in this list.
+const UPHILL_NAMES = Object.keys(WALL_FACES);
+
+const OPPOSITE = Object.freeze({ '+x': '-x', '-x': '+x', '+z': '-z', '-z': '+z' });
 
 // Which way a slope rises on screen, as [up, right], to its cell.
 const CELL_BY_RISE = Object.freeze({
@@ -54,4 +66,127 @@ export function roofCellTransform(cell) {
   if (!transform) throw new Error(`unknown roof cell: ${cell}`);
   const isDiagonal = cell === 'upLeft' || cell === 'upRight';
   return { ...transform, width: isDiagonal ? 20 : 14, height: isDiagonal ? 21 : 19 };
+}
+
+// Where a texel's centre is on its surface.
+function surfacePoint(transform, column, row) {
+  const { m00, m01, m10, m11, offsetX, offsetY } = transform;
+  const x = column + 0.5 - offsetX;
+  const y = row + 0.5 - offsetY;
+  const determinant = m00 * m11 - m01 * m10;
+  return [(m11 * x - m01 * y) / determinant, (m00 * y - m10 * x) / determinant];
+}
+
+const isInSquare = ([s, t]) => s > 0 && s < 1 && t > 0 && t < 1;
+
+/**
+ * Whether a texel of a roof cell lies on the slope, or beside it in a filled
+ * corner.
+ *
+ * @param {'up'|'left'|'right'|'upLeft'|'upRight'} cell
+ * @param {number} column
+ * @param {number} row
+ * @returns {boolean}
+ */
+export function isOnSlope(cell, column, row) {
+  return isInSquare(surfacePoint(roofCellTransform(cell), column, row));
+}
+
+/**
+ * Whether a texel of a wall cell belongs to a gable: it lies below the line from
+ * the top of the tall side to the bottom of the other. No texel centre falls on
+ * that line.
+ *
+ * @param {'front'|'left'|'right'} cell  as wallCell() gives
+ * @param {'left'|'right'} tall
+ * @param {number} column
+ * @param {number} row
+ * @returns {boolean}
+ */
+export function isOnGable(cell, tall, column, row) {
+  const [s, t] = surfacePoint(wallCellTransform(cell), column, row);
+  return isInSquare([s, t]) && t > (tall === 'left' ? s : 1 - s);
+}
+
+// The left end of a slope's ridge, seen from the low side, and the direction
+// along the ridge from there as [x, z].
+function ridgeOf({ x, z, level, uphill }) {
+  const { origin, right } = WALL_FACES[OPPOSITE[uphill]];
+  const { normal } = WALL_FACES[uphill];
+  return {
+    corner: [x + origin[0] + normal[0], (level + 1) * LEVEL_HEIGHT, z + origin[1] + normal[1]],
+    right,
+  };
+}
+
+/**
+ * Where a slope's cell starts in the scene buffer, in pixels, y down. Not
+ * rounded: the values are whole when the camera is snapped.
+ *
+ * @param {import('./projection.mjs').CameraView} cameraView
+ * @param {{x: number, z: number, level: number, uphill: string}} slope
+ * @param {'up'|'left'|'right'|'upLeft'|'upRight'} cell
+ * @returns {{x: number, y: number}}
+ */
+export function roofOrigin(cameraView, slope, cell) {
+  const camera = createCamera(cameraView);
+  const [x, y, z] = ridgeOf(slope).corner;
+  const clipX = camera[0] * x + camera[4] * y + camera[8] * z + camera[12];
+  const clipY = camera[1] * x + camera[5] * y + camera[9] * z + camera[13];
+  const { offsetX, offsetY } = roofCellTransform(cell);
+  return {
+    x: (clipX + 1) / 2 * BUFFER_WIDTH - offsetX,
+    y: (1 - clipY) / 2 * BUFFER_HEIGHT - offsetY,
+  };
+}
+
+/**
+ * Per-instance vertex data, in the layout of wallInstances(): the left end of the
+ * ridge, the direction along it, and the cell index. The slope leans out from the
+ * ridge to the side a wall there would face, one tile across one level.
+ *
+ * @param {import('./scene.mjs').Slope[]} slopes
+ * @param {string[]} roofNames
+ * @returns {Float32Array} WALL_INSTANCE_FLOATS values per slope
+ */
+export function roofInstances(slopes, roofNames) {
+  const instances = new Float32Array(slopes.length * WALL_INSTANCE_FLOATS);
+  slopes.forEach((slope, i) => {
+    const number = roofNames.indexOf(slope.roof);
+    if (number < 0) throw new Error(`unknown roof: ${slope.roof}`);
+    const { corner, right } = ridgeOf(slope);
+    const index = number * UPHILL_NAMES.length + UPHILL_NAMES.indexOf(slope.uphill);
+    instances.set([...corner, ...right, index], i * WALL_INSTANCE_FLOATS);
+  });
+  return instances;
+}
+
+/**
+ * What the shader needs to sample every slope in one view, by cell index, in the
+ * layout of wallCells(). The entries of slopes that can't be seen are zero.
+ *
+ * @param {object} manifest
+ * @param {string[]} roofNames
+ * @param {number} azimuth
+ * @param {number} [otherAzimuth]  the other view in a turn, for the slopes that
+ *   can't be seen from the first
+ * @returns {Float32Array}
+ */
+export function roofCells(manifest, roofNames, azimuth, otherAzimuth = azimuth) {
+  const cells = new Float32Array(roofNames.length * UPHILL_NAMES.length * CELL_FLOATS);
+  roofNames.forEach((name, number) => {
+    UPHILL_NAMES.forEach((uphill, i) => {
+      const cell = roofCell(uphill, azimuth) ?? roofCell(uphill, otherAzimuth);
+      if (cell === null) return;
+      const m = roofCellTransform(cell);
+      const rect = manifest.roofs[name][cell];
+      const sheet = sheetFor(manifest, rect.sheet);
+      cells.set([
+        m.m00, m.m01, m.m10, m.m11,
+        m.offsetX, m.offsetY, m.width, m.height,
+        ...normaliseRect(rect, sheet.width, sheet.height),
+      ], (number * UPHILL_NAMES.length + i) * CELL_FLOATS);
+    });
+  });
+  return cells;
 }

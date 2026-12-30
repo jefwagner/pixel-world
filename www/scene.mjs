@@ -8,6 +8,7 @@
 
 import { cellOrigin, copyCell } from './floor.mjs';
 import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
+import { isOnGable, isOnSlope, roofCell, roofOrigin } from './roofs.mjs';
 import {
   SPRITE_ORDER_STEP, projectFeet, spriteOrigin, spritePicture, stepsForward, worldHeight,
 } from './sprites.mjs';
@@ -126,8 +127,8 @@ export function sceneSurfaces(blocks, layout, tileNames, slopes = []) {
 
 /**
  * The frame the scene pass should draw: whole cells copied onto opaque black,
- * nearer ones over farther ones. Then the sprites, farthest first, without the
- * pixels that a block hides.
+ * nearer ones over farther ones. Slopes and gables fill only part of their cells.
+ * Then the sprites, farthest first, without the pixels that a block or slope hides.
  *
  * @param {Object} scene
  * @param {object} scene.manifest
@@ -150,27 +151,43 @@ export function composeScene({
   };
   for (let i = 3; i < frame.data.length; i += 4) frame.data[i] = 255;
 
-  const paste = (rect, origin) => copyCell(
-    sheets[rect.sheet], rect, frame, Math.round(origin.x), Math.round(origin.y),
+  const paste = (rect, origin, isIncluded) => copyCell(
+    sheets[rect.sheet], rect, frame, Math.round(origin.x), Math.round(origin.y), isIncluded,
   );
   const pasteFloor = ({ x, z, level, tile }) => {
     const { rect } = viewCell(manifest, tileNames[tile], azimuth);
     paste(rect, cellOrigin(cameraView, rect, x, z, level));
   };
-  const pasteWall = (wall, cell) => {
-    paste(manifest.walls[wall.wall][cell], wallOrigin(cameraView, wall, cell));
+  const pasteWall = (wall, cell, isIncluded) => {
+    paste(manifest.walls[wall.wall][cell], wallOrigin(cameraView, wall, cell), isIncluded);
   };
+  const pasteSlope = (slope, cell) => paste(
+    manifest.roofs[slope.roof][cell], roofOrigin(cameraView, slope, cell),
+    (column, row) => isOnSlope(cell, column, row),
+  );
 
   surfaces.floors.filter(({ level }) => level === 0).forEach(pasteFloor);
 
   // Then the blocks, farthest column first and each column from the bottom up.
-  // A roof belongs to the block below it and covers that block's walls.
+  // A flat roof belongs to the block below it and covers that block's walls. The
+  // surfaces of one slope never cover each other.
   const [towardsX, towardsZ] = towardsViewer(azimuth);
   const steps = [];
   for (const wall of surfaces.walls) {
     const cell = wallCell(wall.face, azimuth);
     if (cell === null) continue;
     steps.push({ at: wall, height: wall.level, draw: () => pasteWall(wall, cell) });
+  }
+  for (const gable of surfaces.gables) {
+    const cell = wallCell(gable.face, azimuth);
+    if (cell === null) continue;
+    const isIncluded = (column, row) => isOnGable(cell, gable.tall, column, row);
+    steps.push({ at: gable, height: gable.level, draw: () => pasteWall(gable, cell, isIncluded) });
+  }
+  for (const slope of surfaces.slopes) {
+    const cell = roofCell(slope.uphill, azimuth);
+    if (cell === null) continue;
+    steps.push({ at: slope, height: slope.level, draw: () => pasteSlope(slope, cell) });
   }
   for (const roof of surfaces.floors) {
     if (roof.level === 0) continue;
@@ -181,15 +198,16 @@ export function composeScene({
     .sort((a, b) => nearness(a.at) - nearness(b.at) || a.height - b.height)
     .forEach(({ draw }) => draw());
 
-  pasteSprites({ manifest, sheets, cameraView, blocks, objects }, frame);
+  const { slopes } = surfaces;
+  pasteSprites({ manifest, sheets, cameraView, blocks, slopes, objects }, frame);
   return frame;
 }
 
 // Paste each object's picture, farthest first. The quads are parallel, so one is
 // in front of another wherever they overlap.
-function pasteSprites({ manifest, sheets, cameraView, blocks, objects }, frame) {
+function pasteSprites({ manifest, sheets, cameraView, blocks, slopes, objects }, frame) {
   const axes = screenAxes(cameraView);
-  const isHidden = sightBlocker(blocks, axes);
+  const isHidden = sightBlocker(blocks, slopes, axes);
   const placed = objects.map((object, i) => {
     const rect = spritePicture(manifest, object, cameraView.azimuth);
     const origin = spriteOrigin(cameraView, object, rect);
@@ -234,13 +252,21 @@ function pasteSprites({ manifest, sheets, cameraView, blocks, objects }, frame) 
   }
 }
 
-// Returns a function that says whether a block stands between the camera and a
+// How high a slope is at a point of its tile, in levels above its low edge.
+function slopeRise({ x, z, uphill }, pointX, pointZ) {
+  const [normalX, normalZ] = WALL_FACES[uphill].normal;
+  const along = normalX * (pointX - x) + normalZ * (pointZ - z);
+  return normalX + normalZ > 0 ? along : along + 1;
+}
+
+// Returns a function that says whether a block or slope stands between the camera and a
 // point on a sprite. The point is `up` pixels above the object's feet, after
 // moving `right` and `down` pixels parallel to the screen and `forward` towards
 // the camera.
-function sightBlocker(blocks, { screenRight, screenDown, towardsCamera }) {
+function sightBlocker(blocks, slopes, { screenRight, screenDown, towardsCamera }) {
   const occupied = new Set(blocks.map(({ x, z, level }) => `${x},${level},${z}`));
-  const top = Math.max(0, ...blocks.map(({ level }) => level + 1));
+  const slopeAt = new Map(slopes.map((slope) => [`${slope.x},${slope.level},${slope.z}`, slope]));
+  const top = Math.max(0, ...[...blocks, ...slopes].map(({ level }) => level + 1));
 
   return (object, { right, down, up, forward }) => {
     // In tiles and levels, so that blocks are unit cubes.
@@ -249,7 +275,7 @@ function sightBlocker(blocks, { screenRight, screenDown, towardsCamera }) {
     const start = toLevels([object.x, worldHeight(object.y + up), object.z].map((value, i) => (
       value + screenRight[i] * right + screenDown[i] * down + towardsCamera[i] * forward
     )));
-    const end = (top - start[1]) / step[1]; // above every block
+    const end = (top - start[1]) / step[1]; // above everything solid
     if (end <= 0) return false;
 
     // Where the line crosses from one unit cube into the next.
@@ -266,8 +292,14 @@ function sightBlocker(blocks, { screenRight, screenDown, towardsCamera }) {
     return crossings.some((t, i) => {
       const next = crossings[i + 1];
       if (next === undefined || next - t < 1e-9) return false;
-      const middle = (t + next) / 2;
-      return occupied.has(start.map((value, j) => Math.floor(value + step[j] * middle)).join());
+      const at = (time) => start.map((value, j) => value + step[j] * time);
+      const cube = at((t + next) / 2).map(Math.floor).join();
+      if (occupied.has(cube)) return true;
+      // The line is straight, so it enters a slope if either end is below it.
+      const slope = slopeAt.get(cube);
+      return slope !== undefined && [at(t), at(next)].some(([x, y, z]) => (
+        y - slope.level < slopeRise(slope, x, z) - 1e-9
+      ));
     });
   };
 }

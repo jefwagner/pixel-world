@@ -31,7 +31,7 @@ needs five cells: one facing the viewer, two sideways and two diagonal.
     hidden. Slopes block walking as walls do.
   - Existing worlds don't change. `notes/world-format.md` describes slopes.
 
-- [ ] **3. Predict slopes in Node.**
+- [x] **3. Predict slopes in Node.**
   - `composeScene()` draws slopes and gables, and hides heroes and trees behind
     them correctly. It matches the depth-buffer renderer at every pixel in all
     eight views.

@@ -14,6 +14,7 @@ import {
   BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y, SCREEN_WIDTH, SCREEN_HEIGHT, VIEWS,
   createCamera, placeCamera,
 } from '../www/projection.mjs';
+import { roofCells, roofInstances } from '../www/roofs.mjs';
 import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
@@ -21,7 +22,7 @@ import {
   aimAtObject, followCamera, projectFeet, spriteCells, spriteInstances, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import {
-  nearestFloorTexel, sceneParams, spriteNames as spriteNamesOf, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
+  nearestFloorTexel, roofNames as roofNamesOf, sceneParams, spriteNames as spriteNamesOf, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
   wallNames as wallNamesOf,
 } from '../www/tiles.mjs';
 import {
@@ -35,6 +36,7 @@ import { readWorld, resolveFromWorlds, worldFiles } from './worldFiles.mjs';
 const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
 const tileNames = namesOf(manifest);
 const wallNames = wallNamesOf(manifest);
+const roofNames = roofNamesOf(manifest);
 const spriteNames = spriteNamesOf(manifest);
 const worldNames = Object.keys(worldFiles);
 const worldOf = (name) => readWorld(name, manifest);
@@ -65,7 +67,7 @@ const composeWorld = (world, cameraView, objects = world.objects) => composeScen
   manifest,
   sheets,
   tileNames,
-  surfaces: sceneSurfaces(world.blocks, world, tileNames),
+  surfaces: sceneSurfaces(world.blocks, world, tileNames, world.slopes),
   cameraView,
   blocks: world.blocks,
   objects,
@@ -102,7 +104,8 @@ function shadeScene(
   if (onTopOf) data.set(onTopOf.data);
   const depths = new Array(BUFFER_WIDTH * BUFFER_HEIGHT).fill(null);
 
-  const drawQuad = (corner, edgeA, edgeB, sheet, texelAt) => {
+  // isInside(s, t) can cut a quad down to a triangle.
+  const drawQuad = (corner, edgeA, edgeB, sheet, texelAt, isInside = () => true) => {
     const o = project(corner);
     const [a, b] = [edgeA, edgeB].map((edge) => (
       project(corner.map((v, i) => v + edge[i])).map((v, i) => v - o[i])
@@ -124,7 +127,7 @@ function shadeScene(
         const dy = y + 0.5 - o[1];
         const s = (b[1] * dx - b[0] * dy) / det;
         const t = (a[0] * dy - a[1] * dx) / det;
-        if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue;
+        if (s <= 0 || s >= 1 || t <= 0 || t >= 1 || !isInside(s, t)) continue;
         if (!hasSwitched(x, y, switched)) continue;
 
         const at = y * BUFFER_WIDTH + x;
@@ -161,7 +164,13 @@ function shadeScene(
   }
 
   const cells = wallCells(manifest, wallNames, cellsFrom, otherView);
-  const walls = wallInstances(surfaces.walls, wallNames);
+  const { walls: wholeWalls, gables = [], slopes = [] } = surfaces;
+  const walls = wallInstances([...wholeWalls, ...gables], wallNames);
+  // A gable is the triangle below a line from its tall side's top.
+  const cuts = {
+    left: (s, t) => t > s,
+    right: (s, t) => t > 1 - s,
+  };
   for (let i = 0; i < walls.length; i += WALL_INSTANCE_FLOATS) {
     const [x, y, z, rightX, rightZ, index] = walls.subarray(i, i + WALL_INSTANCE_FLOATS);
     const [
@@ -179,6 +188,25 @@ function shadeScene(
       return [
         Math.floor((u0 + (u1 - u0) * cellU) * sheets.walls.width),
         Math.floor((v0 + (v1 - v0) * cellV) * sheets.walls.height),
+      ];
+    }, cuts[gables[i / WALL_INSTANCE_FLOATS - wholeWalls.length]?.tall]);
+  }
+
+  // Slopes have the same layout as walls, but lean out towards their low edge.
+  const slopeCells = roofCells(manifest, roofNames, cellsFrom, otherView);
+  const roofs = roofInstances(slopes, roofNames);
+  for (let i = 0; i < roofs.length; i += WALL_INSTANCE_FLOATS) {
+    const [x, y, z, rightX, rightZ, index] = roofs.subarray(i, i + WALL_INSTANCE_FLOATS);
+    const [
+      m00, m01, m10, m11, offsetX, offsetY, width, height, u0, v0, u1, v1,
+    ] = slopeCells.subarray(index * 12, index * 12 + 12);
+    if (width === 0) continue;
+    drawQuad([x, y, z], [rightX, 0, rightZ], [-rightZ, -LEVEL_HEIGHT, rightX], sheets.roofs, (s, t) => {
+      const cellU = (m00 * s + m01 * t + offsetX) / width;
+      const cellV = (m10 * s + m11 * t + offsetY) / height;
+      return [
+        Math.floor((u0 + (u1 - u0) * cellU) * sheets.roofs.width),
+        Math.floor((v0 + (v1 - v0) * cellV) * sheets.roofs.height),
       ];
     });
   }
@@ -832,5 +860,133 @@ test('moving samples to filled texels changes no still view', () => {
       ));
       assertSameImage(on, off, `${name} ${label}`);
     }
+  }
+});
+
+// --- drawing slopes ----------------------------------------------------
+
+const UPHILLS = ['+x', '-x', '+z', '-z'];
+
+// Rows of tiles from x 2 and z 2, with a height in levels and maybe a slope.
+function build(rows) {
+  const blocks = [];
+  const slopes = [];
+  rows.forEach((row, i) => row.forEach(([levels, uphill], k) => {
+    for (let level = 0; level < levels; level++) blocks.push(block(2 + i, 2 + k, level));
+    if (uphill) slopes.push(slope(2 + i, 2 + k, uphill, levels));
+  }));
+  return { blocks, slopes };
+}
+
+const sloped = {
+  'four single slopes': build([[[1, '+x'], [0], [1, '-x']], [[0], [0], [0]], [[1, '+z'], [0], [1, '-z']]]),
+  'a gabled house': build([
+    [[2, '+x'], [2, '+x'], [2, '+x']], [[3, '+x'], [3, '+x'], [3, '+x']],
+    [[3, '-x'], [3, '-x'], [3, '-x']], [[2, '-x'], [2, '-x'], [2, '-x']],
+  ]),
+  'a house the other way': build([[[1, '+z'], [1, '-z']], [[1, '+z'], [1, '-z']]]),
+  'a valley': build([[[2, '-x'], [2, '-x']], [[2, '+x'], [2, '+x']]]),
+  'a roof against a tower': build([[[1, '+x'], [1, '+z']], [[4], [1, '+z']], [[1, '-x'], [2]]]),
+};
+
+test('composeScene draws slopes as the depth-buffer renderer does', () => {
+  for (const [name, { blocks, slopes }] of Object.entries(sloped)) {
+    const surfaces = surfacesWith(blocks, slopes);
+    for (const { cameraView, label } of snappedViews()) {
+      assertSameImage(compose(surfaces, cameraView), shadeScene(surfaces, cameraView), `${name} ${label}`);
+    }
+  }
+});
+
+function randomNumbers(seed) {
+  return () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+}
+
+test('random worlds of blocks and slopes match too', () => {
+  const random = randomNumbers(23);
+  for (let world = 0; world < 25; world++) {
+    const blocks = [];
+    const slopes = [];
+    for (let i = 0; i < 48; i++) {
+      const place = [2 + i % 4, 2 + Math.floor(i / 4) % 4];
+      const level = Math.floor(i / 16);
+      const kind = random();
+      const uphill = UPHILLS[Math.floor(random() * 4)];
+      if (kind < 0.3) blocks.push(block(...place, level));
+      else if (kind < 0.6) slopes.push(slope(...place, uphill, level));
+    }
+    const surfaces = surfacesWith(blocks, slopes);
+    for (const view of VIEWS) {
+      const { cameraView } = placeCamera(view, [4, 0, 4]);
+      assertSameImage(
+        compose(surfaces, cameraView), shadeScene(surfaces, cameraView), `${world} ${view.azimuth}`,
+      );
+    }
+  }
+});
+
+test('a sloped block has no cracks between its surfaces', () => {
+  const nothing = { floors: [], walls: [], slopes: [], gables: [] };
+  for (const uphill of UPHILLS) {
+    const { walls, slopes, gables } = surfacesWith([block(3, 4)], [slope(3, 4, uphill)]);
+    const parts = Object.entries({ walls, slopes, gables })
+      .flatMap(([list, surfaces]) => surfaces.map((one) => ({ ...nothing, [list]: [one] })));
+    assert.equal(parts.length, 8);
+    for (const view of VIEWS) {
+      const { cameraView } = placeCamera(view, [4, 0, 4]);
+      for (const draw of [compose, shadeScene]) {
+        const covered = new Uint8Array(BUFFER_WIDTH * BUFFER_HEIGHT);
+        for (const part of parts) {
+          const { data } = draw(part, cameraView);
+          covered.forEach((_, i) => { if (data[i * 4] > 0) covered[i]++; });
+        }
+        const label = `${uphill} ${view.azimuth} ${draw.name}`;
+        assert.ok(covered.includes(1), label);
+        assert.ok(!covered.some((count) => count > 1), `${label} overlaps`);
+        for (let y = 0; y < BUFFER_HEIGHT; y++) {
+          const row = covered.subarray(y * BUFFER_WIDTH, (y + 1) * BUFFER_WIDTH);
+          const run = row.lastIndexOf(1) - row.indexOf(1) + 1;
+          const count = row.reduce((total, value) => total + value, 0);
+          if (count > 0) assert.equal(count, run, `${label} row ${y}`);
+        }
+      }
+    }
+  }
+});
+
+test('sprites around sloped houses match the depth-buffer renderer', () => {
+  const random = randomNumbers(5);
+  for (const name of ['a gabled house', 'a house the other way', 'a roof against a tower']) {
+    const world = { ...layout, ...sloped[name] };
+    const objects = Array.from({ length: 45 }, (_, i) => ({
+      sprite: spriteNames[i % 3],
+      x: 1 + random() * 6,
+      y: Math.floor(random() * 5) * 12,
+      z: 1 + random() * 6,
+      facing: spriteNames[i % 3] === 'hero' ? Math.floor(random() * 8) * 45 : null,
+    }));
+    const surfaces = surfacesWith(world.blocks, world.slopes);
+    // Without the slopes, for the control below.
+    const bare = { ...world, slopes: [] };
+    let hidden = 0;
+    for (const { cameraView, label } of snappedViews()) {
+      const frame = composeWorld(world, cameraView, objects);
+      assertSameImage(
+        frame, shadeScene(surfaces, cameraView, undefined, { objects }), `${name} ${label}`,
+      );
+      // Pixels that a sprite would have without the slopes, but not with them.
+      const [empty, bareFrame, bareEmpty] = [
+        composeWorld(world, cameraView, []),
+        composeWorld(bare, cameraView, objects), composeWorld(bare, cameraView, []),
+      ];
+      for (let i = 0; i < frame.data.length; i += 4) {
+        const same = (a, b) => [0, 1, 2].every((k) => a.data[i + k] === b.data[i + k]);
+        if (same(frame, empty) && !same(bareFrame, bareEmpty)) hidden++;
+      }
+    }
+    assert.ok(hidden > 500, `${name}: slopes hide ${hidden} pixels`);
   }
 });

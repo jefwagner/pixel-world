@@ -6,8 +6,12 @@ import assert from 'node:assert/strict';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
 } from '../www/projection.mjs';
-import { roofCell, roofCellTransform } from '../www/roofs.mjs';
-import { LEVEL_HEIGHT, WALL_FACES } from '../www/walls.mjs';
+import {
+  isOnGable, isOnSlope, roofCell, roofCellTransform, roofCells, roofInstances, roofOrigin,
+} from '../www/roofs.mjs';
+import { ROOF_CELLS, roofNames } from '../www/tiles.mjs';
+import { LEVEL_HEIGHT, WALL_FACES, wallCell, wallCellTransform } from '../www/walls.mjs';
+import { PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 
 const OPPOSITE = { '+x': '-x', '-x': '+x', '+z': '-z', '-z': '+z' };
 const DIRECTIONS = Object.keys(OPPOSITE);
@@ -41,10 +45,11 @@ function wallQuad(face, x, z, level) {
 // World [x, y, z] to buffer pixels [x, y], y down, through the real camera.
 function projector(view, target) {
   const C = createCamera(placeCamera(view, target).cameraView);
-  return ([x, y, z]) => [
+  const project = ([x, y, z]) => [
     (C[0] * x + C[4] * y + C[8] * z + C[12] + 1) / 2 * BUFFER_WIDTH,
     (1 - (C[1] * x + C[5] * y + C[9] * z + C[13])) / 2 * BUFFER_HEIGHT,
   ];
+  return Object.assign(project, { target });
 }
 
 // Which pixel centres a quad covers. null if it faces away or is edge-on.
@@ -190,4 +195,134 @@ test('slopes share their edges exactly with their neighbours', () => {
     }
   }
   assert.deepEqual(Object.keys(checked).sort(), ['above', 'along', 'opposite', 'wall']);
+});
+
+// --- drawing -----------------------------------------------------------
+
+test('isOnSlope marks the texels that the camera shows', () => {
+  for (const { uphill, cell, place: [x, z, level], project, view, label } of seenSlopes()) {
+    const { cameraView } = placeCamera(view, project.target);
+    const origin = roofOrigin(cameraView, { x, z, level, uphill }, cell);
+    const { covers } = onScreen(project, slopeQuad(uphill, x, z, level));
+    const { width, height } = roofCellTransform(cell);
+    // A texel around the cell too, which is never on the slope.
+    for (let row = -1; row <= height; row++) {
+      for (let column = -1; column <= width; column++) {
+        const shown = covers(Math.round(origin.x) + column, Math.round(origin.y) + row);
+        assert.equal(isOnSlope(cell, column, row), shown, `${label}, texel ${column},${row}`);
+      }
+    }
+  }
+});
+
+test('a gable is the half of a wall cell below its slanted cut', () => {
+  for (const cell of ['front', 'left', 'right']) {
+    const m = wallCellTransform(cell);
+    const counts = { left: new Array(m.width).fill(0), right: new Array(m.width).fill(0) };
+    for (let row = 0; row < m.height; row++) {
+      for (let column = 0; column < m.width; column++) {
+        const s = (column + 0.5) / m.width;
+        const t = (row + 0.5 - m.offsetY - m.m10 * s) / m.m11;
+        const isFilled = t > 0 && t < 1;
+        const [left, right] = ['left', 'right'].map((tall) => isOnGable(cell, tall, column, row));
+        if (!isFilled) {
+          assert.ok(!left && !right, `${cell} ${column},${row} is empty`);
+          continue;
+        }
+        // Below the cut from the tall side's top to the other side's bottom.
+        const [belowLeft, belowRight] = [t - s, t - (1 - s)];
+        assert.ok(Math.min(Math.abs(belowLeft), Math.abs(belowRight)) > 0.003, `${cell} tie`);
+        assert.equal(left, belowLeft > 0, `${cell} left ${column},${row}`);
+        assert.equal(right, belowRight > 0, `${cell} right ${column},${row}`);
+        if (left) counts.left[column]++;
+        if (right) counts.right[column]++;
+      }
+    }
+    for (const tall of ['left', 'right']) {
+      const total = counts[tall].reduce((sum, count) => sum + count, 0);
+      assert.equal(total, m.width * m.m11 / 2, `${cell} ${tall}`);
+    }
+    for (let column = 1; column < m.width; column++) {
+      assert.ok(counts.left[column] <= counts.left[column - 1], `${cell} left ${column}`);
+      assert.ok(counts.right[column] >= counts.right[column - 1], `${cell} right ${column}`);
+    }
+  }
+});
+
+test('roof cells start on whole pixels when the camera is snapped', () => {
+  for (const { uphill, cell, place: [x, z, level], project, view, label } of seenSlopes()) {
+    const { cameraView } = placeCamera(view, project.target);
+    const origin = roofOrigin(cameraView, { x, z, level, uphill }, cell);
+    const { offsetX, offsetY } = roofCellTransform(cell);
+    const corner = project(slopeQuad(uphill, x, z, level).corner);
+    [origin.x + offsetX, origin.y + offsetY].forEach((value, i) => {
+      assert.ok(Math.abs(value - corner[i]) < 1e-3, `${label}: ${value}, not ${corner[i]}`);
+    });
+    for (const value of [origin.x, origin.y]) {
+      assert.ok(Math.abs(value - Math.round(value)) < 1e-3, `${label}: ${value}`);
+    }
+  }
+});
+
+const { manifest } = buildTileset(
+  'basic', PATTERNS, WALL_PATTERNS, {}, { slate: ROOF_PATTERNS.slate, thatch: () => [1, 2, 3] },
+);
+const names = roofNames(manifest);
+
+test('roofInstances and roofCells pack what the GPU reads', () => {
+  const at = { x: 3, z: 4, level: 1 };
+  const instances = roofInstances([
+    { ...at, uphill: '+x', roof: 'slate' }, { ...at, uphill: '-z', roof: 'thatch' },
+  ], names);
+  const top = Math.fround(2 * LEVEL_HEIGHT);
+  assert.ok(instances instanceof Float32Array);
+  assert.deepEqual([...instances], [4, top, 4, 0, 1, 0, 3, top, 4, 1, 0, 7]);
+  assert.throws(
+    () => roofInstances([{ ...at, uphill: '+x', roof: 'hay' }], names), /unknown roof: hay/,
+  );
+
+  VIEWS.forEach(({ azimuth }, i) => {
+    const alone = roofCells(manifest, names, azimuth);
+    assert.equal(alone.length, 2 * 4 * 12);
+    for (const step of [0, 1, 7]) {
+      const other = VIEWS[(i + step) % 8].azimuth;
+      const cells = roofCells(manifest, names, azimuth, other);
+      names.forEach((name, number) => DIRECTIONS.forEach((uphill, j) => {
+        const found = [...cells.subarray((number * 4 + j) * 12, (number * 4 + j + 1) * 12)];
+        const cell = roofCell(uphill, azimuth) ?? roofCell(uphill, other);
+        const label = `${name} ${uphill} ${azimuth} ${other}`;
+        if (cell === null) {
+          assert.deepEqual(found, new Array(12).fill(0), label);
+          return;
+        }
+        const m = roofCellTransform(cell);
+        const rect = manifest.roofs[name][cell];
+        assert.deepEqual(found, [
+          m.m00, m.m01, m.m10, m.m11, m.offsetX, m.offsetY, m.width, m.height,
+          rect.x / 82, rect.y / 42, (rect.x + rect.width) / 82, (rect.y + rect.height) / 42,
+        ].map(Math.fround), label);
+      }));
+    }
+  });
+  assert.equal(ROOF_CELLS.length, 5);
+});
+
+test('visible slopes and gables wind counter-clockwise', () => {
+  const windsForward = (project, { corner, a, b }, points) => {
+    const [p, q, o] = points.map(([s, t]) => project(add(add(corner, a, s), b, t)));
+    // y is down, so counter-clockwise on screen is negative here.
+    return (q[0] - p[0]) * (o[1] - p[1]) - (q[1] - p[1]) * (o[0] - p[0]) < -1e-3;
+  };
+  for (const view of VIEWS) {
+    const project = projector(view, TARGETS[0]);
+    for (const side of DIRECTIONS) {
+      const label = `${view.azimuth} ${side}`;
+      const slope = windsForward(project, slopeQuad(side, 3, 4, 0), [[0, 1], [1, 1], [1, 0]]);
+      assert.equal(slope, roofCell(side, view.azimuth) !== null, `slope ${label}`);
+      for (const top of [[0, 0], [1, 0]]) { // tall on the left, then on the right
+        const gable = windsForward(project, wallQuad(side, 3, 4, 0), [[0, 1], [1, 1], top]);
+        assert.equal(gable, wallCell(side, view.azimuth) !== null, `gable ${label} ${top}`);
+      }
+    }
+  }
 });
