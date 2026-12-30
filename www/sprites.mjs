@@ -41,7 +41,7 @@ export const SPRITE_NUDGE = 1 / 256;
  * @returns {{sheet: string, x: number, y: number, width: number, height: number}}
  */
 export function spritePicture(manifest, { sprite, facing }, azimuth) {
-  const pictures = manifest.sprites[sprite];
+  const { pictures } = manifest.sprites[sprite];
   return pictures.any ?? pictures[viewNameForAzimuth(facing - azimuth)];
 }
 

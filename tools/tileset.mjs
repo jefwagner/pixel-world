@@ -138,6 +138,8 @@ export const WALL_PATTERNS = {
  * @typedef {Object} SpriteArt
  * @property {number} width
  * @property {number} height
+ * @property {number} radius  of the circle on the ground that blocks others, in
+ *   pixels; 0 blocks nothing
  * @property {boolean} turns  whether it has eight pictures or one
  * @property {(x: number, y: number, facing: number) => number[] | null} colourAt
  */
@@ -234,9 +236,9 @@ function bushColour(x, y) {
 
 /** @type {Record<string, SpriteArt>} */
 export const SPRITES = {
-  bush: { width: 16, height: 11, turns: false, colourAt: bushColour },
-  hero: { width: 14, height: 21, turns: true, colourAt: heroColour },
-  tree: { width: 24, height: 34, turns: false, colourAt: treeColour },
+  bush: { width: 16, height: 11, radius: 6, turns: false, colourAt: bushColour },
+  hero: { width: 14, height: 21, radius: 6, turns: true, colourAt: heroColour },
+  tree: { width: 24, height: 34, radius: 3, turns: false, colourAt: treeColour },
 };
 
 /**
@@ -280,7 +282,7 @@ function invert(m, x, y) {
 }
 
 /**
- * The sheets and the version 3 manifest, one row per tile, wall or sprite in
+ * The sheets and the version 4 manifest, one row per tile, wall or sprite in
  * name order.
  *
  * @param {string} name  file stem, e.g. 'basic'
@@ -293,7 +295,7 @@ function invert(m, x, y) {
 export function buildTileset(name, patterns, wallPatterns, sprites = {}) {
   const tileNames = Object.keys(patterns).sort();
   const manifest = {
-    version: 3,
+    version: 4,
     spritesheets: [],
     tiles: Object.fromEntries(tileNames.map((tileName) => [tileName, {}])),
     walls: {},
@@ -359,11 +361,11 @@ function addSprites(sprites, manifest, addSheet) {
   );
   let top = 0;
   for (const name of names) {
-    const { width, height, colourAt } = sprites[name];
-    manifest.sprites[name] = {};
+    const { width, height, radius, colourAt } = sprites[name];
+    manifest.sprites[name] = { radius, pictures: {} };
     picturesOf(sprites[name]).forEach((picture, column) => {
       const rect = { sheet: 'sprites', x: column * width, y: top, width, height };
-      manifest.sprites[name][picture] = rect;
+      manifest.sprites[name].pictures[picture] = rect;
       drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45));
     });
     top += height;

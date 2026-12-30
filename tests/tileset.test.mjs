@@ -158,7 +158,7 @@ test('the orientation bars sit on the expected sides in all eight views', () => 
 
 // --- buildTileset ------------------------------------------------------
 
-test('buildTileset makes a valid version 3 manifest and matching sheets', () => {
+test('buildTileset makes a valid version 4 manifest and matching sheets', () => {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
   const count = Object.keys(PATTERNS).length;
 
@@ -270,14 +270,14 @@ test('buildTileset puts walls in name order, one row each', () => {
 test('buildTileset puts sprites in name order, one row each', () => {
   const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
   assert.deepEqual(Object.keys(manifest.sprites), ['bush', 'hero', 'tree']);
-  assert.deepEqual(manifest.sprites.bush, {
+  assert.deepEqual(manifest.sprites.bush.pictures, {
     any: { sheet: 'sprites', x: 0, y: 0, width: 16, height: 11 },
   });
-  assert.deepEqual(Object.keys(manifest.sprites.hero), [...COMPASS_VIEWS]);
+  assert.deepEqual(Object.keys(manifest.sprites.hero.pictures), [...COMPASS_VIEWS]);
   assert.deepEqual(
-    manifest.sprites.hero.E, { sheet: 'sprites', x: 28, y: 11, width: 14, height: 21 },
+    manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 11, width: 14, height: 21 },
   );
-  assert.deepEqual(manifest.sprites.tree, {
+  assert.deepEqual(manifest.sprites.tree.pictures, {
     any: { sheet: 'sprites', x: 0, y: 32, width: 24, height: 34 },
   });
 
@@ -290,7 +290,7 @@ test('buildTileset puts sprites in name order, one row each', () => {
 // One hero picture, as { colour, x, y } for each opaque texel.
 function heroTexels(direction) {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  const rect = manifest.sprites.hero[direction];
+  const rect = manifest.sprites.hero.pictures[direction];
   const texels = [];
   for (let y = 0; y < rect.height; y++) {
     for (let x = 0; x < rect.width; x++) {
@@ -326,6 +326,17 @@ test('the hero faces the way each picture says', () => {
   assert.ok(W.eyes[0] < 7);
 });
 
+test('sprites have a radius, and the hero never reaches past its own', () => {
+  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+  const radii = Object.entries(manifest.sprites).map(([name, { radius }]) => [name, radius]);
+  assert.deepEqual(radii, [['bush', 6], ['hero', 6], ['tree', 3]]);
+  for (const direction of COMPASS_VIEWS) {
+    for (const { x } of heroTexels(direction)) {
+      assert.ok(x >= 7 - 6 && x + 1 <= 7 + 6, `${direction} column ${x}`);
+    }
+  }
+});
+
 test('the eight hero pictures are all different', () => {
   const pictures = COMPASS_VIEWS.map((direction) => JSON.stringify(heroTexels(direction)));
   assert.equal(new Set(pictures).size, 8);
@@ -333,7 +344,7 @@ test('the eight hero pictures are all different', () => {
 
 test('every sprite picture reaches its top and bottom rows', () => {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  for (const [name, pictures] of Object.entries(manifest.sprites)) {
+  for (const [name, { pictures }] of Object.entries(manifest.sprites)) {
     for (const [direction, rect] of Object.entries(pictures)) {
       for (const y of [rect.y, rect.y + rect.height - 1]) {
         const row = Array.from({ length: rect.width }, (_, x) => texelAt(sheets.sprites, rect.x + x, y));

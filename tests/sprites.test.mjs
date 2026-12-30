@@ -20,14 +20,14 @@ const hero = (changes) => ({ sprite: 'hero', x: 3.5, y: 0, z: 4.5, facing: 180, 
 const TREE = { sprite: 'tree', x: 1.5, y: 0, z: 2.5, facing: null };
 
 test('spritePicture turns against the camera', () => {
-  const { hero: pictures, tree } = manifest.sprites;
+  const { pictures } = manifest.sprites.hero;
   const expected = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
   VIEWS.forEach(({ azimuth }, i) => {
     assert.deepEqual(
       spritePicture(manifest, hero({ facing: 90 }), azimuth), pictures[expected[i]],
       viewNameForAzimuth(azimuth),
     );
-    assert.deepEqual(spritePicture(manifest, TREE, azimuth), tree.any);
+    assert.deepEqual(spritePicture(manifest, TREE, azimuth), manifest.sprites.tree.pictures.any);
   });
 });
 
@@ -74,7 +74,7 @@ test('rounding noise never moves a sprite', () => {
 test('32-bit arithmetic puts sprites on the same pixels', () => {
   // The position maths of vs_sprite, rounding every step as the GPU does.
   const f = Math.fround;
-  const { width, height } = manifest.sprites.hero.N;
+  const { width, height } = manifest.sprites.hero.pictures.N;
   const project = (camera, row, x, z) => f(f(f(f(camera[row] * f(x)) + 0)
     + f(camera[8 + row] * f(z))) + camera[12 + row]);
   const snap = (value) => Math.floor(f(f(value - SPRITE_NUDGE) + 0.5));

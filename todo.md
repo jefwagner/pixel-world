@@ -16,7 +16,7 @@ Decided with jef while planning:
 
 ## Items
 
-- [ ] **1. Give sprites a collision shape in the tileset**, so that every copy of a
+- [x] **1. Give sprites a collision shape in the tileset**, so that every copy of a
   sprite blocks the same way.
   - A circle on the ground, with its radius in pixels: hero 6, tree 3 (just the
     trunk), bush 6. You can walk behind a tree's branches. At 6 px the hero's

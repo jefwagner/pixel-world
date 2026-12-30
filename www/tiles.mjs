@@ -121,7 +121,7 @@ export function validateManifest(manifest) {
     throw new Error('manifest must be an object');
   }
 
-  if (manifest.version !== 3) {
+  if (manifest.version !== 4) {
     throw new Error(`unsupported manifest version: ${manifest.version}`);
   }
 
@@ -186,17 +186,26 @@ export function validateManifest(manifest) {
 
   // May be empty too.
   if (!isObject(manifest.sprites)) throw new Error('manifest.sprites must be an object');
-  for (const [spriteName, pictures] of Object.entries(manifest.sprites)) {
-    validateSprite(pictures, `sprite ${spriteName}`, sheets);
+  for (const [spriteName, sprite] of Object.entries(manifest.sprites)) {
+    validateSprite(sprite, `sprite ${spriteName}`, sheets);
   }
 
   return manifest;
 }
 
-// Check that a sprite has one picture, 'any', or one for each direction. They
-// must be the same size, or the feet would move as the sprite turns.
-function validateSprite(pictures, label, sheets) {
-  if (!isObject(pictures)) throw new Error(`${label} must be an object`);
+// Check a sprite's collision radius and its pictures. It has one picture, 'any',
+// or one for each direction. They must be the same size, or the feet would move
+// as the sprite turns.
+function validateSprite(sprite, label, sheets) {
+  if (!isObject(sprite)) throw new Error(`${label} must be an object`);
+  const field = Object.keys(sprite).find((name) => !['radius', 'pictures'].includes(name));
+  if (field !== undefined) throw new Error(`${label} has an unknown field: ${field}`);
+  if (!isNonNegativeInteger(sprite.radius)) {
+    throw new Error(`${label} needs a radius in whole pixels, 0 or more`);
+  }
+
+  const { pictures } = sprite;
+  if (!isObject(pictures)) throw new Error(`${label} has no pictures`);
   const names = Object.keys(pictures);
   const unknown = names.find((name) => name !== 'any' && !COMPASS_VIEWS.includes(name));
   if (unknown !== undefined) throw new Error(`${label} has an unknown picture: ${unknown}`);

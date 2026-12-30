@@ -203,7 +203,7 @@ function readObject(object, place, { sprites, width, depth }) {
     fail(place, `feet are outside the map, at x ${x}, z ${z}`);
   }
 
-  if (sprites[sprite].any) {
+  if (sprites[sprite].pictures.any) {
     if (facing !== undefined) {
       fail(`${place}.facing`, `"${sprite}" looks the same from every side`);
     }

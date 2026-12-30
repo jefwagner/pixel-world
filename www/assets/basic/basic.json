@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "spritesheets": [
     {
       "name": "cardinal",
@@ -368,79 +368,88 @@
   },
   "sprites": {
     "bush": {
-      "any": {
-        "sheet": "sprites",
-        "x": 0,
-        "y": 0,
-        "width": 16,
-        "height": 11
+      "radius": 6,
+      "pictures": {
+        "any": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 11
+        }
       }
     },
     "hero": {
-      "N": {
-        "sheet": "sprites",
-        "x": 0,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "NE": {
-        "sheet": "sprites",
-        "x": 14,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "E": {
-        "sheet": "sprites",
-        "x": 28,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "SE": {
-        "sheet": "sprites",
-        "x": 42,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "S": {
-        "sheet": "sprites",
-        "x": 56,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "SW": {
-        "sheet": "sprites",
-        "x": 70,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "W": {
-        "sheet": "sprites",
-        "x": 84,
-        "y": 11,
-        "width": 14,
-        "height": 21
-      },
-      "NW": {
-        "sheet": "sprites",
-        "x": 98,
-        "y": 11,
-        "width": 14,
-        "height": 21
+      "radius": 6,
+      "pictures": {
+        "N": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "NE": {
+          "sheet": "sprites",
+          "x": 14,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "E": {
+          "sheet": "sprites",
+          "x": 28,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "SE": {
+          "sheet": "sprites",
+          "x": 42,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "S": {
+          "sheet": "sprites",
+          "x": 56,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "SW": {
+          "sheet": "sprites",
+          "x": 70,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "W": {
+          "sheet": "sprites",
+          "x": 84,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        },
+        "NW": {
+          "sheet": "sprites",
+          "x": 98,
+          "y": 11,
+          "width": 14,
+          "height": 21
+        }
       }
     },
     "tree": {
-      "any": {
-        "sheet": "sprites",
-        "x": 0,
-        "y": 32,
-        "width": 24,
-        "height": 34
+      "radius": 3,
+      "pictures": {
+        "any": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 32,
+          "width": 24,
+          "height": 34
+        }
       }
     }
   }

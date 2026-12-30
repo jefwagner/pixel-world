@@ -26,7 +26,7 @@ const realManifest = () => JSON.parse(
 
 // A minimal but structurally complete manifest, cloned per test.
 const makeFixture = () => ({
-  version: 3,
+  version: 4,
   spritesheets: [
     { name: "cardinal", file: "cardinal.png", width: 56, height: 112 },
     { name: "diagonal", file: "diagonal.png", width: 80, height: 144 },
@@ -53,10 +53,16 @@ const makeFixture = () => ({
     },
   },
   sprites: {
-    walker: Object.fromEntries(COMPASS_VIEWS.map((direction, i) => [
-      direction, { sheet: "sprites", x: i * 14, y: 0, width: 14, height: 21 },
-    ])),
-    shrub: { any: { sheet: "sprites", x: 0, y: 21, width: 16, height: 11 } },
+    walker: {
+      radius: 6,
+      pictures: Object.fromEntries(COMPASS_VIEWS.map((direction, i) => [
+        direction, { sheet: "sprites", x: i * 14, y: 0, width: 14, height: 21 },
+      ])),
+    },
+    shrub: {
+      radius: 0,
+      pictures: { any: { sheet: "sprites", x: 0, y: 21, width: 16, height: 11 } },
+    },
   },
 });
 
@@ -145,7 +151,7 @@ test("validateManifest rejects a missing or unsupported version", () => {
   delete missing.version;
   assert.throws(() => validateManifest(missing), /version/);
 
-  for (const version of [1, 2]) {
+  for (const version of [1, 2, 3]) {
     const unsupported = makeFixture();
     unsupported.version = version;
     assert.throws(() => validateManifest(unsupported), /version/);
@@ -226,12 +232,30 @@ test("validateManifest rejects bad sprites", () => {
   };
   rejects((s, m) => { delete m.sprites; }, /manifest.sprites must be an object/);
   rejects((s) => { s.walker = null; }, /sprite walker must be an object/);
-  rejects((s) => { delete s.walker.SW; }, /sprite walker is missing SW/);
-  rejects((s) => { s.walker.any = s.shrub.any; }, /sprite walker has both any and directions/);
-  rejects((s) => { s.shrub.back = s.shrub.any; }, /sprite shrub has an unknown picture: back/);
-  rejects((s) => { s.walker.E.width = 13; }, /sprite walker has pictures of different sizes/);
-  rejects((s) => { s.shrub.any.sheet = "nope"; }, /sprite shrub\/any references unknown spritesheet/);
-  rejects((s) => { s.shrub.any.y = 30; }, /sprite shrub\/any is outside sheet/);
+  rejects((s) => { delete s.walker.pictures.SW; }, /sprite walker is missing SW/);
+  rejects((s) => { s.walker.pictures.any = s.shrub.pictures.any; }, /sprite walker has both any and directions/);
+  rejects((s) => { s.shrub.pictures.back = s.shrub.pictures.any; }, /sprite shrub has an unknown picture: back/);
+  rejects((s) => { s.walker.pictures.E.width = 13; }, /sprite walker has pictures of different sizes/);
+  rejects((s) => { s.shrub.pictures.any.sheet = "nope"; }, /sprite shrub\/any references unknown spritesheet/);
+  rejects((s) => { s.shrub.pictures.any.y = 30; }, /sprite shrub\/any is outside sheet/);
+});
+
+test("validateManifest checks a sprite's radius and fields", () => {
+  const change = (edit) => {
+    const manifest = makeFixture();
+    edit(manifest.sprites.walker);
+    return () => validateManifest(manifest);
+  };
+  for (const radius of [0, 6]) assert.doesNotThrow(change((s) => { s.radius = radius; }));
+  for (const radius of [undefined, -1, 2.5, "6"]) {
+    assert.throws(
+      change((s) => { s.radius = radius; }),
+      /sprite walker needs a radius in whole pixels, 0 or more/,
+      String(radius),
+    );
+  }
+  assert.throws(change((s) => { delete s.pictures; }), /sprite walker has no pictures/);
+  assert.throws(change((s) => { s.speed = 3; }), /sprite walker has an unknown field: speed/);
 });
 
 // --- tileNames ---------------------------------------------------------
