@@ -9,8 +9,8 @@ unsupervised.
 texel-perfect terrain, buildings and sprites in all eight views.
 
 **Now:** the POC is built. **Next:** its release, from `dev` to `main`, which puts
-the demo on GitHub Pages (`notes/publishing.md`), and jef's write-up. Then comes
-the Rust MVP.
+the demo on GitHub Pages (`notes/publishing.md`), and jef's write-up. The first two
+parts of the Rust MVP are built as well.
 
 ## Built so far
 
@@ -175,12 +175,15 @@ overhanging eaves, and other pitches.
 
 Each part gets its own goal or plan later.
 
-1. **Headless check.** Show that wgpu can render the reference scenes in the
-   container, which has no GPU, and match the POC's hashes. If software
-   rendering differs, decide how to compare before any port starts.
-2. **Port the POC**, unsupervised, with the reference scenes as the definition of
-   done.
-3. **The engine.** It takes a bundle of world description and assets and gives a
+1. **Headless check (built 2026-12-30).** wgpu renders in the container with a
+   software Vulkan driver, lavapipe, and matches the POC's hashes exactly.
+2. **Port the POC (built 2026-12-30),** unsupervised, as a web demo. All 80 hashes of
+   the reference scenes match, and turns differ from a CPU prediction in at most 0.14%
+   of a frame. See `notes/rust-port.md`. **Still to do:** run it in a browser, and
+   compare the hashes there with `verifyReferences()`.
+3. **The desktop build.** The same demo in a window of its own. It needs only a window
+   and an event loop; `notes/rust-port.md` lists what.
+4. **The engine.** It takes a bundle of world description and assets and gives a
    simple walking simulator: collision, stairs and levels. The source format is
    readable and diffable, and a packed binary bundle is built from it. TOML and
    msgpack are candidates, not decisions.

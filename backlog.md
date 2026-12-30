@@ -39,3 +39,11 @@ See `AGENTS.md` for the two-file planning model.
   triangular roof pieces. Overhanging eaves need a rule for surfaces that stick
   out over a tile's edge. Of the other pitches tried, rises of 4 and 8 px per tile
   also repeat exactly, but take three tiles to line up with whole wall levels.
+- Run the Rust web demo in a real browser: walk, turn, resize, and compare the output of
+  `await verifyReferences()`. If the page says that WebGPU is missing in a browser that has
+  it, read the console: wgpu 31 asks for limits by name, and a browser that doesn't know
+  one refuses (`notes/rust-port.md`).
+- Move `notes/rust-ci.yml` to `.github/workflows/`, so that pull requests run the Rust
+  tests. Agents' tokens can't change workflows, and it has not been run yet.
+- Decide when the public site changes from JavaScript to Rust, and what then happens to
+  the JavaScript, which the Rust tests are compared with.
