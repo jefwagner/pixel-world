@@ -81,7 +81,8 @@ fn check(scene: &str) {
         assert_eq!(frame.placed.window_origin(), window, "{what}: window");
 
         let read = |texture: &wgpu::Texture| block_on(gpu.read_texture(texture)).unwrap();
-        let buffer = read(renderer.scene_texture());
+        // The same call as verifyReferences() makes in a browser.
+        let [buffer, small] = block_on(renderer.read_reference(&gpu, &demo)).unwrap();
         let start = expected.picture;
         let wanted = picture.crop(start.x, start.y, BUFFER_WIDTH, BUFFER_HEIGHT);
         if buffer.hash() == expected.hash {
@@ -90,11 +91,6 @@ fn check(scene: &str) {
             failures.push(format!("{what} buffer: {}", describe(&buffer, &wanted)));
         }
 
-        // The hash is of a window that starts on a whole pixel. The demo's starting
-        // target is half a pixel off the grid in the diagonal views of worlds without a
-        // player, so there it shows a window between pixels, which is compared below.
-        let whole = Frame { placed: frame.placed.with_whole_window(), ..frame.clone() };
-        let small = read(&renderer.present_to_texture(&gpu, &whole, 1));
         let wanted = wanted.crop(expected.window.x, expected.window.y, SCREEN_WIDTH, SCREEN_HEIGHT);
         if small.hash() == expected.window_hash {
             window_hashes += 1;
@@ -102,6 +98,8 @@ fn check(scene: &str) {
             failures.push(format!("{what} window: {}", describe(&small, &wanted)));
         }
 
+        // Its window is moved to whole pixels, and the demo's own is compared below.
+        let whole = Frame { placed: frame.placed.with_whole_window(), ..frame.clone() };
         // At a larger scale every art pixel is a whole square of one colour.
         let large = read(&renderer.present_to_texture(&gpu, &whole, SCALE));
         let is_enlarged = (0..large.height).all(|y| {

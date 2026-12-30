@@ -1,9 +1,16 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/render"]
+members = ["crates/core", "crates/render", "crates/web", "xtask"]
 
 [workspace.package]
 edition = "2024"
 license = "MIT"
 publish = false
 version = "0.1.0"
+
+# The wasm file is downloaded, so make it small.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = "debuginfo"

@@ -1,0 +1,36 @@
+[package]
+name = "pixelworld-web"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+description = "PixelWorld's demo in a web page"
+
+[lib]
+crate-type = ["cdylib"]
+
+# The crate is empty on anything but a browser.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3.108"
+pixelworld-core = { version = "0.1.0", path = "../core" }
+pixelworld-render = { version = "0.1.0", path = "../render" }
+wasm-bindgen = "0.2.131"
+# Waits for the browser's promises: fetching, and WebGPU. wgpu needs it anyway.
+wasm-bindgen-futures = "0.4.81"
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+version = "0.3.108"
+features = [
+    "console",
+    "CssStyleDeclaration",
+    "Document",
+    "Element",
+    "Event",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "KeyboardEvent",
+    "Node",
+    "Response",
+    "Window",
+]

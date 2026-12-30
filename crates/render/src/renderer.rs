@@ -396,6 +396,20 @@ impl Renderer {
         self.present(gpu, frame, &target.create_view(&Default::default()));
         target
     }
+
+    /// Draw the demo's still view, and read back what a reference scene records: the whole
+    /// buffer, and the window at scale 1. The renderer must have been made for
+    /// [`SCENE_FORMAT`].
+    ///
+    /// The recorded window starts on a whole pixel. The demo's starting target is half a
+    /// pixel off the grid in the diagonal views of worlds without a player, so there the
+    /// demo itself shows a window between pixels.
+    pub async fn read_reference(&mut self, gpu: &Gpu, demo: &Demo) -> Result<[Image; 2], String> {
+        let frame = self.draw(gpu, demo);
+        let whole = Frame { placed: frame.placed.with_whole_window(), ..frame };
+        let window = self.present_to_texture(gpu, &whole, 1);
+        Ok([gpu.read_texture(&self.scene_texture).await?, gpu.read_texture(&window).await?])
+    }
 }
 
 // What every kind in the scene pass shares.
