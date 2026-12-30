@@ -1,0 +1,1045 @@
+{
+  "version": 1,
+  "buffer": {
+    "width": 180,
+    "height": 150
+  },
+  "window": {
+    "width": 160,
+    "height": 120
+  },
+  "pixelsPerUnit": 14,
+  "views": [
+    {
+      "name": "N",
+      "azimuth": 0,
+      "elevation": 30,
+      "stretchWidth": 1,
+      "stretchHeight": 1
+    },
+    {
+      "name": "NE",
+      "azimuth": 45,
+      "elevation": 30.251243298682954,
+      "stretchWidth": 1.0101525445522108,
+      "stretchHeight": 1.0025477748298715
+    },
+    {
+      "name": "E",
+      "azimuth": 90,
+      "elevation": 30,
+      "stretchWidth": 1,
+      "stretchHeight": 1
+    },
+    {
+      "name": "SE",
+      "azimuth": 135,
+      "elevation": 30.251243298682954,
+      "stretchWidth": 1.0101525445522108,
+      "stretchHeight": 1.0025477748298715
+    },
+    {
+      "name": "S",
+      "azimuth": 180,
+      "elevation": 30,
+      "stretchWidth": 1,
+      "stretchHeight": 1
+    },
+    {
+      "name": "SW",
+      "azimuth": 225,
+      "elevation": 30.251243298682954,
+      "stretchWidth": 1.0101525445522108,
+      "stretchHeight": 1.0025477748298715
+    },
+    {
+      "name": "W",
+      "azimuth": 270,
+      "elevation": 30,
+      "stretchWidth": 1,
+      "stretchHeight": 1
+    },
+    {
+      "name": "NW",
+      "azimuth": 315,
+      "elevation": 30.251243298682954,
+      "stretchWidth": 1.0101525445522108,
+      "stretchHeight": 1.0025477748298715
+    }
+  ],
+  "scenes": [
+    {
+      "name": "floor",
+      "world": "www/worlds/floor.json",
+      "picture": "floor.png",
+      "objects": [],
+      "views": [
+        {
+          "name": "N",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 0,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "0ad55829",
+          "windowHash": "62f26969"
+        },
+        {
+          "name": "NE",
+          "center": [
+            3.950000047683716,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 180,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "855f4250",
+          "windowHash": "2fb6c850"
+        },
+        {
+          "name": "E",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 360,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "b34e9429",
+          "windowHash": "cea197a9"
+        },
+        {
+          "name": "SE",
+          "center": [
+            4.050000190734863,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 540,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "e2d7a4ae",
+          "windowHash": "3c31d16e"
+        },
+        {
+          "name": "S",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 0,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "1c3821c9",
+          "windowHash": "adfabac9"
+        },
+        {
+          "name": "SW",
+          "center": [
+            3.950000047683716,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 180,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "0367bc30",
+          "windowHash": "ce2a3bb0"
+        },
+        {
+          "name": "W",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 360,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "b1508f89",
+          "windowHash": "695c5649"
+        },
+        {
+          "name": "NW",
+          "center": [
+            3.950000047683716,
+            0,
+            4.050000190734863
+          ],
+          "picture": {
+            "x": 540,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "05f2575e",
+          "windowHash": "a38d481e"
+        }
+      ]
+    },
+    {
+      "name": "block",
+      "world": "www/worlds/block.json",
+      "picture": "block.png",
+      "objects": [],
+      "views": [
+        {
+          "name": "N",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 0,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "712c7dd5",
+          "windowHash": "c35a9e15"
+        },
+        {
+          "name": "NE",
+          "center": [
+            3.950000047683716,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 180,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "bdadeece",
+          "windowHash": "fe21e46e"
+        },
+        {
+          "name": "E",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 360,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "edae6d45",
+          "windowHash": "a0858645"
+        },
+        {
+          "name": "SE",
+          "center": [
+            4.050000190734863,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 540,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "08ac3b81",
+          "windowHash": "970f9c41"
+        },
+        {
+          "name": "S",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 0,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "bf00db6d",
+          "windowHash": "99bc5fad"
+        },
+        {
+          "name": "SW",
+          "center": [
+            3.950000047683716,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 180,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "86bc2366",
+          "windowHash": "6e288226"
+        },
+        {
+          "name": "W",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 360,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "31e9a405",
+          "windowHash": "f13af905"
+        },
+        {
+          "name": "NW",
+          "center": [
+            3.950000047683716,
+            0,
+            4.050000190734863
+          ],
+          "picture": {
+            "x": 540,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "9a11d706",
+          "windowHash": "4c59d606"
+        }
+      ]
+    },
+    {
+      "name": "building",
+      "world": "www/worlds/building.json",
+      "picture": "building.png",
+      "objects": [],
+      "views": [
+        {
+          "name": "N",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 0,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "51875025",
+          "windowHash": "c539c565"
+        },
+        {
+          "name": "NE",
+          "center": [
+            3.950000047683716,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 180,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "d33607f3",
+          "windowHash": "987293f3"
+        },
+        {
+          "name": "E",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 360,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "d7b64645",
+          "windowHash": "375a19c5"
+        },
+        {
+          "name": "SE",
+          "center": [
+            4.050000190734863,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 540,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "5b130bca",
+          "windowHash": "ec91604a"
+        },
+        {
+          "name": "S",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 0,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "2149507d",
+          "windowHash": "48bf61bd"
+        },
+        {
+          "name": "SW",
+          "center": [
+            3.950000047683716,
+            0,
+            3.950000047683716
+          ],
+          "picture": {
+            "x": 180,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "f19e8435",
+          "windowHash": "dee9bf95"
+        },
+        {
+          "name": "W",
+          "center": [
+            4,
+            0,
+            4
+          ],
+          "picture": {
+            "x": 360,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "eb5996e5",
+          "windowHash": "b23bc725"
+        },
+        {
+          "name": "NW",
+          "center": [
+            3.950000047683716,
+            0,
+            4.050000190734863
+          ],
+          "picture": {
+            "x": 540,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "e24b374b",
+          "windowHash": "f93f412b"
+        }
+      ]
+    },
+    {
+      "name": "village",
+      "world": "www/worlds/village.json",
+      "picture": "village.png",
+      "objects": [
+        {
+          "sprite": "hero",
+          "x": 13,
+          "y": 0,
+          "z": 4.5,
+          "facing": 180
+        },
+        {
+          "sprite": "hero",
+          "x": 14.5,
+          "y": 36,
+          "z": 6.5,
+          "facing": 270
+        },
+        {
+          "sprite": "hero",
+          "x": 8.5,
+          "y": 0,
+          "z": 5.25,
+          "facing": 90
+        },
+        {
+          "sprite": "hero",
+          "x": 8,
+          "y": 0,
+          "z": 6.75,
+          "facing": 270
+        },
+        {
+          "sprite": "hero",
+          "x": 3.5,
+          "y": 0,
+          "z": 4.5,
+          "facing": 45
+        },
+        {
+          "sprite": "tree",
+          "x": 13.5,
+          "y": 0,
+          "z": 9.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 5.5,
+          "y": 0,
+          "z": 1.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 1.5,
+          "y": 0,
+          "z": 2.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 0.75,
+          "y": 0,
+          "z": 3.75,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 0.5,
+          "y": 0,
+          "z": 10.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 8.5,
+          "y": 0,
+          "z": 1.25,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 9.7,
+          "y": 0,
+          "z": 4.5,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 9.6,
+          "y": 0,
+          "z": 8.5,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 5.5,
+          "y": 0,
+          "z": 8.5,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 2.4,
+          "y": 0,
+          "z": 7.3,
+          "facing": null
+        }
+      ],
+      "views": [
+        {
+          "name": "N",
+          "center": [
+            8.428571701049805,
+            0,
+            5.285714149475098
+          ],
+          "picture": {
+            "x": 0,
+            "y": 0
+          },
+          "window": {
+            "x": 9,
+            "y": 14
+          },
+          "hash": "db978f7f",
+          "windowHash": "73838cb7"
+        },
+        {
+          "name": "NE",
+          "center": [
+            8.450000762939453,
+            0,
+            5.250000476837158
+          ],
+          "picture": {
+            "x": 180,
+            "y": 0
+          },
+          "window": {
+            "x": 9,
+            "y": 15
+          },
+          "hash": "1e3d444d",
+          "windowHash": "cef0e28d"
+        },
+        {
+          "name": "E",
+          "center": [
+            8.5,
+            0,
+            5.285714149475098
+          ],
+          "picture": {
+            "x": 360,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "e7a0204b",
+          "windowHash": "340b7491"
+        },
+        {
+          "name": "SE",
+          "center": [
+            8.5,
+            0,
+            5.200000286102295
+          ],
+          "picture": {
+            "x": 540,
+            "y": 0
+          },
+          "window": {
+            "x": 9,
+            "y": 15
+          },
+          "hash": "ee3abf68",
+          "windowHash": "cf2e88da"
+        },
+        {
+          "name": "S",
+          "center": [
+            8.428571701049805,
+            0,
+            5.285714149475098
+          ],
+          "picture": {
+            "x": 0,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "20ed416b",
+          "windowHash": "99546513"
+        },
+        {
+          "name": "SW",
+          "center": [
+            8.450000762939453,
+            0,
+            5.250000476837158
+          ],
+          "picture": {
+            "x": 180,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "3ef063ff",
+          "windowHash": "c11ddc44"
+        },
+        {
+          "name": "W",
+          "center": [
+            8.5,
+            0,
+            5.285714149475098
+          ],
+          "picture": {
+            "x": 360,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "f1035a45",
+          "windowHash": "d29f6ba4"
+        },
+        {
+          "name": "NW",
+          "center": [
+            8.5,
+            0,
+            5.200000286102295
+          ],
+          "picture": {
+            "x": 540,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "9862b8cf",
+          "windowHash": "7eb13295"
+        }
+      ]
+    },
+    {
+      "name": "village-alley",
+      "world": "www/worlds/village.json",
+      "picture": "village-alley.png",
+      "objects": [
+        {
+          "sprite": "hero",
+          "x": 13,
+          "y": 0,
+          "z": 4.5,
+          "facing": 180
+        },
+        {
+          "sprite": "hero",
+          "x": 14.5,
+          "y": 36,
+          "z": 6.5,
+          "facing": 270
+        },
+        {
+          "sprite": "hero",
+          "x": 9.5,
+          "y": 0,
+          "z": 1.5,
+          "facing": 180,
+          "walked": 0.4
+        },
+        {
+          "sprite": "hero",
+          "x": 8,
+          "y": 0,
+          "z": 6.75,
+          "facing": 270
+        },
+        {
+          "sprite": "hero",
+          "x": 3.5,
+          "y": 0,
+          "z": 4.5,
+          "facing": 45
+        },
+        {
+          "sprite": "tree",
+          "x": 13.5,
+          "y": 0,
+          "z": 9.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 5.5,
+          "y": 0,
+          "z": 1.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 1.5,
+          "y": 0,
+          "z": 2.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 0.75,
+          "y": 0,
+          "z": 3.75,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 0.5,
+          "y": 0,
+          "z": 10.5,
+          "facing": null
+        },
+        {
+          "sprite": "tree",
+          "x": 8.5,
+          "y": 0,
+          "z": 1.25,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 9.7,
+          "y": 0,
+          "z": 4.5,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 9.6,
+          "y": 0,
+          "z": 8.5,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 5.5,
+          "y": 0,
+          "z": 8.5,
+          "facing": null
+        },
+        {
+          "sprite": "bush",
+          "x": 2.4,
+          "y": 0,
+          "z": 7.3,
+          "facing": null
+        }
+      ],
+      "views": [
+        {
+          "name": "N",
+          "center": [
+            9.428571701049805,
+            0,
+            1.5
+          ],
+          "picture": {
+            "x": 0,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 14
+          },
+          "hash": "870d4f09",
+          "windowHash": "dd207f8f"
+        },
+        {
+          "name": "NE",
+          "center": [
+            9.449999809265137,
+            0,
+            1.4500001668930054
+          ],
+          "picture": {
+            "x": 180,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 14
+          },
+          "hash": "f81e1675",
+          "windowHash": "18878309"
+        },
+        {
+          "name": "E",
+          "center": [
+            9.5,
+            0,
+            1.5714285373687744
+          ],
+          "picture": {
+            "x": 360,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "7e68b791",
+          "windowHash": "9625b35b"
+        },
+        {
+          "name": "SE",
+          "center": [
+            9.449999809265137,
+            0,
+            1.5499999523162842
+          ],
+          "picture": {
+            "x": 540,
+            "y": 0
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "42103265",
+          "windowHash": "fc38dfd5"
+        },
+        {
+          "name": "S",
+          "center": [
+            9.571428298950195,
+            0,
+            1.5
+          ],
+          "picture": {
+            "x": 0,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 14
+          },
+          "hash": "7815b38d",
+          "windowHash": "688bb48f"
+        },
+        {
+          "name": "SW",
+          "center": [
+            9.449999809265137,
+            0,
+            1.4500001668930054
+          ],
+          "picture": {
+            "x": 180,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 15
+          },
+          "hash": "7326ad01",
+          "windowHash": "d767bfbf"
+        },
+        {
+          "name": "W",
+          "center": [
+            9.5,
+            0,
+            1.5714285373687744
+          ],
+          "picture": {
+            "x": 360,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 14
+          },
+          "hash": "956ffd29",
+          "windowHash": "ae7ac997"
+        },
+        {
+          "name": "NW",
+          "center": [
+            9.449999809265137,
+            0,
+            1.5499999523162842
+          ],
+          "picture": {
+            "x": 540,
+            "y": 150
+          },
+          "window": {
+            "x": 10,
+            "y": 14
+          },
+          "hash": "b6556a87",
+          "windowHash": "2ba37907"
+        }
+      ]
+    }
+  ]
+}

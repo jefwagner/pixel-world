@@ -8,9 +8,9 @@ unsupervised.
 **POC goal:** a small public demo, and a write-up a person can follow, showing
 texel-perfect terrain, buildings and sprites in all eight views.
 
-**Now:** POC steps 1 to 6, the floor grid, vertical walls, world files,
-billboards, walking with a camera that follows, and view transitions, are built.
-**Next:** POC step 7, reference scenes and release.
+**Now:** the POC is built. **Next:** its release, from `dev` to `main`, which puts
+the demo on GitHub Pages (`notes/publishing.md`), and jef's write-up. Then comes
+the Rust MVP.
 
 ## Built so far
 
@@ -63,7 +63,7 @@ Later steps rely on these facts:
 - **Unsnapped seams.** A flat floor never has gaps, because neighbouring tiles
   share exact edges. In diagonal views an unsnapped camera instead samples
   outside the cells, which puts wrong or empty pixels along the seams. Cardinal
-  views stay correct. Press `S` in the demo to see it.
+  views stay correct. Press `G` in the demo to see it.
 - **Wall cells.** With `s` left to right as seen from outside and `t` down, a
   wall V pixels tall maps to its cell like this. Cardinal, 14 × V: `x = 14·s`,
   `y = V·t`. Diagonal, 10 × (V + 4): `x = 10·s`, and `y = V·t + 5·s − 0.5` for
@@ -108,10 +108,10 @@ Later steps rely on these facts:
   smoothstep and settles on a crossfade. Here azimuth turns smoothly, the turn
   speeds up and brakes, and the pixels dither.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
-  window of it is shown at 4×. The window slides while the tiles stay put. It
-  can move by single screen pixels, a quarter of a buffer pixel, and stay
-  sharp: every buffer pixel is still 4 screen pixels wide, except where the
-  window's edge cuts one off.
+  window of it is shown at the largest whole-number scale that fits. The window
+  slides while the tiles stay put. It can move by single screen pixels, a quarter
+  of a buffer pixel at 4×, and stay sharp: every buffer pixel still covers the
+  same number of screen pixels, except where the window's edge cuts one off.
 - **The UV orientation map.** The quad's UVs turn with the camera, but the cells
   are already turned, so each view first reorients its UVs
   (`viewUvOrientation()` in `www/tiles.mjs`). The UV square is mirrored as seen
@@ -152,14 +152,16 @@ See "Built so far".
 
 See "Built so far".
 
-### POC step 7: reference scenes and release
+### POC step 7: reference scenes and release (built 2026-12-30, not released yet)
 
-- A few fixed scenes with recorded hashes in all eight views. The Rust port is
-  checked against these.
-- The public demo.
-- The write-up, which explains the steps at a high level. The pages in
-  `~/wiki/kb/` are a starting point.
-- A release from `dev` to `main`.
+- **Reference scenes:** five fixed scenes in all eight views, with pictures and
+  hashes in `references/`. The Rust port is checked against these.
+  `notes/reference-scenes.md` explains them.
+- **The demo page** opens on the village and is ready for visitors.
+- **Still to do:** the release from `dev` to `main`, which publishes the demo. jef
+  sets up GitHub Pages first, following `notes/publishing.md`.
+- **The write-up** is a post on jef's blog, in jef's words.
+  `notes/write-up-material.md` has the facts and pictures for it.
 
 ### Stretch: sloped roofs (built 2026-12-30)
 
@@ -199,9 +201,6 @@ a plan to follow.
 - How the engine would plug into other games and tools.
 
 ## Open questions
-
-- **Sizes:** the demo's buffer and window.
-- **Hosting:** where the public demo lives.
 
 Longer-range design questions, such as lighting, are in
 `notes/open-questions.md`. Lighting is not planned for the POC.

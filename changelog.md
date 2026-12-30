@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-30 — POC step 7: reference scenes, demo page and publishing
+
+Done with jef in tdd mode on `agent/release`. The proof of concept is now built.
+The release, from `dev` to `main`, is still to come.
+
+- **Reference scenes.** `references/` holds five scenes in all eight views, as
+  pictures and as a JSON file with cameras, objects and hashes, so that the Rust
+  port has something to match. `notes/reference-scenes.md` explains them without
+  the JavaScript.
+- **A page for visitors.** The demo opens on the village, with a line about the
+  keys. The picture takes the largest whole-number scale that fits, in real
+  screen pixels. Without WebGPU, or if loading fails, the page says so in plain
+  words. Snapping moved from `S` to `G`, because visitors who walk with W, A, S
+  and D would have broken the seams.
+- **Publishing.** `notes/pages.yml` is a GitHub Actions workflow that tests, then
+  publishes only `www/`, whenever `main` changes. jef has to move it into place and
+  enable Pages, because the agents' token can't: see `notes/publishing.md`.
+- **Material for the write-up.** `notes/write-up-material.md` and
+  `notes/pictures/`: facts, checked numbers and pictures. The post is jef's to
+  write.
+- **For control: the old wiki pages.** The material lists eight places where
+  `Pixel-Math`, `Pixel-Perfect-Rendering`, `Camera-Snapping-and-Scrolling` and
+  `View-Transitions` in `~/wiki/kb/` are wrong or differ. New among them: the
+  diagonal floor formula adds 5 where 9-row cells need 4.5, and View-Transitions
+  repeats the wrong wall formula.
+- **Learned:** seams appear only when the camera is more than about a quarter of a
+  pixel off its grid. This comes from a simulation.
+- **Decided:** the window stays 160 × 120, the demo lives at
+  `https://jefwagner.github.io/pixel-world/`, and the jumpy scrolling stays for
+  the public demo.
+- **Verification.** jef confirmed in the browser that all 192 combinations of
+  world, floor and view match. Not compared in a browser: the fifth reference
+  scene, with the hero in an alley. Not tested before the release: the workflow,
+  and the demo at its public address.
+- There are 283 tests, up from 262.
+- Next is the release, then the plan for the Rust MVP.
+
 ## 2026-12-30 — POC stretch goal: sloped roofs
 
 Done with jef in tdd mode on `agent/roofs`.

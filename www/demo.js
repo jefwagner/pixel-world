@@ -83,12 +83,13 @@ import {
   worldHeight,
 } from './sprites.mjs';
 import { advanceTurn, neighbour, pressTurn, stillAt, turnCamera } from './turning.mjs';
+import { NoWebGpuError, failureMessage, fitPicture } from './page.mjs';
 import { findObstacles, walk, walkHeading } from './walking.mjs';
 import { parseWorld } from './world.mjs';
 
 // The worlds in ./worlds/, in the order B cycles them, and the one shown first.
 const WORLD_FILES = ['floor.json', 'block.json', 'building.json', 'village.json'];
-const START_WORLD = 'building.json';
+const START_WORLD = 'village.json';
 
 // Nearer means a larger depth in our camera matrix, so the depth buffer clears
 // to 0 and keeps the greater value.
@@ -315,21 +316,24 @@ async function verifyAllScenes() {
 }
 window.verifyAllScenes = verifyAllScenes;
 
-// Get a handle to the gpu adaptor and device
-// - early exit with error message is missing
+// Get a handle to the GPU device, and set up the canvas for it. Throws a
+// NoWebGpuError if there is none.
 //
 // @returns {Promise<{device: GPUDevice, context: GPUCanvasContext,
 //                    format: string}>}
 async function initGPU() {
   console.log("Checking for webgpu features");
-  const adapter = await navigator.gpu?.requestAdapter();
-  const device = await adapter?.requestDevice();
-  if (!device) {
-    throw new Error('...need a browser that supports WebGPU');
+  let device = null;
+  try {
+    const adapter = await navigator.gpu?.requestAdapter();
+    device = await adapter?.requestDevice();
+  } catch (cause) {
+    throw new NoWebGpuError('no WebGPU device', { cause });
   }
+  const context = device && canvas.getContext('webgpu');
+  if (!context) throw new NoWebGpuError('no WebGPU device');
   console.log("... webgpu found");
 
-  const context = canvas.getContext('webgpu');
   const format = navigator.gpu?.getPreferredCanvasFormat();
   context.configure({
     device: device,
@@ -423,6 +427,9 @@ async function createAssets(device) {
 
   console.log("Loading shader");
   const shaderResponse = await fetch("./shader.wgsl");
+  if (!shaderResponse.ok) {
+    throw new Error(`failed to load shader.wgsl: ${shaderResponse.status}`);
+  }
   const shaderCode = await shaderResponse.text();
   const shaderModule = device.createShaderModule({ code: shaderCode });
   console.log("...shader compiled successfully");
@@ -1183,7 +1190,7 @@ const ARROW_KEYS = {
 
 // Controls. E and Q turn the view. The rest are for debugging: V jumps to the next
 // view; T cycles the floor layouts;
-// B cycles the worlds; S turns camera snapping off and on.
+// B cycles the worlds; G turns snapping the camera to its grid off and on.
 // Arrows walk the player. In worlds without one they nudge the continuous view
 // target (Shift = quarter step), so the camera snaps at cell boundaries while the
 // crop window slides continuously.
@@ -1197,6 +1204,8 @@ function installViewDebugKeys() {
   });
 
   window.addEventListener('keydown', (event) => {
+    // Leave the browser's own shortcuts alone, such as Ctrl+S.
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const key = event.key.toLowerCase();
 
     if (key === 'v') {
@@ -1229,7 +1238,7 @@ function installViewDebugKeys() {
       return;
     }
 
-    if (key === 's') {
+    if (key === 'g') {
       state.snap = !state.snap;
       console.log(`[snap] ${state.snap ? 'on' : 'off'}`);
       return;
@@ -1263,11 +1272,37 @@ function installViewDebugKeys() {
 // Create the canvas we will be working with
 console.log("Creating canvas");
 const demoDiv = document.getElementById("demo");
+const help = document.getElementById("help");
 const canvas = document.createElement('canvas');
-demoDiv.appendChild(canvas);
 canvas.id = 'demoCanvas';
-canvas.width = 640;
-canvas.height = 480;
+resizeCanvas();
+demoDiv.appendChild(canvas);
+window.addEventListener('resize', resizeCanvas);
+
+// Make the picture as large as fits above the help line. Only the present pass
+// depends on this size. The render loop draws again before the page is shown.
+function resizeCanvas() {
+  const { clientWidth, clientHeight } = document.documentElement;
+  const fit = fitPicture({
+    width: clientWidth,
+    height: clientHeight - help.offsetHeight,
+    pixelRatio: window.devicePixelRatio,
+  });
+  // Setting a size clears the canvas, even if it's the same size.
+  if (canvas.width !== fit.width) canvas.width = fit.width;
+  if (canvas.height !== fit.height) canvas.height = fit.height;
+  canvas.style.width = `${fit.cssWidth}px`;
+  canvas.style.height = `${fit.cssHeight}px`;
+}
+
+// Show a message in place of the picture.
+function showFailure(error) {
+  const message = document.getElementById("message");
+  message.textContent = failureMessage(error);
+  message.hidden = false;
+  help.hidden = true;
+  demoDiv.hidden = true;
+}
 
 // Create all GPU resources. Creation happens exactly once; nothing here is
 // called again on subsequent frames.
@@ -1350,4 +1385,5 @@ init()
   })
   .catch((err) => {
     console.error(err);
+    showFailure(err);
   });

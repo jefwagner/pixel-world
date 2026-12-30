@@ -5,6 +5,9 @@ A 2D-feeling 3D game/world engine that renders through a real 3D pipeline
 adventure game. The camera snaps to 8 views with Fez-style quick transitions,
 and every texture is pre-authored per view — the engine samples, it never warps.
 
+**Demo:** <https://jefwagner.github.io/pixel-world/>. It needs a browser with
+WebGPU, and a keyboard.
+
 **This README is for you. `AGENTS.md` is for the agent.** They overlap only
 where the agent needs the same rules you do.
 
@@ -17,24 +20,24 @@ which every pixel on screen was drawn by hand for the view you see it in.
 
 ## Current state
 
-A proof of concept in progress: a two-stage renderer (`www/demo.js`) — a tiled
+A finished proof of concept: a two-stage renderer (`www/demo.js`) — a tiled
 floor with buildings and sprites on it, loaded from a world file and drawn with
 instanced calls for floors and flat roofs, walls, sloped roofs, and sprites, with
 a depth buffer, rendered into a 180×150 internal buffer, cropped to a 160×120 visible
-window and presented at 4× integer scale with nearest-neighbour filtering. `Q`
-and `E` turn the camera between the eight `VIEWS`, and `V` jumps to the next
-one. In a still view, each frame is snapped to the Ch3 constraint grid and the
-crop window slides by the remainder. The scene pass samples the per-view tile
+window and presented at the largest whole-number scale that fits the browser
+window, with nearest-neighbour filtering. `Q` and `E` turn the camera between
+the eight `VIEWS`, and `V` jumps to the next one. In a still view, each frame is
+snapped to the Ch3 constraint grid and the crop window slides by the remainder. The scene pass samples the per-view tile
 spritesheets 1:1 for the current view; `T` cycles the floor layouts: the world's
 own, then one filled with each of the five tiles. `B` cycles the worlds in
 `www/worlds/`: a bare floor, one block, a building, and a village. In the
 village the arrow keys walk a hero, and the camera follows; elsewhere they move
-the camera. `S` turns the camera snapping off, which spoils the seams in
+the camera. `G` turns the camera snapping off, which spoils the seams in
 diagonal views. `window.snapshot()` reads the internal buffer back as a pixel
 fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
-Next is POC step 7: reference scenes, a public demo and a write-up. A Rust/wgpu
-version follows the proof of concept.
+Next is the first release, which publishes the demo, and a blog post about it. A
+Rust/wgpu version follows, checked against the pictures in `references/`.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at
@@ -72,6 +75,12 @@ python3 -m http.server 8000 --directory www
 
 Requires a browser with WebGPU enabled (Chrome/Edge 113+, or Safari 18+).
 
+## Publishing
+
+GitHub Pages serves the demo from `main`. Every change to `main` runs the tests,
+then publishes `www/` and nothing else. `notes/publishing.md` has the setup, what
+to check, and how to take the demo offline.
+
 ## Tests
 
 The pure halves of the renderer run under Node's built-in test runner — there is
@@ -104,14 +113,20 @@ it is exposed over HTTP.
 | `www/walls.mjs` | pure wall geometry, cell transforms and instance data (Node-testable) |
 | `www/scene.mjs` | pure surfaces of a world and their predicted frame (Node-testable) |
 | `www/sprites.mjs` | pure sprite pictures, positions and instance data (Node-testable) |
+| `www/page.mjs` | pure picture size and messages for the page (Node-testable) |
 | `www/worlds/` | the demo's worlds, in the format of `notes/world-format.md` |
 | `www/world.mjs` | pure world file reader (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
+| `tools/make-pictures.mjs` | rewrites the write-up's pictures |
+| `references/` | reference pictures and hashes of five scenes, written by `node tools/make-references.mjs` |
 | `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
+| `notes/write-up-material.md`, `notes/pictures/` | facts, numbers and pictures for the blog post |
+| `notes/publishing.md` | how the public demo is published |
+| `notes/reference-scenes.md` | how to check another renderer against `references/` |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
 | `ROADMAP.md` | the plan: what is built and the steps ahead |
 | `todo.md` | session-scoped actionable items (1–4, one commit each) |
