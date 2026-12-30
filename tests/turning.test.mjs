@@ -10,7 +10,9 @@ import {
 import {
   aimAtObject, followCamera, projectFeet, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
-import { TURN_SECONDS, turnCamera } from '../www/turning.mjs';
+import {
+  TURN_SECONDS, advanceTurn, neighbour, pressTurn, stillAt, turnCamera,
+} from '../www/turning.mjs';
 
 const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
 const TARGETS = [[4, 0, 4], [3.93, 0, 4.21], [7.13, 0, 6.37], [8.5, 0, 5.25]];
@@ -67,23 +69,23 @@ test('the azimuth goes the short way round', () => {
   assertNear(azimuthAt(VIEWS[0], VIEWS[7], 0.5), 337.5, 1e-9, '0 to 315');
 });
 
-test('everything eases together', () => {
+test('everything in the camera moves together', () => {
   const [start, end] = [VIEWS[0], VIEWS[1]].map((view) => placeCamera(view, TARGETS[1]));
-  for (const [t, done] of [[0.25, 0.15625], [0.5, 0.5], [0.75, 0.84375]]) {
-    const { cameraView, cropOffset } = turnCamera(start, end, t);
+  for (const done of [0.25, 0.5, 0.75]) {
+    const { cameraView, cropOffset } = turnCamera(start, end, done);
     const blend = (a, b) => a + (b - a) * done;
     for (const key of ['azimuth', 'elevation', 'stretchWidth', 'stretchHeight']) {
       assertNear(
-        cameraView[key], blend(start.cameraView[key], end.cameraView[key]), 1e-9, `${key} at ${t}`,
+        cameraView[key], blend(start.cameraView[key], end.cameraView[key]), 1e-9, `${key} at ${done}`,
       );
     }
     for (const i of [0, 1, 2]) {
       const expected = blend(start.cameraView.center[i], end.cameraView.center[i]);
-      assertNear(cameraView.center[i], expected, 1e-6, `center ${i} at ${t}`);
+      assertNear(cameraView.center[i], expected, 1e-6, `center ${i} at ${done}`);
     }
     for (const axis of ['x', 'y']) {
       assertNear(
-        cropOffset[axis], blend(start.cropOffset[axis], end.cropOffset[axis]), 1e-9, `${axis} at ${t}`,
+        cropOffset[axis], blend(start.cropOffset[axis], end.cropOffset[axis]), 1e-9, `${axis} at ${done}`,
       );
     }
   }
@@ -134,9 +136,9 @@ test('a free camera keeps its target in the middle through a turn', () => {
 
 test('nothing jumps during a turn', () => {
   const STEPS = 300;
-  // The fastest step of the easing, for a point 6 tiles away, in art pixels.
-  // A little is added for the centre and the stretch, which ease too.
-  const arc = 6 * 14 * (Math.PI / 4) * 1.5 / STEPS + 0.03;
+  // One step's arc for a point 6 tiles away, in art pixels. A little is added for
+  // the centre and the stretch, which change too.
+  const arc = 6 * 14 * (Math.PI / 4) / STEPS + 0.03;
   for (const { from, to, label } of TURNS) {
     for (const [x, , z] of TARGETS) {
       const hero = { sprite: 'hero', x, y: 0, z, facing: 90 };
@@ -163,4 +165,117 @@ test('nothing jumps during a turn', () => {
       }
     }
   }
+});
+
+// --- which view --------------------------------------------------------
+
+const press = (heading, ...steps) => steps.reduce(pressTurn, heading);
+
+test('a press turns to the neighbouring view', () => {
+  for (let viewIndex = 0; viewIndex < 8; viewIndex++) {
+    for (const [step, after] of [[1, (viewIndex + 1) % 8], [-1, (viewIndex + 7) % 8]]) {
+      const pressed = pressTurn(stillAt(viewIndex), step);
+      assert.deepEqual(pressed, { viewIndex, step, done: 0, speed: 0, next: 0 });
+      const halfway = advanceTurn(pressed, TURN_SECONDS / 2);
+      assert.deepEqual([halfway.viewIndex, halfway.step], [viewIndex, step]);
+      assertNear(halfway.done, 0.5, 0.01, 'halfway');
+      assert.deepEqual(advanceTurn(halfway, TURN_SECONDS / 2 + 0.005), stillAt(after));
+    }
+  }
+});
+
+test('a still view stays as it is, and nothing passed in changes', () => {
+  assert.deepEqual(advanceTurn(stillAt(3), 10), stillAt(3));
+  const turning = Object.freeze(
+    advanceTurn(pressTurn(stillAt(3), 1), 0.1),
+  );
+  for (const heading of [Object.freeze(stillAt(3)), turning]) {
+    pressTurn(heading, -1);
+    advanceTurn(heading, 0.1);
+    advanceTurn(heading, 10);
+  }
+});
+
+test('one press is remembered during a turn, and the latest wins', () => {
+  const finish = (heading) => advanceTurn(heading, 10);
+  assert.deepEqual(press(stillAt(0), 1, 1), {
+    viewIndex: 0, step: 1, done: 0, speed: 0, next: 1,
+  });
+  assert.deepEqual(finish(press(stillAt(0), 1, 1)), stillAt(2));
+  assert.deepEqual(finish(press(stillAt(0), 1, 1, 1)), stillAt(2));
+  assert.deepEqual(finish(press(stillAt(0), 1, -1)), stillAt(0));
+  assert.deepEqual(finish(press(stillAt(0), 1, 1, -1)), stillAt(0));
+
+  // The remembered press has been used up once its turn starts.
+  const second = advanceTurn(press(stillAt(0), 1, 1), 0.35);
+  assert.deepEqual([second.viewIndex, second.step, second.next], [1, 1, 0]);
+});
+
+test('turns take the same time at any frame rate', () => {
+  // Without braking in between, twice as far takes only √2 times as long.
+  for (const [presses, expected] of [[[1], 0.3], [[1, 1], 0.3 * Math.SQRT2], [[1, -1], 0.6]]) {
+    for (const frame of [1 / 60, 1 / 144, 0.1]) {
+      let heading = press(stillAt(0), ...presses);
+      let seconds = 0;
+      while (heading.step !== 0) {
+        heading = advanceTurn(heading, frame);
+        seconds += frame;
+        assert.ok(seconds < 1, 'never ends');
+      }
+      // It ends in the first frame after the expected time, give or take 5 ms.
+      assert.ok(
+        seconds > expected - 0.005 && seconds < expected + frame + 0.005,
+        `${presses}: ${seconds} s in frames of ${frame} s`,
+      );
+    }
+  }
+  assert.deepEqual(advanceTurn(press(stillAt(0), 1, 1), 5), stillAt(2));
+});
+
+// The view's position and speed every millisecond, in views from the start. The
+// second press comes after some seconds.
+function doubleTap(secondPress) {
+  let heading = pressTurn(stillAt(0), 1);
+  const path = [];
+  for (let ms = 0; heading.step !== 0; ms++) {
+    if (ms === Math.round(secondPress * 1000)) heading = pressTurn(heading, 1);
+    heading = advanceTurn(heading, 0.001);
+    path.push({ position: heading.viewIndex + heading.done, speed: heading.speed });
+  }
+  assert.equal(heading.viewIndex, 2);
+  return path;
+}
+
+test('a double tap goes through the middle view without stopping', () => {
+  // Tapped in time, it still speeds up until it reaches the middle view.
+  const early = doubleTap(0.1).filter(({ position }) => position < 0.95);
+  for (let i = 1; i < early.length; i++) {
+    assert.ok(early[i].speed > early[i - 1].speed, `slows down at ${early[i].position}`);
+  }
+  // Tapped while braking, it speeds up again at once.
+  const late = doubleTap(0.25);
+  assert.ok(late[249].speed < late[200].speed, 'was braking');
+  assert.ok(late[255].speed > late[249].speed, 'speeds up again');
+  assert.ok(Math.min(...late.slice(250, 300).map(({ speed }) => speed)) > 1, 'never stops');
+});
+
+test('two turns sweep from one view through the next', () => {
+  const placed = VIEWS.map((view) => placeCamera(view, TARGETS[2]));
+  let heading = press(stillAt(0), 1, 1);
+  let last = 0;
+  let closest = Infinity; // to the view between, in degrees
+  let camera;
+  while (heading.step !== 0) {
+    heading = advanceTurn(heading, 1 / 60);
+    const { viewIndex, step, done } = heading;
+    camera = step === 0 ? placed[viewIndex] : turnCamera(
+      placed[viewIndex], placed[neighbour(viewIndex, step)], done,
+    );
+    const { azimuth } = camera.cameraView;
+    assert.ok(azimuth >= last, `${azimuth} after ${last}`);
+    closest = Math.min(closest, Math.abs(azimuth - 45));
+    last = azimuth;
+  }
+  assert.ok(closest < 5, `${closest} degrees from NE`);
+  assert.deepEqual(camera, placed[2]);
 });

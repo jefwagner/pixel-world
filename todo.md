@@ -34,7 +34,7 @@ outside a cell. Moving each sample to the nearest filled texel removed them all.
   - Tests: no empty texels in any of the 16 turns, and exact first and last
     frames.
 
-- [ ] **3. Turn in the demo.**
+- [x] **3. Turn in the demo.**
   - `Q` and `E` turn by 45°, in about 0.3 s. A press during a turn is remembered,
     so two presses make a 90° turn through the view between.
   - The hero and the camera's target wait while the view turns. Held arrow keys
