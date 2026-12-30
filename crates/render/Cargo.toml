@@ -1,0 +1,21 @@
+[package]
+name = "pixelworld-render"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+description = "PixelWorld's wgpu renderer"
+
+[dependencies]
+bytemuck = "1.25.2"
+pixelworld-core = { version = "0.1.0", path = "../core" }
+
+# Vulkan here, and the browser's own WebGPU there. WebGL isn't a fallback.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "vulkan"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu"] }
+
+[dev-dependencies]
+serde_json = "1.0.158"
