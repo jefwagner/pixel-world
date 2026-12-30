@@ -265,6 +265,16 @@ export function wallNames(manifest) {
 }
 
 /**
+ * Sorted sprite names from a validated manifest. Empty for a set without any.
+ *
+ * @param {object} manifest
+ * @returns {string[]}
+ */
+export function spriteNames(manifest) {
+  return Object.keys(manifest.sprites).sort();
+}
+
+/**
  * Look up a spritesheet by name.
  *
  * @param {object} manifest

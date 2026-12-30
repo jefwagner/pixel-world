@@ -14,6 +14,7 @@ import {
   viewUvOrientation,
   orientedCellTransform,
   sceneParams,
+  spriteNames,
   wallNames,
 } from "../www/tiles.mjs";
 
@@ -255,6 +256,13 @@ test("wallNames returns the sorted wall names", () => {
   const floorOnly = makeFixture();
   floorOnly.walls = {};
   assert.deepEqual(wallNames(floorOnly), []);
+});
+
+test("spriteNames returns the sorted sprite names", () => {
+  assert.deepEqual(spriteNames(realManifest()), ["bush", "hero", "tree"]);
+  const plain = makeFixture();
+  plain.sprites = {};
+  assert.deepEqual(spriteNames(plain), []);
 });
 
 // --- sheetFor ----------------------------------------------------------

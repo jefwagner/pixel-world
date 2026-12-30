@@ -95,6 +95,7 @@ it is exposed over HTTP.
 | `www/floor.mjs` | pure floor layouts and instance data (Node-testable) |
 | `www/walls.mjs` | pure wall geometry, cell transforms and instance data (Node-testable) |
 | `www/scene.mjs` | pure surfaces of a world and their predicted frame (Node-testable) |
+| `www/sprites.mjs` | pure sprite pictures, positions and instance data (Node-testable) |
 | `www/worlds/` | the demo's worlds, in the format of `notes/world-format.md` |
 | `www/world.mjs` | pure world file reader (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |

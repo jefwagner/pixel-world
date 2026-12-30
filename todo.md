@@ -37,7 +37,7 @@ Decided with jef while planning:
   - Rejects unknown sprites and directions, and feet outside the map. Overlapping
     a building or another object is allowed.
 
-- [ ] **3. Predict sprites in Node**, so that the GPU has something to match.
+- [x] **3. Predict sprites in Node**, so that the GPU has something to match.
   - New pure module `www/sprites.mjs`: which picture to show in each view, the
     quad's size and position, and its instance data.
   - `composeScene()` pastes sprites after the blocks, farthest first, and leaves

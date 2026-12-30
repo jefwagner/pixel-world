@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
   INSTANCE_FLOATS, cellOrigin, floorInstances, tileRects,
 } from '../www/floor.mjs';
@@ -14,7 +14,11 @@ import {
 import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
-  sceneParams, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
+  SPRITE_INSTANCE_FLOATS, SPRITE_ORDER_STEP,
+  spriteCells, spriteInstances, spriteOrigin, spritePicture,
+} from '../www/sprites.mjs';
+import {
+  sceneParams, spriteNames as spriteNamesOf, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
   wallNames as wallNamesOf,
 } from '../www/tiles.mjs';
 import {
@@ -24,9 +28,10 @@ import {
 import { parseWorld } from '../www/world.mjs';
 import { readWorld, resolveFromWorlds, worldFiles } from './worldFiles.mjs';
 
-const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
 const tileNames = namesOf(manifest);
 const wallNames = wallNamesOf(manifest);
+const spriteNames = spriteNamesOf(manifest);
 const worldNames = Object.keys(worldFiles);
 const worldOf = (name) => readWorld(name, manifest);
 const layout = worldOf('floor');
@@ -55,7 +60,13 @@ const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' 
 
 // A CPU version of the scene pass with a depth buffer, reading the same buffers
 // as the GPU. Each surface is a real quad: a corner, and two edges a and b.
-function shadeScene(surfaces, cameraView, isNearer = (depth, best) => depth > best) {
+//
+// objects are drawn as sprites. isUpright = false gives a whole sprite the depth
+// of its feet, which is wrong.
+function shadeScene(
+  surfaces, cameraView, isNearer = (depth, best) => depth > best,
+  { objects = [], isUpright = true } = {},
+) {
   const C = createCamera(cameraView);
   const project = ([x, y, z]) => [
     (C[0] * x + C[4] * y + C[8] * z + C[12] + 1) / 2 * BUFFER_WIDTH,
@@ -136,6 +147,37 @@ function shadeScene(surfaces, cameraView, isNearer = (depth, best) => depth > be
         Math.floor((v0 + (v1 - v0) * cellV) * sheets.walls.height),
       ];
     });
+  }
+
+  // Sprites: the feet are projected, and the quad is moved to whole pixels.
+  const sheet = sheets.sprites;
+  const pictures = spriteCells(manifest, spriteNames, cameraView.azimuth);
+  const instances = spriteInstances(objects, spriteNames);
+  const snap = (value) => Math.round(value - 1 / 256);
+  for (let i = 0; i < instances.length; i += SPRITE_INSTANCE_FLOATS) {
+    const [x, y, z, index, steps] = instances.subarray(i, i + SPRITE_INSTANCE_FLOATS);
+    const [u0, v0, u1, v1, width, height] = pictures.subarray(index * 8, index * 8 + 6);
+    const feet = project([x, y, z]);
+    const left = snap(feet[0] - width / 2);
+    const bottom = snap(feet[1]);
+    const depthPerPixel = isUpright ? C[6] * LEVEL_HEIGHT / 12 : 0;
+    for (let row = 0; row < height; row++) {
+      for (let column = 0; column < width; column++) {
+        const px = left + column;
+        const py = bottom - height + row;
+        if (px < 0 || py < 0 || px >= BUFFER_WIDTH || py >= BUFFER_HEIGHT) continue;
+        const texelX = Math.floor((u0 + (u1 - u0) * (column + 0.5) / width) * sheet.width);
+        const texelY = Math.floor((v0 + (v1 - v0) * (row + 0.5) / height) * sheet.height);
+        const from = (texelY * sheet.width + texelX) * 4;
+        if (sheet.data[from + 3] === 0) continue;
+
+        const at = py * BUFFER_WIDTH + px;
+        const depth = feet[2] + steps * SPRITE_ORDER_STEP + (height - row - 0.5) * depthPerPixel;
+        if (depths[at] !== null && !isNearer(depth, depths[at])) continue;
+        depths[at] = depth;
+        data.set(sheet.data.subarray(from, from + 4), at * 4);
+      }
+    }
   }
   return { width: BUFFER_WIDTH, height: BUFFER_HEIGHT, data };
 }
@@ -322,5 +364,147 @@ test('the recorded baselines have not changed', () => {
       return summarise({ ...compose(surfaces, cameraView), format: 'rgba8unorm' }).hash;
     });
     assert.deepEqual(actual, hashes, name);
+  }
+});
+
+// --- sprites -----------------------------------------------------------
+
+// The frame composeScene() predicts for a world with its objects.
+const composeWorld = (world, cameraView, objects = world.objects) => composeScene({
+  manifest,
+  sheets,
+  tileNames,
+  surfaces: sceneSurfaces(world.blocks, world, tileNames),
+  cameraView,
+  blocks: world.blocks,
+  objects,
+});
+
+const field = (objects, buildings = []) => parseWorld({
+  version: 1,
+  name: 'field',
+  tileset: 'basic.json',
+  legend: { g: { top: 'grass' }, h: { top: 'stone', wall: 'brick' } },
+  terrain: { tiles: new Array(8).fill('gggggggg') },
+  buildings,
+  objects,
+}, manifest);
+
+// The awkward cases, around a gate and a house.
+const stagedWorld = () => field([
+  { sprite: 'hero', x: 3.5, y: 0, z: 2.5, facing: 'S' }, // under the gate
+  { sprite: 'hero', x: 3.5, y: 36, z: 2.25, facing: 'E' }, // on top of it
+  { sprite: 'hero', x: 4.2, y: 0, z: 1.5, facing: 'S' }, // close to a pillar, on its far side
+  { sprite: 'hero', x: 3.5, y: 0, z: 5.2, facing: 'W' }, // close beside the other pillar
+  { sprite: 'hero', x: 2, y: 0, z: 1, facing: 'N' }, // exactly in the plane of its faces
+  { sprite: 'bush', x: 4, y: 0, z: 4.5 }, // exactly in the plane of a wall
+  { sprite: 'hero', x: 5.95, y: 0, z: 5.5, facing: 'W' }, // against the house
+  { sprite: 'hero', x: 6.5, y: 0, z: 4.9, facing: 'N' },
+  { sprite: 'tree', x: 5.6, y: 0, z: 6.5 }, // the tree sticks into the house
+  { sprite: 'bush', x: 7.2, y: 0, z: 5.3 }, // partly inside the house
+  { sprite: 'tree', x: 1.5, y: 0, z: 4.5 }, // three that overlap each other
+  { sprite: 'tree', x: 1.5, y: 0, z: 5.25 },
+  { sprite: 'hero', x: 1.1, y: 0, z: 4.8, facing: 'SE' },
+  { sprite: 'tree', x: 0, y: 0, z: 0 }, // over the edge of the map
+  { sprite: 'bush', x: 7.99, y: 5, z: 7.99 },
+], [
+  { x: 3, y: 0, z: 1, block: 'h', height: [[24, 0, 0, 24]] },
+  { x: 3, y: 24, z: 1, block: 'h', height: [[12, 12, 12, 12]] },
+  { x: 6, y: 0, z: 5, block: 'h', height: [[12, 24], [24, 24]] },
+]);
+
+test('a sprite in the open is copied unchanged', () => {
+  const world = field([{ sprite: 'hero', x: 4.3, y: 0, z: 3.8, facing: 'S' }]);
+  const [object] = world.objects;
+  for (const { view, cameraView, label } of snappedViews()) {
+    const frame = composeWorld(world, cameraView);
+    const ground = composeWorld(world, cameraView, []);
+    const rect = spritePicture(manifest, object, view.azimuth);
+    const origin = spriteOrigin(cameraView, object, rect);
+    for (let y = -1; y <= rect.height; y++) {
+      for (let x = -1; x <= rect.width; x++) {
+        const isInside = x >= 0 && y >= 0 && x < rect.width && y < rect.height;
+        const from = ((rect.y + y) * sheets.sprites.width + rect.x + x) * 4;
+        const at = ((origin.y + y) * BUFFER_WIDTH + origin.x + x) * 4;
+        const isOpaque = isInside && sheets.sprites.data[from + 3] === 255;
+        const expected = isOpaque
+          ? sheets.sprites.data.subarray(from, from + 4) : ground.data.subarray(at, at + 4);
+        assert.deepEqual([...frame.data.subarray(at, at + 4)], [...expected], `${label} ${x},${y}`);
+      }
+    }
+  }
+});
+
+test('awkwardly placed sprites match the depth-buffer renderer', () => {
+  const world = stagedWorld();
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  for (const { cameraView, label } of snappedViews()) {
+    const shaded = shadeScene(surfaces, cameraView, undefined, { objects: world.objects });
+    assertSameImage(composeWorld(world, cameraView), shaded, label);
+  }
+});
+
+test('sprites at random places in the village match too', () => {
+  const world = worldOf('village');
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const objects = Array.from({ length: 40 }, (_, i) => ({
+    sprite: spriteNames[i % 3],
+    x: random() * world.width,
+    y: Math.floor(random() * 3) * 12,
+    z: random() * world.depth,
+    facing: spriteNames[i % 3] === 'hero' ? Math.floor(random() * 8) * 45 : null,
+  }));
+  for (const view of VIEWS) {
+    const { cameraView } = placeCamera(view, [world.width / 2, 0, world.depth / 2]);
+    assertSameImage(
+      composeWorld(world, cameraView, objects),
+      shadeScene(surfaces, cameraView, undefined, { objects }),
+      `${view.azimuth}`,
+    );
+  }
+});
+
+test('at the same depth, the object listed first is in front', () => {
+  const at = { sprite: 'hero', x: 4.5, y: 0, z: 4.5 };
+  const pair = field([{ ...at, facing: 'S' }, { ...at, facing: 'E' }]);
+  const [first, second] = pair.objects;
+  const surfaces = sceneSurfaces([], pair, tileNames);
+  for (const { cameraView, label } of snappedViews()) {
+    const frames = [[first, second], [second, first]].map((objects) => {
+      const frame = composeWorld(pair, cameraView, objects);
+      assertSameImage(
+        frame, shadeScene(surfaces, cameraView, undefined, { objects }), label,
+      );
+      // Where the one in front is opaque, it looks as if it were alone.
+      const alone = composeWorld(pair, cameraView, [objects[0]]);
+      const rect = spritePicture(manifest, objects[0], cameraView.azimuth);
+      const origin = spriteOrigin(cameraView, objects[0], rect);
+      for (let y = 0; y < rect.height; y++) {
+        for (let x = 0; x < rect.width; x++) {
+          const from = ((rect.y + y) * sheets.sprites.width + rect.x + x) * 4;
+          if (sheets.sprites.data[from + 3] === 0) continue;
+          const pixel = ((origin.y + y) * BUFFER_WIDTH + origin.x + x) * 4;
+          for (let c = 0; c < 3; c++) assert.equal(frame.data[pixel + c], alone.data[pixel + c], label);
+        }
+      }
+      return frame;
+    });
+    assert.ok(countDifferences(frames[0], frames[1]).count > 0, label);
+  }
+});
+
+test('a sprite needs its upright depth to match', () => {
+  const world = stagedWorld();
+  const surfaces = sceneSurfaces(world.blocks, world, tileNames);
+  for (const { cameraView, label } of snappedViews()) {
+    const flat = shadeScene(
+      surfaces, cameraView, undefined, { objects: world.objects, isUpright: false },
+    );
+    assert.ok(countDifferences(composeWorld(world, cameraView), flat).count > 0, label);
   }
 });
