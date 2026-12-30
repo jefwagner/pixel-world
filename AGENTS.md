@@ -14,13 +14,15 @@ blog (now distilled into the knowledge base, `~/wiki/kb/`); the rendering
 concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
-Current state: a WebGPU proof of concept in vanilla JavaScript. It loads small
-worlds from JSON files and draws their floors, buildings, sloped roofs and
-sprites exactly in all eight views, through a two-stage renderer (internal buffer, then an
-integer-scale nearest-neighbor blit). A hero walks around the village, with
-collisions and a camera that follows. The view turns smoothly between
-neighbouring views. Next is POC step 7, reference scenes and a public demo. A
-Rust/wgpu port comes after the POC. See `ROADMAP.md`.
+Current state: the WebGPU proof of concept in vanilla JavaScript is built, but
+not released yet. It loads small worlds from JSON files and draws their floors,
+buildings, sloped roofs and sprites exactly in all eight views, through a
+two-stage renderer (internal buffer, then an integer-scale nearest-neighbor
+blit). A hero walks around the village, with collisions and a camera that
+follows. The view turns smoothly between neighbouring views. Next is the release
+from `dev` to `main`, which publishes the demo on GitHub Pages. Then comes a
+Rust/wgpu port, checked against the pictures and hashes in `references/`. See
+`ROADMAP.md`.
 
 ## System layout
 
@@ -33,6 +35,8 @@ Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 - `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
   `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
+- `tools/make-pictures.mjs` — writes the write-up's pictures to `notes/pictures/`.
+  After a deliberate change to the picture, re-run it and `make-references.mjs`
 - `references/` — pictures and hashes of five scenes, written by
   `tools/make-references.mjs`; `notes/reference-scenes.md` explains them
 - `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them

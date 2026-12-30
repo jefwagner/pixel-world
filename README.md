@@ -20,14 +20,14 @@ which every pixel on screen was drawn by hand for the view you see it in.
 
 ## Current state
 
-A proof of concept in progress: a two-stage renderer (`www/demo.js`) — a tiled
+A finished proof of concept: a two-stage renderer (`www/demo.js`) — a tiled
 floor with buildings and sprites on it, loaded from a world file and drawn with
 instanced calls for floors and flat roofs, walls, sloped roofs, and sprites, with
 a depth buffer, rendered into a 180×150 internal buffer, cropped to a 160×120 visible
 window and presented at the largest whole-number scale that fits the browser
 window, with nearest-neighbour filtering. `Q` and `E` turn the camera between
-the eight `VIEWS`, and `V` jumps to the next one. In a still view, each frame is snapped to the Ch3 constraint grid and the
-crop window slides by the remainder. The scene pass samples the per-view tile
+the eight `VIEWS`, and `V` jumps to the next one. In a still view, each frame is
+snapped to the Ch3 constraint grid and the crop window slides by the remainder. The scene pass samples the per-view tile
 spritesheets 1:1 for the current view; `T` cycles the floor layouts: the world's
 own, then one filled with each of the five tiles. `B` cycles the worlds in
 `www/worlds/`: a bare floor, one block, a building, and a village. In the
@@ -36,8 +36,8 @@ the camera. `G` turns the camera snapping off, which spoils the seams in
 diagonal views. `window.snapshot()` reads the internal buffer back as a pixel
 fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
-Next is POC step 7: reference scenes, a public demo and a write-up. A Rust/wgpu
-version follows the proof of concept.
+Next is the first release, which publishes the demo, and a blog post about it. A
+Rust/wgpu version follows, checked against the pictures in `references/`.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at
@@ -119,6 +119,7 @@ it is exposed over HTTP.
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
 | `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
+| `tools/make-pictures.mjs` | rewrites the write-up's pictures |
 | `references/` | reference pictures and hashes of five scenes, written by `node tools/make-references.mjs` |
 | `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
