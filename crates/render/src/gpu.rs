@@ -76,7 +76,7 @@ impl Gpu {
             .collect();
         // A canvas is often blue first.
         if texture.format() == wgpu::TextureFormat::Bgra8Unorm {
-            data.chunks_exact_mut(4).for_each(|pixel| pixel.swap(0, 2));
+            data.as_chunks_mut::<4>().0.iter_mut().for_each(|pixel| pixel.swap(0, 2));
         }
         Ok(Image { width, height, data })
     }

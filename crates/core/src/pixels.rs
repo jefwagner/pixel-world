@@ -38,9 +38,12 @@ impl Image {
         data.truncate(info.buffer_size());
         let data = match info.color_type {
             png::ColorType::Rgba => data,
-            png::ColorType::GrayscaleAlpha => {
-                data.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect()
-            }
+            png::ColorType::GrayscaleAlpha => data
+                .as_chunks()
+                .0
+                .iter()
+                .flat_map(|[grey, alpha]| [*grey, *grey, *grey, *alpha])
+                .collect(),
             other => return Err(format!("unexpected colour type {other:?}")),
         };
         Ok(Image { width: info.width, height: info.height, data })
@@ -66,7 +69,7 @@ impl Image {
     /// isn't part of the picture.
     pub fn differing(&self, other: &Image) -> Vec<(u32, u32)> {
         assert_eq!((self.width, self.height), (other.width, other.height), "sizes differ");
-        let pairs = self.data.chunks_exact(4).zip(other.data.chunks_exact(4));
+        let pairs = self.data.as_chunks::<4>().0.iter().zip(other.data.as_chunks::<4>().0);
         pairs
             .enumerate()
             .filter(|(_, (a, b))| a[..3] != b[..3])

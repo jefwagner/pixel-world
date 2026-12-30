@@ -181,3 +181,119 @@ pub fn camera_matrix(camera: &CameraView) -> Matrix {
     multiply(&multiply(&scale, &rotation), &translation(camera.center))
         .map(|value| if f64::from(value).abs() < 1.0e-15 { 0.0 } else { value })
 }
+
+/// A camera, and which part of the buffer to show.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlacedCamera {
+    pub camera: CameraView,
+    /// How far the window is from the middle of the buffer, in pixels, y down.
+    pub crop_offset: [f64; 2],
+    /// The window for the present shader, in normalised buffer UVs: origin, then size.
+    pub window: [f32; 4],
+}
+
+impl PlacedCamera {
+    pub fn new(camera: CameraView, crop_offset: [f64; 2]) -> PlacedCamera {
+        let (width, height) = (f64::from(BUFFER_WIDTH), f64::from(BUFFER_HEIGHT));
+        let window = [
+            ((CROP_ORIGIN_X + crop_offset[0]) / width) as f32,
+            ((CROP_ORIGIN_Y + crop_offset[1]) / height) as f32,
+            (f64::from(SCREEN_WIDTH) / width) as f32,
+            (f64::from(SCREEN_HEIGHT) / height) as f32,
+        ];
+        PlacedCamera { camera, crop_offset, window }
+    }
+
+    /// Where the window starts in the buffer, to the nearest whole pixel.
+    pub fn window_origin(&self) -> [i32; 2] {
+        [CROP_ORIGIN_X + self.crop_offset[0], CROP_ORIGIN_Y + self.crop_offset[1]]
+            .map(|value| round_half_up(value) as i32)
+    }
+}
+
+// Snap a target [x, z] onto the view's grid. Returns the camera centre and what is
+// left over, in buffer pixels.
+//
+// Where the ground meets the middle of the buffer, in pixels, must be whole in x. In y
+// it must be whole in cardinal views, and halfway in diagonal ones. That puts a
+// diamond's middle row on pixel centres, which gives the 9 rows that tile cleanly.
+fn snap(view: View, [target_x, target_z]: [f64; 2]) -> ([f32; 3], [f64; 2]) {
+    // The ground's x and z to buffer pixels. The rotation's rows are right and up, and
+    // the buffer's y points down.
+    let rotation = view_rotation(view.azimuth, view.elevation);
+    let scale_x = PIX_WU * view.stretch_width;
+    let scale_y = PIX_WU * view.stretch_height;
+    let m00 = scale_x * f64::from(rotation[0]);
+    let m01 = scale_x * f64::from(rotation[8]);
+    let m10 = -scale_y * f64::from(rotation[1]);
+    let m11 = -scale_y * f64::from(rotation[9]);
+
+    let raw_x = m00 * target_x + m01 * target_z;
+    let raw_y = m10 * target_x + m11 * target_z;
+    let snapped_x = round_half_up(raw_x);
+    let snapped_y =
+        if view.compass.is_diagonal() { raw_y.floor() + 0.5 } else { round_half_up(raw_y) };
+
+    // Move the target by the inverse of the difference.
+    let determinant = m00 * m11 - m01 * m10;
+    let error_x = snapped_x - raw_x;
+    let error_y = snapped_y - raw_y;
+    let dx = (m11 * error_x - m01 * error_y) / determinant;
+    let dz = (-m10 * error_x + m00 * error_y) / determinant;
+    let center = [(target_x + dx) as f32, 0.0, (target_z + dz) as f32];
+    (center, [raw_x - snapped_x, raw_y - snapped_y])
+}
+
+/// Place a view at a target [x, z] on the ground. The camera goes to the nearest point
+/// on the view's grid, and the window makes up the difference.
+///
+/// Without snapping the camera sits exactly at the target. That is only for showing
+/// what goes wrong.
+pub fn place_camera(view: View, target: [f64; 2], is_snapped: bool) -> PlacedCamera {
+    let (center, crop_offset) = if is_snapped {
+        snap(view, target)
+    } else {
+        ([target[0] as f32, 0.0, target[1] as f32], [0.0, 0.0])
+    };
+    PlacedCamera::new(CameraView::new(view, center), crop_offset)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn halves_round_up_as_in_javascript() {
+        for (value, expected) in [(2.5, 3.0), (-2.5, -2.0), (-0.5, 0.0), (1.4, 1.0), (-1.6, -2.0)] {
+            assert_eq!(round_half_up(value), expected, "{value}");
+        }
+        assert_eq!(round_half_up(0.499_999_999_999_999_94), 0.0);
+    }
+
+    #[test]
+    fn one_tile_is_a_whole_number_of_pixels_in_every_view() {
+        for compass in Compass::ALL {
+            let view = view(compass);
+            let matrix = camera_matrix(&CameraView::new(view, [0.0; 3]));
+            for axis in [0, 8] {
+                let x = f64::from(matrix[axis]) * f64::from(BUFFER_WIDTH) / 2.0;
+                let y = f64::from(matrix[axis + 1]) * f64::from(BUFFER_HEIGHT) / 2.0;
+                assert!((x - x.round()).abs() < 1e-5, "{compass:?} {x}");
+                assert!((y - y.round()).abs() < 1e-5, "{compass:?} {y}");
+            }
+        }
+    }
+
+    #[test]
+    fn snapping_moves_the_camera_by_less_than_a_pixel() {
+        for compass in Compass::ALL {
+            let placed = place_camera(view(compass), [3.21, 4.56], true);
+            assert!(placed.crop_offset.iter().all(|offset| offset.abs() <= 0.5), "{compass:?}");
+            // The new centre is already on the grid, so it stays where it is, except that
+            // f32 rounding can put it just below a half.
+            let [x, _, z] = placed.camera.center.map(f64::from);
+            let again = place_camera(view(compass), [x, z], true);
+            assert!(again.crop_offset.iter().all(|offset| offset.abs() <= 0.5));
+        }
+    }
+}

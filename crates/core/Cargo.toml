@@ -8,3 +8,7 @@ description = "PixelWorld's logic, without a GPU or a browser"
 
 [dependencies]
 png = "0.18.1"
+serde = { version = "1.0.230", features = ["derive"] }
+# preserve_order: the first problem in a file is the one reported.
+# float_roundtrip: read numbers exactly as JavaScript does.
+serde_json = { version = "1.0.158", features = ["float_roundtrip", "preserve_order"] }
