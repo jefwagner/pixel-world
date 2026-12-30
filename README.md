@@ -5,6 +5,9 @@ A 2D-feeling 3D game/world engine that renders through a real 3D pipeline
 adventure game. The camera snaps to 8 views with Fez-style quick transitions,
 and every texture is pre-authored per view — the engine samples, it never warps.
 
+**Demo:** <https://jefwagner.github.io/pixel-world/>. It needs a browser with
+WebGPU, and a keyboard.
+
 **This README is for you. `AGENTS.md` is for the agent.** They overlap only
 where the agent needs the same rules you do.
 
@@ -72,6 +75,12 @@ python3 -m http.server 8000 --directory www
 
 Requires a browser with WebGPU enabled (Chrome/Edge 113+, or Safari 18+).
 
+## Publishing
+
+GitHub Pages serves the demo from `main`. Every change to `main` runs the tests,
+then publishes `www/` and nothing else. `notes/publishing.md` has the setup, what
+to check, and how to take the demo offline.
+
 ## Tests
 
 The pure halves of the renderer run under Node's built-in test runner — there is
@@ -114,6 +123,7 @@ it is exposed over HTTP.
 | `tests/` | `node --test` suites for the pure modules and the generator |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
+| `notes/publishing.md` | how the public demo is published |
 | `notes/reference-scenes.md` | how to check another renderer against `references/` |
 | `LICENSE`, `ASSETS.md` | the code's license; every image's source and license |
 | `ROADMAP.md` | the plan: what is built and the steps ahead |

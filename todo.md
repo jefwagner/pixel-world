@@ -33,7 +33,7 @@ Decided with jef while planning:
   - Without WebGPU, or if loading fails, the page says so in plain words. The debug
     keys stay, but only the README mentions them.
 
-- [ ] **3. Get ready to publish on GitHub Pages.**
+- [x] **3. Get ready to publish on GitHub Pages.**
   - The text of a workflow that publishes only `www/`, whenever `main` changes. The
     agent's token can't add workflows, so jef adds the file and sets Pages to
     "GitHub Actions".
