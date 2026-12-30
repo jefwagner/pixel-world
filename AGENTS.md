@@ -20,8 +20,9 @@ buildings, sloped roofs and sprites exactly in all eight views, through a
 two-stage renderer (internal buffer, then an integer-scale nearest-neighbor
 blit). A hero walks around the village, with collisions and a camera that
 follows. The view turns smoothly between neighbouring views. Next is the release
-from `dev` to `main`, which publishes the demo on GitHub Pages. Then comes a
-Rust/wgpu port, checked against the pictures and hashes in `references/`. See
+from `dev` to `main`, which publishes the demo on GitHub Pages. A Rust/wgpu port of
+all of it is built too, as a web demo. It matches every hash in `references/`, in Chrome,
+in Firefox and on a software GPU. After that come a desktop build and the engine. See
 `ROADMAP.md`.
 
 ## System layout
@@ -41,6 +42,11 @@ Rust/wgpu port, checked against the pictures and hashes in `references/`. See
   `tools/make-references.mjs`; `notes/reference-scenes.md` explains them
 - `tests/` — the Node tests, kept out of `www/` so they aren't served. Run them
   with `node --test tests/*.test.mjs`
+- `crates/core`, `crates/render`, `crates/web`, `xtask/` — the Rust port: logic without
+  a GPU or browser, the wgpu renderer, the browser's side, and the web build.
+  `notes/rust-port.md` explains them. `core` must never depend on wgpu or a web crate
+- `tools/make-parity.mjs`, `tools/make-turns.mjs` — write what the JavaScript computes
+  and draws, for the Rust tests. Re-run both after changing the JavaScript
 - **Never serve the repo root.** `.git` and `.devcontainer/git-askpass.sh`
   (which reads the PAT) live under it; serving the root puts them on the
   network. The only local fallback is `python3 -m http.server --directory www`.
@@ -55,6 +61,20 @@ Rust/wgpu port, checked against the pictures and hashes in `references/`. See
 - `notes/` — working scratch: brainstorms, plans, drafts. Volatile; freely
   edited during work. Lasting knowledge stays here; the orchestrator reads
   it through its snapshot and carries it into the wiki catalog.
+
+## Build and test
+
+```sh
+node --test tests/*.test.mjs
+cargo test --workspace            # needs a Vulkan driver; the container has lavapipe
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p pixelworld-web --target wasm32-unknown-unknown -- -D warnings
+cargo fmt --check
+cargo run -p xtask -- web         # the web demo, into ~/share/web; never commit it
+node tools/check-web.mjs ~/share/web
+```
+
+The reference hashes must match exactly. Never loosen a check to make it pass.
 
 ## Modes of work
 

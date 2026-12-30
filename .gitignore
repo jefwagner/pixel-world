@@ -31,3 +31,6 @@ __pycache__/
 
 # pi session logs (PI_CODING_AGENT_SESSION_DIR)
 .pi-sessions/
+
+# worktrees of unattended runs
+/worktree/

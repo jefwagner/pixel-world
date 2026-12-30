@@ -1,7 +1,7 @@
 name = "pixel-world"
 profile = "project"
 agents = ["pi", "claude"]
-extras = ["python-notebook", "rust", "gh"]
+extras = ["python-notebook", "rust", "gh", "share"]
 apt = ["mesa-vulkan-drivers", "libvulkan1"]
 unsupervised = true
 wiki = true

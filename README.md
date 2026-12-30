@@ -36,8 +36,11 @@ the camera. `G` turns the camera snapping off, which spoils the seams in
 diagonal views. `window.snapshot()` reads the internal buffer back as a pixel
 fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
-Next is the first release, which publishes the demo, and a blog post about it. A
-Rust/wgpu version follows, checked against the pictures in `references/`.
+A Rust/wgpu version of the same demo is in `crates/`. It matches all 80 hashes of the
+reference scenes in Chrome, in Firefox and on a software GPU.
+`notes/rust-port.md` describes it.
+
+Next is the first release, which publishes the JavaScript demo, and a blog post about it.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved
 design tensions. The design rationale is distilled in the wiki at
@@ -75,6 +78,25 @@ python3 -m http.server 8000 --directory www
 
 Requires a browser with WebGPU enabled (Chrome/Edge 113+, or Safari 18+).
 
+### The Rust version
+
+It needs Rust with the `wasm32-unknown-unknown` target. In the devcontainer:
+
+```bash
+cargo run -p xtask -- web
+```
+
+That writes a complete page to `~/share/web`. On the host, serve it and open
+<http://localhost:8000>:
+
+```bash
+python3 -m http.server -d ~/share/pixel-world/web 8000
+```
+
+Without the container, name a folder: `cargo run -p xtask -- web /tmp/web`. Run
+`await verifyReferences()` in the browser's console to compare the reference scenes on
+your own GPU.
+
 ## Publishing
 
 GitHub Pages serves the demo from `main`. Every change to `main` runs the tests,
@@ -96,6 +118,13 @@ the baseline in `notes/snapshot-baselines.md`. `await verifyScene()` goes
 further: it compares every pixel of the internal buffer with the frame that
 `www/scene.mjs` predicts for the current scene, floor layout and view. `await
 verifyAllScenes()` does that for every scene and layout in all eight views.
+
+The Rust version's tests include its GPU half. They need a Vulkan driver, and a software
+one will do:
+
+```bash
+cargo test --workspace
+```
 
 ## Layout
 
@@ -122,6 +151,10 @@ it is exposed over HTTP.
 | `tools/make-pictures.mjs` | rewrites the write-up's pictures |
 | `references/` | reference pictures and hashes of five scenes, written by `node tools/make-references.mjs` |
 | `tests/` | `node --test` suites for the pure modules and the generator |
+| `crates/`, `xtask/` | the Rust version, and its web build |
+| `tools/make-parity.mjs`, `tools/make-turns.mjs` | rewrite what the Rust tests compare with |
+| `tools/check-web.mjs` | starts the Rust web build in a pretend browser |
+| `notes/rust-port.md` | the Rust version: layout, tests, results and differences |
 | `notes/tile-sheet-format.md` | the spritesheet and manifest format |
 | `notes/snapshot-baselines.md` | recorded browser snapshot hashes |
 | `notes/write-up-material.md`, `notes/pictures/` | facts, numbers and pictures for the blog post |

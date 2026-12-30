@@ -20,8 +20,8 @@ After a deliberate change to the picture, run it again and update
 
 **How far they are checked.** The pictures come from `composeScene()`, the
 JavaScript prediction, not from a GPU. `verifyAllScenes()` found the browser equal
-to it in every pixel of the first four scenes. The alley has not been compared in
-a browser.
+to it in every pixel of the first four scenes. The Rust port matches all five on
+lavapipe, a software GPU, and in Chrome and Firefox.
 
 ## The pictures
 

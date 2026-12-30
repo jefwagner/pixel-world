@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-30 — The Rust port: core, renderer and web demo
+
+Done unsupervised on `agent/2026-12-30-rust-port`, for the goal in
+`notes/goal-2026-12-30-rust-port.md`. The proof of concept now also exists in Rust and
+wgpu. `notes/rust-port.md` describes it.
+
+- **The gate held.** wgpu on lavapipe, a software GPU, drew the floor scene exactly at the
+  first try, with `www/shader.wgsl` unchanged.
+- **The core** needs no GPU and no browser. It is compared with what the JavaScript modules
+  return: cameras, buffers, turns, walks, and the messages for bad files.
+- **The renderer** matches all five reference scenes in all eight views: 40 of 40 buffers
+  and 40 of 40 windows. The alley scene is among them, and had never been compared with a
+  GPU before.
+- **Turns** differ from a CPU prediction in 213 pixels of 64 frames, at most 38 of 27,000
+  in one. The largest differences are wall edges that pass through pixel centres.
+- **The web demo** is built by `cargo run -p xtask -- web`. The wasm file is 743 kB, or
+  243 kB compressed. `verifyReferences()` checks the hashes in the browser.
+- **In a browser:** jef ran it in Chrome and Firefox. It looks the same as the JavaScript
+  version, and `verifyReferences()` gave 40 of 40 for both hashes.
+- **Decided:** no CI for the Rust tests until there is something to publish for other
+  platforms. The draft waits in `notes/rust-ci.yml`.
+- There are 286 Node tests, up from 283, and 53 Rust tests.
+
 ## 2026-12-30 — POC step 7: reference scenes, demo page and publishing
 
 Done with jef in tdd mode on `agent/release`. The proof of concept is now built.

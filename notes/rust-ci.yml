@@ -1,0 +1,35 @@
+# A draft: agents can't add workflows. To use it, move it to .github/workflows/rust-ci.yml.
+# It has not been run yet.
+name: Rust
+
+on:
+  pull_request:
+  workflow_dispatch: # or by hand, from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # The same Ubuntu as the agents' container, for the same lavapipe. A different version
+    # may round a few pixels of the turns differently.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # lavapipe draws on the CPU. Without a driver the tests fail.
+      - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1
+      # Pinned, because newer versions of clippy have new complaints.
+      - run: |
+          rustup toolchain install 1.100.1 --profile minimal \
+            --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.100.1
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy -p pixelworld-web --target wasm32-unknown-unknown --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: node --test tests/*.test.mjs
+      - run: cargo run --locked -p xtask -- web "$RUNNER_TEMP/web"
+      - run: node tools/check-web.mjs "$RUNNER_TEMP/web"

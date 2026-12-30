@@ -1,0 +1,13 @@
+[package]
+name = "xtask"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+description = "Build steps that cargo can't do alone"
+
+[dependencies]
+pixelworld-core = { version = "0.1.0", path = "../crates/core" }
+# Writes the JavaScript half of the wasm module, so that no separate tool has to be
+# installed. It must be exactly the version of wasm-bindgen in Cargo.lock.
+wasm-bindgen-cli-support = "=0.2.131"
