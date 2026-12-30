@@ -15,8 +15,6 @@ See `AGENTS.md` for the two-file planning model.
 - Remember the tailnet URL can 403 after a `www/` inode change because the
   tailscale-router container has a stale mount; restart it before assuming a
   code fault.
-- Revisit the `kb/Camera-Snapping-and-Scrolling.md` wording about sub-pixel
-  crop offsets after POC step 5 (camera follow) lands.
 - Clarify `kb/Pixel-Perfect-Rendering.md` / `Pixel-Math.md`: the 20×10 diagonal
   is the theoretical outline; the authored/rasterised cell is 20×9. Revisit
   once the authoring format is stable.
@@ -30,3 +28,10 @@ See `AGENTS.md` for the two-file planning model.
   sunken buildings, and heights between multiples of 12. This needs two rules:
   which end of a wall cell is cut off (probably the bottom, so the top edge looks
   finished), and which surface wins when two meet at the same depth.
+- Look again at how the camera and the character should move together. Since POC
+  step 5 the hero stays still on screen, but the scene visibly jumps, because it
+  scrolls by whole art pixels (4 screen pixels). Following the exact position
+  scrolls more smoothly, but shakes the hero (`notes/camera-follow.md`). Compare
+  both in the browser. Other options: draw the hero at screen resolution, off the
+  art pixel grid; let the camera ease or lag behind; or pick a walking speed that
+  scrolls evenly from frame to frame.

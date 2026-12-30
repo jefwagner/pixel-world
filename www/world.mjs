@@ -31,6 +31,7 @@ import { WALL_HEIGHT } from './walls.mjs';
  * @property {number[]} tiles  tile numbers; tile (x, z) is at z * width + x
  * @property {import('./scene.mjs').Block[]} blocks
  * @property {WorldObject[]} objects
+ * @property {number | null} player  the player's index in objects
  */
 
 const fail = (place, problem) => { throw new Error(`${place}: ${problem}`); };
@@ -191,7 +192,7 @@ function readBuilding(building, place, { legend, width, depth, owners, blocks })
 
 // Objects may overlap anything: the depth test decides what is seen.
 function readObject(object, place, { sprites, width, depth }) {
-  checkObject(object, place, ['sprite', 'x', 'y', 'z', 'facing']);
+  checkObject(object, place, ['sprite', 'x', 'y', 'z', 'facing', 'player']);
   const { sprite, x, y, z, facing } = object;
   checkString(sprite, `${place}.sprite`);
   if (!Object.hasOwn(sprites, sprite)) fail(`${place}.sprite`, `unknown sprite "${sprite}"`);
@@ -215,6 +216,22 @@ function readObject(object, place, { sprites, width, depth }) {
   const direction = COMPASS_VIEWS.indexOf(facing);
   if (direction < 0) fail(`${place}.facing`, `unknown direction ${show(facing)}`);
   return { sprite, x, y, z, facing: direction * 45 };
+}
+
+// Find the object marked as the player. The objects have been checked already.
+function readPlayer(objects, sprites) {
+  let player = null;
+  objects.forEach(({ sprite, player: mark }, i) => {
+    if (mark === undefined) return;
+    const place = `objects[${i}].player`;
+    if (mark !== true) fail(place, `expected true, found ${show(mark)}`);
+    if (sprites[sprite].pictures.any) {
+      fail(place, `"${sprite}" can't be the player: it has only one picture`);
+    }
+    if (player !== null) fail(place, `objects[${player}] is already the player`);
+    player = i;
+  });
+  return player;
 }
 
 /**
@@ -252,6 +269,13 @@ export function parseWorld(json, manifest) {
   ));
 
   return {
-    name: json.name, tileset: json.tileset, width, depth, tiles, blocks, objects: placed,
+    name: json.name,
+    tileset: json.tileset,
+    width,
+    depth,
+    tiles,
+    blocks,
+    objects: placed,
+    player: readPlayer(objects, manifest.sprites),
   };
 }

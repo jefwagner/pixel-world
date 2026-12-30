@@ -27,10 +27,11 @@ constraint grid and sliding the crop window by the sub-pixel remainder. The
 scene pass samples the per-view tile spritesheets 1:1 for the current view; `T`
 cycles the floor layouts: the world's own, then one filled with each of the five
 tiles. `B` cycles the worlds in `www/worlds/`: a bare floor, one block, a
-building, and a village. `S` turns the camera snapping off, which spoils the
-seams in diagonal views. `window.snapshot()` reads the internal buffer back as a
-pixel fingerprint, and `verifyScene()` compares every pixel with a predicted
-frame.
+building, and a village. In the village the arrow keys walk a hero, and the
+camera follows; elsewhere they move the camera. `S` turns the camera snapping
+off, which spoils the seams in diagonal views. `window.snapshot()` reads the
+internal buffer back as a pixel fingerprint, and `verifyScene()` compares every
+pixel with a predicted frame.
 
 Next is POC step 5, walking and camera follow. Still to come after that: view
 transitions, then a public demo and write-up. A Rust/wgpu version follows the

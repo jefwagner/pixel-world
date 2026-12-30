@@ -10,6 +10,7 @@
 //   scene.mjs          - a world's surfaces and predicted frame (no GPU)
 //   world.mjs          - reads and checks world files (no GPU)
 //   sprites.mjs        - sprite pictures, positions and instances (no GPU)
+//   walking.mjs        - directions, movement and collisions (no GPU)
 //   demo.js            - this file: WebGPU setup, per-frame encoding, loop
 //
 // The split exists so the pure modules can be unit-tested with `node --test`,
@@ -69,10 +70,12 @@ import {
   SPRITE_INSTANCE_FLOATS,
   SPRITE_NUDGE,
   SPRITE_ORDER_STEP,
+  followCamera,
   spriteCells,
   spriteInstances,
   worldHeight,
 } from './sprites.mjs';
+import { findObstacles, walk, walkHeading } from './walking.mjs';
 import { parseWorld } from './world.mjs';
 
 // The worlds in ./worlds/, in the order B cycles them, and the one shown first.
@@ -120,7 +123,12 @@ const state = {
   // Continuous camera target in world space. The camera itself is snapped
   // each frame; this target stays continuous so the crop absorbs the
   // sub-pixel remainder. setWorld() puts it at the centre of a new world.
+  // Not used in worlds with a player: there the camera follows the player.
   viewTarget: new Float32Array(3),
+
+  // Which arrow keys are held, and what can stop the current world's player.
+  held: { up: false, down: false, left: false, right: false },
+  obstacles: null,
 
   // Whether the camera snaps to the view's pixel grid; S turns it off and on.
   snap: true,
@@ -128,7 +136,7 @@ const state = {
   // Index into VIEWS; starts on the diagonal azimuth 45.
   viewIndex: 1,
 
-  // Derived each frame by placeCamera().
+  // Derived each frame by placeCamera() or followCamera().
   cameraView: null,
   cropOffset: { x: 0, y: 0 },
 };
@@ -141,9 +149,9 @@ const state = {
 // shears diagonally. The 160px window is 640 bytes, padded to 768 likewise.
 //
 // The copy is submitted after whatever frames the render loop has already
-// queued, so the result reflects the most recently *submitted* frame — at
-// most one frame old. That is invisible while the camera is static, and
-// matters only once the camera follows a moving character (POC step 5).
+// queued, so the result reflects the most recently *submitted* frame. The
+// player only moves in the loop, just before a frame is drawn, so until the
+// next frame the state still describes this one.
 //
 // @param {GPUDevice} device
 // @param {GPUTexture} sceneTexture   must have COPY_SRC usage
@@ -906,6 +914,8 @@ function setWorld(worldIndex, layoutIndex) {
   if (worldIndex !== state.worldIndex) {
     state.layouts = floorLayouts(world, state.tileNames);
     state.viewTarget.set([world.width / 2, 0, world.depth / 2]);
+    state.obstacles = world.player === null
+      ? null : findObstacles(world, state.manifest, world.player);
   }
   state.worldIndex = worldIndex;
   state.layoutIndex = layoutIndex;
@@ -919,9 +929,29 @@ function setWorld(worldIndex, layoutIndex) {
   state.scene.instanceCount = floors.length;
   state.walls.instanceCount = walls.length;
 
-  const objects = spriteInstances(world.objects, state.spriteNames);
-  queue.writeBuffer(state.sprites.instanceBuffer, 0, objects);
-  state.sprites.instanceCount = world.objects.length;
+  uploadObjects(world);
+}
+
+// Send where a world's objects are, and which way they face, to the GPU.
+function uploadObjects({ objects }) {
+  state.device.queue.writeBuffer(
+    state.sprites.instanceBuffer, 0, spriteInstances(objects, state.spriteNames),
+  );
+  state.sprites.instanceCount = objects.length;
+}
+
+// Move the current world's player, if it has one, the way the held keys point.
+// The new position is kept in the world, so it's still there after changing
+// worlds and back.
+function walkPlayer(seconds) {
+  const world = state.worlds[state.worldIndex];
+  if (world.player === null) return;
+  const heading = walkHeading(state.held, VIEWS[state.viewIndex].azimuth);
+  if (heading === null) return;
+  world.objects[world.player] = walk(
+    world.objects[world.player], heading, seconds, state.obstacles,
+  );
+  uploadObjects(world);
 }
 
 // Encode and submit exactly one frame: the scene pass into the internal
@@ -932,7 +962,10 @@ function setWorld(worldIndex, layoutIndex) {
 // viewTarget take effect on the next frame with no invalidation step.
 function renderFrame() {
   const view = VIEWS[state.viewIndex];
-  const placed = placeCamera(view, state.viewTarget, { snap: state.snap });
+  const { objects, player } = state.worlds[state.worldIndex];
+  const placed = player === null
+    ? placeCamera(view, state.viewTarget, { snap: state.snap })
+    : followCamera(view, objects[player], state.manifest, { snap: state.snap });
   state.cameraView = placed.cameraView;
   state.cropOffset = placed.cropOffset;
 
@@ -1011,20 +1044,40 @@ function renderFrame() {
   state.device.queue.submit([commandEncoder.finish()]);
 }
 
+// The most walking that one frame can do, in seconds.
+const MAX_FRAME_SECONDS = 0.1;
+
 // Drive renderFrame from the display's refresh. Only GPU *resources* are
-// created during init; per-frame work is encoding and submission.
+// created during init; per-frame work is walking, encoding and submission.
 function startRenderLoop() {
-  requestAnimationFrame(function loop() {
+  let last = null;
+  requestAnimationFrame(function loop(now) {
+    // After a long pause, such as a hidden tab, don't walk all of it at once.
+    walkPlayer(Math.min((now - (last ?? now)) / 1000, MAX_FRAME_SECONDS));
+    last = now;
     renderFrame();
     requestAnimationFrame(loop);
   });
 }
 
+const ARROW_KEYS = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+};
+
 // Debug controls. V cycles the eight views; T cycles the floor layouts;
 // B cycles the worlds; S turns camera snapping off and on.
-// Arrows nudge the continuous view target (Shift = quarter step), so the camera
-// snaps at cell boundaries while the crop window slides continuously.
+// Arrows walk the player. In worlds without one they nudge the continuous view
+// target (Shift = quarter step), so the camera snaps at cell boundaries while the
+// crop window slides continuously.
 function installViewDebugKeys() {
+  window.addEventListener('keyup', ({ key }) => {
+    if (key in ARROW_KEYS) state.held[ARROW_KEYS[key]] = false;
+  });
+  // A key released while the page is out of focus sends no keyup.
+  window.addEventListener('blur', () => {
+    for (const key of Object.keys(state.held)) state.held[key] = false;
+  });
+
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
 
@@ -1057,6 +1110,11 @@ function installViewDebugKeys() {
       return;
     }
 
+    if (!(event.key in ARROW_KEYS)) return;
+    event.preventDefault();
+    state.held[ARROW_KEYS[event.key]] = true;
+    if (state.worlds[state.worldIndex].player !== null) return; // walkPlayer() does the rest
+
     const step = event.shiftKey ? 0.0025 : 0.01;
     let dx = 0;
     let dz = 0;
@@ -1066,10 +1124,8 @@ function installViewDebugKeys() {
       case 'ArrowRight': dx = step;  break;
       case 'ArrowUp':    dz = -step; break;
       case 'ArrowDown':  dz = step;  break;
-      default: return;
     }
 
-    event.preventDefault();
     state.viewTarget[0] += dx;
     state.viewTarget[2] += dz;
     console.log(

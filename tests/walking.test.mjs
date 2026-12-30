@@ -214,17 +214,29 @@ test('the hero walks under a gate and through gaps that are wide enough', () => 
   assert.ok(end.x < 6, `squeezed through to ${end.x}`);
 });
 
+test("the village's player starts clear and can walk under the gate", () => {
+  const village = readWorld('village', manifest);
+  const player = village.objects[village.player];
+  const obstacles = findObstacles(village, manifest, village.player);
+  const nudged = walk(player, 0, 1e-9, obstacles);
+  assertNear(nudged.x, player.x, 'x');
+  assertNear(nudged.z, player.z, 'z');
+  // The gate fills the way through at x 14, z 5 to 7.
+  const end = walk(player, 0, 4, obstacles);
+  assertNear(end.x, village.width - HERO_RADIUS, 'far side x');
+  assert.ok(end.z > 5 && end.z < 7, `far side z ${end.z}`);
+});
+
 test('a long random walk never overlaps anything', () => {
   const village = readWorld('village', manifest);
-  const index = village.objects.findIndex(({ x, z }) => x === 8.5 && z === 5.25);
-  const obstacles = findObstacles(village, manifest, index);
+  const obstacles = findObstacles(village, manifest, village.player);
   const { radius, width, depth, blocks, circles } = obstacles;
   let seed = 11;
   const random = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  let object = village.objects[index];
+  let object = village.objects[village.player];
   const visited = new Set();
   for (let i = 0; i < 4000; i++) {
     const heading = HEADINGS[Math.floor(random() * 8)];

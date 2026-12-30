@@ -10,7 +10,10 @@
 //
 // Run the tests with: node --test tests/sprites.test.mjs
 
-import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
+import {
+  BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y,
+  createCamera, createWindowRect, placeCamera,
+} from './projection.mjs';
 import { COMPASS_VIEWS, normaliseRect, sheetFor, viewNameForAzimuth } from './tiles.mjs';
 import { LEVEL_HEIGHT, WALL_HEIGHT } from './walls.mjs';
 
@@ -75,6 +78,35 @@ export function projectFeet(cameraView, { x, y, z }) {
   const clipX = camera[0] * x + camera[4] * height + camera[8] * z + camera[12];
   const clipY = camera[1] * x + camera[5] * height + camera[9] * z + camera[13];
   return { x: (clipX + 1) / 2 * BUFFER_WIDTH, y: (1 - clipY) / 2 * BUFFER_HEIGHT };
+}
+
+/**
+ * Place a view so that one object stays on the same screen pixel, with its feet
+ * in the middle of the window, or straight above it if they are off the ground.
+ *
+ * The camera aims at where the picture is drawn, which is on whole pixels, not
+ * at the object's exact position. Aiming at that would shake the object by up
+ * to a pixel in every frame. So the window moves by whole pixels.
+ *
+ * @param {import('./projection.mjs').View} view
+ * @param {import('./world.mjs').WorldObject} object
+ * @param {object} manifest
+ * @param {{snap?: boolean}} [options]  as for placeCamera()
+ * @returns {import('./projection.mjs').PlacedCamera}
+ */
+export function followCamera(view, object, manifest, options) {
+  const { cameraView } = placeCamera(view, [object.x, 0, object.z], options);
+  const picture = spritePicture(manifest, object, view.azimuth);
+  const origin = spriteOrigin(cameraView, object, picture);
+  const cropOffset = {
+    x: origin.x + picture.width / 2 - BUFFER_WIDTH / 2,
+    y: origin.y + picture.height + object.y - BUFFER_HEIGHT / 2,
+  };
+  return {
+    cameraView,
+    cropOffset,
+    windowRect: createWindowRect(CROP_ORIGIN_X + cropOffset.x, CROP_ORIGIN_Y + cropOffset.y),
+  };
 }
 
 /** How many steps forward an object comes, by its place in the list. */

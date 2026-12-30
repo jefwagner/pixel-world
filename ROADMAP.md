@@ -115,14 +115,16 @@ See "Built so far".
 **Goal.** A character walks around the world and the camera follows.
 
 - Movement is relative to the screen, so "up" stays up in every view.
-- The character's position is continuous; only the camera snaps. The follow
-  feeds that position to `placeCamera()`, which already does the snap and crop.
+- The character's position is continuous, but it is drawn on whole pixels. The
+  camera aims at where it is drawn, so it stays on one screen pixel and the world
+  scrolls by whole art pixels. Aiming at the exact position would shake the
+  character by up to an art pixel in every frame.
 - Simple blocking at walls, with collision shapes that belong to the sprite in the
   tileset.
 
 **Verify.** While walking, tiles never change their pixels; the picture slides by
-single screen pixels. The sprite and the world should not jitter against each
-other. Walls stop the character in all eight views.
+whole art pixels, and the character stays still on screen. Walls stop the
+character in all eight views.
 
 ### POC step 6: view transitions
 

@@ -9,13 +9,14 @@ import {
   INSTANCE_FLOATS, cellOrigin, floorInstances, tileRects,
 } from '../www/floor.mjs';
 import {
-  BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
+  BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y, SCREEN_WIDTH, SCREEN_HEIGHT, VIEWS,
+  createCamera, placeCamera,
 } from '../www/projection.mjs';
 import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import {
   SPRITE_INSTANCE_FLOATS, SPRITE_ORDER_STEP,
-  spriteCells, spriteInstances, spriteOrigin, spritePicture,
+  followCamera, projectFeet, spriteCells, spriteInstances, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import {
   sceneParams, spriteNames as spriteNamesOf, tileNames as namesOf, validateManifest, viewCell, viewNameForAzimuth,
@@ -358,18 +359,59 @@ const BASELINES = {
     '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
   ],
   village: [
-    'a294f84d', 'de70546d', '7fd0c14c', '0b19f791', '0928a933', '2268ee4f', '7b09aa23', '6015cc6d',
+    '44156b75', '80f2667f', 'a1e94305', 'a34efe4c', 'ccf35193', '782d8584', '268fecc5', '5b3228b5',
   ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',
   ],
 };
 
+test('while the hero walks, the picture only moves by whole pixels', () => {
+  const world = worldOf('village');
+  for (const view of VIEWS) {
+    // The visible window, and where a fixed point of the world is in it.
+    const see = (step) => {
+      const object = {
+        sprite: 'hero', x: 8.13 + step * 0.05, y: 0, z: 5.37 + step * 0.03, facing: 0,
+      };
+      const { cameraView, cropOffset } = followCamera(view, object, manifest);
+      const [left, top] = [CROP_ORIGIN_X + cropOffset.x, CROP_ORIGIN_Y + cropOffset.y];
+      const point = projectFeet(cameraView, { x: 8, y: 0, z: 5 });
+      const { data } = composeWorld(world, cameraView, []);
+      const texel = (x, y) => {
+        const at = ((top + y) * BUFFER_WIDTH + left + x) * 4;
+        return data[at] << 16 | data[at + 1] << 8 | data[at + 2];
+      };
+      return { x: point.x - left, y: point.y - top, texel };
+    };
+
+    const from = see(0);
+    let moved = 0;
+    for (const step of [1, 2, 3, 7, 20]) {
+      const to = see(step);
+      const [dx, dy] = [Math.round(to.x - from.x), Math.round(to.y - from.y)];
+      assert.ok(Math.hypot(to.x - from.x - dx, to.y - from.y - dy) < 1e-3, 'whole pixels');
+      moved += Math.abs(dx) + Math.abs(dy);
+      for (let y = Math.max(0, dy); y < SCREEN_HEIGHT + Math.min(0, dy); y++) {
+        for (let x = Math.max(0, dx); x < SCREEN_WIDTH + Math.min(0, dx); x++) {
+          if (to.texel(x, y) !== from.texel(x - dx, y - dy)) {
+            assert.fail(`${view.azimuth} step ${step} at ${x},${y}`);
+          }
+        }
+      }
+    }
+    assert.ok(moved > 0, `${view.azimuth} never moved`);
+  }
+});
+
+// Each world as it looks when it's first shown: from the player, or the centre.
 test('the recorded baselines have not changed', () => {
   for (const [name, hashes] of Object.entries(BASELINES)) {
     const world = worldOf(name);
     const actual = VIEWS.map((view) => {
-      const { cameraView } = placeCamera(view, [world.width / 2, 0, world.depth / 2]);
+      const { cameraView } = world.player === null
+        ? placeCamera(view, [world.width / 2, 0, world.depth / 2])
+        : followCamera(view, world.objects[world.player], manifest);
       return summarise({ ...composeWorld(world, cameraView), format: 'rgba8unorm' }).hash;
     });
     assert.deepEqual(actual, hashes, name);

@@ -58,6 +58,9 @@ reads them. The lasting format is chosen in the MVP.
     multiple of 12.
   - `facing` is a compass direction in the world. A sprite with eight pictures
     needs it, and one that looks the same from every side can't have it.
+  - `"player": true` (optional) marks the one the arrow keys walk and the camera
+    follows. At most one object can have it, and it needs eight pictures. Place
+    it clear of walls and other objects.
 
 Unknown fields are rejected. Buildings may touch, but they can't share space or
 leave the map. Objects may overlap buildings and each other: the depth test

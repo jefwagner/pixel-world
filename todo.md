@@ -34,7 +34,7 @@ Decided with jef while planning:
   - Tests: every direction in all eight views, sliding, corners, the gate, and no
     slipping through walls after a slow frame.
 
-- [ ] **3. Walk in the demo, with the camera following.**
+- [x] **3. Walk in the demo, with the camera following.**
   - One object in a world file can have `"player": true`. In the village, that is
     a hero on the square.
   - The arrow keys walk. `V` still turns the camera, also while walking. In worlds

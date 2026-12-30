@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import { cellOrigin } from '../www/floor.mjs';
 import {
-  BUFFER_WIDTH, BUFFER_HEIGHT, VIEWS, createCamera, placeCamera,
+  BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y, SCREEN_WIDTH, SCREEN_HEIGHT, VIEWS,
+  createCamera, createWindowRect, placeCamera,
 } from '../www/projection.mjs';
 import {
-  SPRITE_INSTANCE_FLOATS, SPRITE_NUDGE, spriteCells, spriteInstances, spriteOrigin, spritePicture,
+  SPRITE_INSTANCE_FLOATS, SPRITE_NUDGE,
+  followCamera, spriteCells, spriteInstances, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import { spriteNames as namesOf, viewCell, viewNameForAzimuth } from '../www/tiles.mjs';
 import { LEVEL_HEIGHT } from '../www/walls.mjs';
@@ -118,5 +120,66 @@ test('spriteCells holds the picture for every facing in the view', () => {
   );
   for (let i = 16; i < 24; i++) {
     assert.deepEqual(cell(i), [0, 32 / 66, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
+  }
+});
+
+// --- followCamera ------------------------------------------------------
+
+// Two seconds of walking in every direction and every view, as [view, object].
+function* walks(changes) {
+  for (const view of VIEWS) {
+    for (let facing = 0; facing < 360; facing += 45) {
+      const radians = facing * Math.PI / 180;
+      for (let frame = 0; frame < 120; frame++) {
+        const x = 7.13 + Math.cos(radians) * 3 * frame / 60;
+        const z = 6.37 + Math.sin(radians) * 3 * frame / 60;
+        yield [view, hero({ x, z, facing, ...changes })];
+      }
+    }
+  }
+}
+
+// Where the middle of an object's feet appears in the visible window.
+function feetInWindow({ cameraView, cropOffset }, object, view) {
+  const rect = spritePicture(manifest, object, view.azimuth);
+  const origin = spriteOrigin(cameraView, object, rect);
+  return [
+    origin.x + rect.width / 2 - CROP_ORIGIN_X - cropOffset.x,
+    origin.y + rect.height - CROP_ORIGIN_Y - cropOffset.y,
+  ];
+}
+
+test('a followed hero stays on the same screen pixel', () => {
+  for (const snap of [true, false]) {
+    for (const [view, object] of walks()) {
+      const placed = followCamera(view, object, manifest, { snap });
+      assert.deepEqual(
+        feetInWindow(placed, object, view), [SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2],
+        `${view.azimuth} at ${object.x},${object.z} snap ${snap}`,
+      );
+    }
+  }
+});
+
+test('while following, the window moves by whole pixels inside the buffer', () => {
+  for (const [view, object] of walks()) {
+    const { cameraView, cropOffset, windowRect } = followCamera(view, object, manifest);
+    const placed = placeCamera(view, [object.x, 0, object.z]);
+    assert.deepEqual(cameraView, placed.cameraView); // still on the snapping grid
+    const [x, y] = [CROP_ORIGIN_X + cropOffset.x, CROP_ORIGIN_Y + cropOffset.y];
+    assert.ok(Number.isInteger(x) && Number.isInteger(y), `${x},${y}`);
+    assert.ok(x >= 0 && x + SCREEN_WIDTH <= BUFFER_WIDTH, `x ${x}`);
+    assert.ok(y >= 0 && y + SCREEN_HEIGHT <= BUFFER_HEIGHT, `y ${y}`);
+    assert.deepEqual(windowRect, createWindowRect(x, y));
+  }
+});
+
+test('a followed hero is as steady above the ground', () => {
+  for (const [view, object] of walks({ y: 36 })) {
+    const placed = followCamera(view, object, manifest);
+    assert.deepEqual(
+      feetInWindow(placed, object, view), [SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 36],
+      `${view.azimuth} at ${object.x},${object.z}`,
+    );
   }
 });
