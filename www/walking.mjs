@@ -88,7 +88,8 @@ export function findObstacles(world, manifest, objectIndex) {
 }
 
 /**
- * Walk for some seconds, sliding along whatever is in the way.
+ * Walk for some seconds, sliding along whatever is in the way. The result's
+ * `walked` adds up the time, for the animation. Standing still removes it.
  *
  * @param {import('./world.mjs').WorldObject} object
  * @param {number | null} heading  degrees, or null to stand still
@@ -97,7 +98,10 @@ export function findObstacles(world, manifest, objectIndex) {
  * @returns {import('./world.mjs').WorldObject} a new object, facing the heading
  */
 export function walk(object, heading, seconds, obstacles) {
-  if (heading === null) return { ...object };
+  if (heading === null) {
+    const { walked, ...standing } = object;
+    return standing;
+  }
   const distance = WALK_SPEED * seconds;
   const steps = Math.ceil(distance / MAX_STEP);
   const radians = heading * Math.PI / 180;
@@ -109,7 +113,9 @@ export function walk(object, heading, seconds, obstacles) {
     // Where there is no room at all, stay put.
     at = pushClear({ x: at.x + stepX, z: at.z + stepZ }, obstacles) ?? at;
   }
-  return { ...object, x: at.x, z: at.z, facing: heading };
+  return {
+    ...object, x: at.x, z: at.z, facing: heading, walked: (object.walked ?? 0) + seconds,
+  };
 }
 
 // Push a circle out of everything it overlaps, the deepest overlap first. Each

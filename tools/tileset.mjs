@@ -9,7 +9,7 @@
 
 import { crc32, deflateSync } from 'node:zlib';
 
-import { COMPASS_VIEWS, cellTransform, orientedCellTransform } from '../www/tiles.mjs';
+import { COMPASS_VIEWS, WALK_FRAMES, cellTransform, orientedCellTransform } from '../www/tiles.mjs';
 import { wallCellTransform } from '../www/walls.mjs';
 
 // Column order in each sheet.
@@ -133,7 +133,8 @@ export const WALL_PATTERNS = {
 /**
  * Colour of one texel, or null where the sprite is transparent. facing is in
  * degrees as seen in view N: 0 is N, showing the back, and 90 is E, facing
- * right. It is ignored when turns is false. Never return pure black.
+ * right. It is ignored when turns is false. frame is a walk frame, or null when
+ * standing. Never return pure black.
  *
  * @typedef {Object} SpriteArt
  * @property {number} width
@@ -141,7 +142,9 @@ export const WALL_PATTERNS = {
  * @property {number} radius  of the circle on the ground that blocks others, in
  *   pixels; 0 blocks nothing
  * @property {boolean} turns  whether it has eight pictures or one
- * @property {(x: number, y: number, facing: number) => number[] | null} colourAt
+ * @property {boolean} [walks]  whether it also has walk frames
+ * @property {(x: number, y: number, facing: number, frame: number | null)
+ *   => number[] | null} colourAt
  */
 
 const HERO = {
@@ -154,7 +157,13 @@ const HERO = {
   right: [64, 170, 84],
   legs: [92, 78, 70],
   boots: [58, 46, 42],
+  // The leg on the far side, when walking past sideways.
+  farLegs: [66, 56, 54],
+  farBoots: [44, 36, 36],
 };
+
+// Which foot is forward in each walk frame: 1 for the left, -1 for the right.
+const STRIDES = [1, 0, -1, 0];
 
 // Where a point on an upright round body appears: `out` is how far right of the
 // middle (-1 to 1), and `near` is how far towards the viewer. The viewer looks
@@ -166,12 +175,44 @@ function onBody(degrees) {
 
 // A character 14 texels wide and 21 tall. The left arm is red and the right arm
 // green, so a mirrored or wrongly turned picture is easy to see.
-function heroColour(x, y, facing) {
+//
+// In a stride the body drops by a texel, the legs part, and each arm swings
+// against its own leg. The legs are together in the other frames, as when standing.
+function heroColour(x, y, facing, frame) {
+  const stride = frame === null ? 0 : STRIDES[frame];
+  if (stride === 0) return heroBody(x, y, facing, 0);
+  return y < 17 ? heroBody(x, y - 1, facing, stride) : strideLegs(x, y, facing, stride);
+}
+
+const heroSides = (facing) => [
+  { colour: HERO.right, side: -1, ...onBody(facing + 90) },
+  { colour: HERO.left, side: 1, ...onBody(facing - 90) },
+];
+
+// The legs in a stride, below the lowered body: rows 17 to 20.
+function strideLegs(x, y, facing, stride) {
+  const across = x + 0.5 - 7;
+  const front = onBody(facing);
+  const legs = heroSides(facing).map(({ side, out, near }) => {
+    const forward = side * stride; // 1 or -1
+    // The foot farther from the viewer is higher up the screen.
+    const lift = forward * front.near < -0.01 ? Math.round(2 * Math.abs(front.near)) : 0;
+    const down = (y - 16) / (4 - lift); // 1 at the foot
+    const middle = 2 * out + 3 * forward * front.out * down;
+    return { near, lift, hit: y <= 20 - lift && Math.abs(across - middle) < 1.4 };
+  }).filter(({ hit }) => hit).sort((a, b) => b.near - a.near);
+  if (legs.length === 0) return null;
+  const [{ near, lift }] = legs;
+  const isBoot = y >= 19 - lift;
+  if (near < -0.9) return isBoot ? HERO.farBoots : HERO.farLegs;
+  return isBoot ? HERO.boots : HERO.legs;
+}
+
+// The hero standing, or its head, body and arms in a stride.
+function heroBody(x, y, facing, stride) {
+  if (y < 0) return null;
   const across = x + 0.5 - 7; // from the middle, in texels
-  const sides = [
-    { colour: HERO.right, ...onBody(facing + 90) },
-    { colour: HERO.left, ...onBody(facing - 90) },
-  ];
+  const sides = heroSides(facing);
 
   if (y < 9) {
     const down = (y + 0.5 - 4.5) / 4.5;
@@ -188,9 +229,14 @@ function heroColour(x, y, facing) {
   }
 
   if (y < 16) {
-    const arm = sides.map(({ colour, out, near }) => ({
-      colour, near, hit: Math.abs(across - 5 * out) < 1 && y > 9,
-    }));
+    const forwardOnScreen = onBody(facing);
+    const arm = sides.map(({ colour, side, out, near }) => {
+      const forward = -side * stride; // against its own leg
+      const swing = 3 * forward * forwardOnScreen.out * (y - 9) / 6;
+      const middle = Math.max(-5, Math.min(5, 5 * out + swing));
+      const lift = forward * forwardOnScreen.near < -0.5 ? 1 : 0; // the hand farther away
+      return { colour, near, hit: Math.abs(across - middle) < 1 && y > 9 && y < 16 - lift };
+    });
     const front = arm.find(({ hit, near }) => hit && near > 0.01);
     if (front) return front.colour;
     const halfWidth = 3 + Math.abs(Math.cos(facing * Math.PI / 180));
@@ -237,7 +283,7 @@ function bushColour(x, y) {
 /** @type {Record<string, SpriteArt>} */
 export const SPRITES = {
   bush: { width: 16, height: 11, radius: 6, turns: false, colourAt: bushColour },
-  hero: { width: 14, height: 21, radius: 6, turns: true, colourAt: heroColour },
+  hero: { width: 14, height: 21, radius: 6, turns: true, walks: true, colourAt: heroColour },
   tree: { width: 24, height: 34, radius: 3, turns: false, colourAt: treeColour },
 };
 
@@ -349,6 +395,7 @@ export function buildTileset(name, patterns, wallPatterns, sprites = {}) {
 }
 
 // Add the sprite sheet: one row per sprite, with its pictures from left to right.
+// A sprite that walks has another row for each walk frame.
 function addSprites(sprites, manifest, addSheet) {
   const names = Object.keys(sprites).sort();
   if (names.length === 0) return;
@@ -357,18 +404,33 @@ function addSprites(sprites, manifest, addSheet) {
   const image = addSheet(
     'sprites',
     Math.max(...names.map((name) => sprites[name].width * picturesOf(sprites[name]).length)),
-    names.reduce((total, name) => total + sprites[name].height, 0),
+    names.reduce((total, name) => (
+      total + sprites[name].height * (sprites[name].walks ? 1 + WALK_FRAMES : 1)
+    ), 0),
   );
   let top = 0;
   for (const name of names) {
-    const { width, height, radius, colourAt } = sprites[name];
-    manifest.sprites[name] = { radius, pictures: {} };
-    picturesOf(sprites[name]).forEach((picture, column) => {
-      const rect = { sheet: 'sprites', x: column * width, y: top, width, height };
-      manifest.sprites[name].pictures[picture] = rect;
-      drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45));
-    });
-    top += height;
+    const { width, height, radius, walks, colourAt } = sprites[name];
+    const pictures = picturesOf(sprites[name]);
+    // Draw the next row, and return its rectangles by picture name.
+    const drawRow = (frame) => {
+      const rects = pictures.map((picture, column) => {
+        const rect = { sheet: 'sprites', x: column * width, y: top, width, height };
+        drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45, frame));
+        return [picture, rect];
+      });
+      top += height;
+      return Object.fromEntries(rects);
+    };
+
+    const sprite = { radius, pictures: drawRow(null) };
+    if (walks) {
+      const frames = Array.from({ length: WALK_FRAMES }, (_, frame) => drawRow(frame));
+      sprite.walk = Object.fromEntries(
+        pictures.map((picture) => [picture, frames.map((row) => row[picture])]),
+      );
+    }
+    manifest.sprites[name] = sprite;
   }
 }
 

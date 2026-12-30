@@ -8,8 +8,9 @@ unsupervised.
 **POC goal:** a small public demo, and a write-up a person can follow, showing
 texel-perfect terrain, buildings and sprites in all eight views.
 
-**Now:** POC steps 1 to 4, the floor grid, vertical walls, world files and
-billboards, are built. **Next:** POC step 5, walking and camera follow.
+**Now:** POC steps 1 to 5, the floor grid, vertical walls, world files,
+billboards, and walking with a camera that follows, are built. **Next:** POC
+step 6, view transitions.
 
 ## Built so far
 
@@ -39,6 +40,10 @@ and drawn exactly in all eight views.
   places them, showing one of eight pictures or a single one. They go anywhere in
   x and z, and the depth test settles every overlap. Transparent texels are
   discarded, so nothing is sorted or blended. The art is a placeholder.
+- **Walking and camera follow (POC step 5).** The arrow keys walk a hero around the
+  village, at the same speed along the ground in every direction. "Up" is up the
+  screen in every view. The hero is a circle on the ground that slides along walls
+  and round trees, and passes under a gate. It has a four-frame walk.
 
 Later steps rely on these facts:
 
@@ -73,6 +78,11 @@ Later steps rely on these facts:
 - **Equal depths.** Every object comes forward by a tiny step, the first in the
   list most. So the first of two at the same depth is in front, and a sprite
   exactly in the plane of a wall is visible.
+- **Following the drawn position.** The hero is drawn on whole art pixels, so the
+  camera aims there. The hero stays on one screen pixel, and the world scrolls by
+  whole art pixels. Aiming at the exact position would shake the hero in every
+  frame. The scrolling is visibly jumpy, so `backlog.md` has an entry to compare
+  the options.
 - **The crop window.** The scene is drawn into a 180×150 buffer, and a 160×120
   window of it is shown at 4×. The window slides while the tiles stay put. It
   can move by single screen pixels, a quarter of a buffer pixel, and stay
@@ -110,21 +120,9 @@ See "Built so far".
 
 See "Built so far".
 
-### POC step 5: walking and camera follow
+### POC step 5: walking and camera follow (built 2026-12-30)
 
-**Goal.** A character walks around the world and the camera follows.
-
-- Movement is relative to the screen, so "up" stays up in every view.
-- The character's position is continuous, but it is drawn on whole pixels. The
-  camera aims at where it is drawn, so it stays on one screen pixel and the world
-  scrolls by whole art pixels. Aiming at the exact position would shake the
-  character by up to an art pixel in every frame.
-- Simple blocking at walls, with collision shapes that belong to the sprite in the
-  tileset.
-
-**Verify.** While walking, tiles never change their pixels; the picture slides by
-whole art pixels, and the character stays still on screen. Walls stop the
-character in all eight views.
+See "Built so far".
 
 ### POC step 6: view transitions
 

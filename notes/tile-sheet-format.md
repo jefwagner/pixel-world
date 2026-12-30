@@ -87,7 +87,7 @@ moved the pictures of each sprite under `pictures`, beside its `radius`:
   "tree": {
     "radius": 3,
     "pictures": {
-      "any": { "sheet": "sprites", "x": 0, "y": 32, "width": 24, "height": 34 }
+      "any": { "sheet": "sprites", "x": 0, "y": 116, "width": 24, "height": 34 }
     }
   }
 }
@@ -103,6 +103,21 @@ feet are at the bottom middle.
 through. It is in whole pixels at the scale of a tile's 14 px width, and 0 blocks
 nothing. A tree's covers only its trunk, so characters can walk behind the
 branches.
+
+A sprite with eight pictures may also have a `walk`, with four frames for each
+direction: left foot forward, together, right foot forward, together. They are
+the same size as its pictures. Each shows for an eighth of a second.
+
+```json
+"walk": {
+  "N": [
+    { "sheet": "sprites", "x": 0, "y": 32, "width": 14, "height": 21 },
+    { "sheet": "sprites", "x": 0, "y": 53, "width": 14, "height": 21 },
+    { "sheet": "sprites", "x": 0, "y": 74, "width": 14, "height": 21 },
+    { "sheet": "sprites", "x": 0, "y": 95, "width": 14, "height": 21 }
+  ]
+}
+```
 
 ## Spritesheet layout
 
@@ -138,7 +153,8 @@ sprites. Each tile, wall or sprite occupies one row.
 
 ### Sprite sheet — `*.sprites.png`
 
-- One row per sprite in name order, as tall as that sprite.
+- One row per sprite in name order, as tall as that sprite. A sprite that walks
+  has four more rows below it, one for each frame.
 - Eight pictures, in the order **N, NE, E, SE, S, SW, W, NW**, or a single one.
 - Texels are either opaque or fully transparent. The renderer discards the
   transparent ones.

@@ -2,6 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { crc32, inflateSync } from 'node:zlib';
 
@@ -167,7 +168,7 @@ test('buildTileset makes a valid version 4 manifest and matching sheets', () => 
     { name: 'cardinal', file: 'basic.cardinal.png', width: 56, height: 7 * count },
     { name: 'diagonal', file: 'basic.diagonal.png', width: 80, height: 9 * count },
     { name: 'walls', file: 'basic.walls.png', width: 34, height: 32 },
-    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 66 },
+    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 150 },
   ]);
   for (const { name, width, height } of manifest.spritesheets) {
     assert.equal(sheets[name].width, width);
@@ -267,7 +268,7 @@ test('buildTileset puts walls in name order, one row each', () => {
 
 // --- sprites -----------------------------------------------------------
 
-test('buildTileset puts sprites in name order, one row each', () => {
+test('buildTileset puts sprites in name order, one row per pose', () => {
   const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
   assert.deepEqual(Object.keys(manifest.sprites), ['bush', 'hero', 'tree']);
   assert.deepEqual(manifest.sprites.bush.pictures, {
@@ -278,7 +279,7 @@ test('buildTileset puts sprites in name order, one row each', () => {
     manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 11, width: 14, height: 21 },
   );
   assert.deepEqual(manifest.sprites.tree.pictures, {
-    any: { sheet: 'sprites', x: 0, y: 32, width: 24, height: 34 },
+    any: { sheet: 'sprites', x: 0, y: 116, width: 24, height: 34 },
   });
 
   const plain = buildTileset('basic', PATTERNS, WALL_PATTERNS);
@@ -287,10 +288,12 @@ test('buildTileset puts sprites in name order, one row each', () => {
   assert.equal(plain.sheets.sprites, undefined);
 });
 
-// One hero picture, as { colour, x, y } for each opaque texel.
-function heroTexels(direction) {
+// One hero picture, as { colour, x, y } for each opaque texel. frame is a walk
+// frame, or null for standing.
+function heroTexels(direction, frame = null) {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  const rect = manifest.sprites.hero.pictures[direction];
+  const { pictures, walk } = manifest.sprites.hero;
+  const rect = frame === null ? pictures[direction] : walk[direction][frame];
   const texels = [];
   for (let y = 0; y < rect.height; y++) {
     for (let x = 0; x < rect.width; x++) {
@@ -351,6 +354,62 @@ test('every sprite picture reaches its top and bottom rows', () => {
         assert.ok(row.some(([, , , a]) => a === 255), `${name}/${direction} row ${y - rect.y}`);
       }
     }
+  }
+});
+
+test('only the hero has walk frames, and no standing picture changed', () => {
+  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+  const { bush, hero, tree } = manifest.sprites;
+  assert.deepEqual([bush.walk, tree.walk], [undefined, undefined]);
+  assert.deepEqual(Object.keys(hero.walk), [...COMPASS_VIEWS]);
+  COMPASS_VIEWS.forEach((direction, column) => {
+    assert.deepEqual(hero.walk[direction], [32, 53, 74, 95].map((y) => (
+      { sheet: 'sprites', x: column * 14, y, width: 14, height: 21 }
+    )));
+  });
+
+  const hash = createHash('sha1');
+  for (const { pictures } of [bush, hero, tree]) {
+    for (const { x, y, width, height } of Object.values(pictures)) {
+      for (let row = y; row < y + height; row++) {
+        const from = (row * sheets.sprites.width + x) * 4;
+        hash.update(sheets.sprites.data.subarray(from, from + width * 4));
+      }
+    }
+  }
+  assert.equal(hash.digest('hex').slice(0, 12), '29f1910749a6');
+});
+
+test('the walk frames look like walking', () => {
+  for (const direction of COMPASS_VIEWS) {
+    const frames = [0, 1, 2, 3].map((frame) => heroTexels(direction, frame));
+    const [left, together, right] = frames.map((texels) => JSON.stringify(texels));
+    const standing = JSON.stringify(heroTexels(direction));
+    assert.equal(new Set([left, right, standing]).size, 3, direction);
+    assert.equal(together, standing, direction);
+    for (const texels of frames) {
+      assert.ok(texels.some(({ y }) => y === 20), `${direction} touches the ground`);
+      for (const { x } of texels) assert.ok(x >= 1 && x <= 12, `${direction} column ${x}`);
+    }
+  }
+
+  // From the side, the near arm and the near boot, in texels ahead of the middle.
+  const ahead = (direction, frame, colour) => {
+    const columns = heroTexels(direction, frame)
+      .filter((texel) => texel.colour === colour)
+      .map(({ x }) => (x + 0.5 - 7) * (direction === 'E' ? 1 : -1));
+    return columns.reduce((sum, x) => sum + x, 0) / columns.length;
+  };
+  const BOOT = '58,46,42';
+  // Facing E shows the right side, facing W the left. Frame 0 has the left foot
+  // forward, frame 2 the right.
+  for (const [direction, arm, forward, back] of [
+    ['E', '64,170,84', 2, 0], ['W', '214,58,50', 0, 2],
+  ]) {
+    assert.ok(ahead(direction, forward, BOOT) > 1, `${direction} boot forward`);
+    assert.ok(ahead(direction, back, BOOT) < -1, `${direction} boot back`);
+    assert.ok(ahead(direction, forward, arm) < -0.5, `${direction} arm back`);
+    assert.ok(ahead(direction, back, arm) > 0.5, `${direction} arm forward`);
   }
 });
 

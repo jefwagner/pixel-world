@@ -548,3 +548,25 @@ test('a sprite needs its upright depth to match', () => {
     assert.ok(countDifferences(composeWorld(world, cameraView), flat).count > 0, label);
   }
 });
+
+test('a walking hero matches the depth-buffer renderer in every frame', () => {
+  const field = worldOf('floor');
+  const blocks = [block(4, 4), block(4, 4, 1)];
+  const surfaces = sceneSurfaces(blocks, field, tileNames);
+  // One hero on each side of a tower, so every view hides part of some of them.
+  const heroes = (walked) => [[5.5, 4.2, 0], [3.5, 4.8, 180], [4.2, 5.5, 90], [4.8, 3.5, 270]]
+    .map(([x, z, facing]) => ({ sprite: 'hero', x, y: 0, z, facing, walked }));
+  for (const view of VIEWS) {
+    const { cameraView } = placeCamera(view, [4.5, 0, 4.5]);
+    const frames = [0.06, 0.19, 0.31, 0.44].map((walked) => {
+      const objects = heroes(walked);
+      const actual = composeScene({
+        manifest, sheets, tileNames, surfaces, cameraView, blocks, objects,
+      });
+      const label = `${view.azimuth} after ${walked} s`;
+      assertSameImage(actual, shadeScene(surfaces, cameraView, undefined, { objects }), label);
+      return actual;
+    });
+    assert.ok(countDifferences(frames[0], frames[2]).count > 20, `${view.azimuth} strides`);
+  }
+});

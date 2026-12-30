@@ -17,9 +17,9 @@ concepts live in the wiki fundamentals and the implementation specifics in
 Current state: a WebGPU proof of concept in vanilla JavaScript. It loads small
 worlds from JSON files and draws their floors, buildings and sprites exactly in
 all eight views, through a two-stage renderer (internal buffer, then an
-integer-scale nearest-neighbor blit). Next is POC step 5, walking and camera
-follow; view transitions come after it, then a public demo. A Rust/wgpu port
-comes after the POC. See `ROADMAP.md`.
+integer-scale nearest-neighbor blit). A hero walks around the village, with
+collisions and a camera that follows. Next is POC step 6, view transitions, then
+a public demo. A Rust/wgpu port comes after the POC. See `ROADMAP.md`.
 
 ## System layout
 

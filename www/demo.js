@@ -67,6 +67,7 @@ import {
 
 import { composeScene, sceneSurfaces } from './scene.mjs';
 import {
+  CELLS_PER_SPRITE,
   SPRITE_INSTANCE_FLOATS,
   SPRITE_NUDGE,
   SPRITE_ORDER_STEP,
@@ -767,7 +768,7 @@ function createSpriteResources(device, assets, format, scene, spriteCount, maxOb
   });
   // Rewritten every frame for the current view.
   const cellsBuffer = device.createBuffer({
-    size: spriteCount * 8 * 8 * 4, // eight facings of 8 floats per sprite
+    size: spriteCount * CELLS_PER_SPRITE * 8 * 4, // 8 floats per cell
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
 
@@ -947,10 +948,9 @@ function walkPlayer(seconds) {
   const world = state.worlds[state.worldIndex];
   if (world.player === null) return;
   const heading = walkHeading(state.held, VIEWS[state.viewIndex].azimuth);
-  if (heading === null) return;
-  world.objects[world.player] = walk(
-    world.objects[world.player], heading, seconds, state.obstacles,
-  );
+  const player = world.objects[world.player];
+  if (heading === null && player.walked === undefined) return; // already standing
+  world.objects[world.player] = walk(player, heading, seconds, state.obstacles);
   uploadObjects(world);
 }
 

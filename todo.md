@@ -46,7 +46,7 @@ Decided with jef while planning:
   - Settle the backlog entry about crop offsets, which waits for this step, and
     correct the roadmap's description of the follow.
 
-- [ ] **4. Animate the walk**, so that the hero doesn't glide.
+- [x] **4. Animate the walk**, so that the hero doesn't glide.
   - Four generated frames per direction, with moving legs and arms. Standing
     still shows today's picture.
   - Done when `verifyAllScenes()` passes in jef's browser, walking looks right to

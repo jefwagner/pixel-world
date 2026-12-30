@@ -23,7 +23,7 @@
       "name": "sprites",
       "file": "basic.sprites.png",
       "width": 112,
-      "height": 66
+      "height": 150
     }
   ],
   "tiles": {
@@ -438,6 +438,248 @@
           "width": 14,
           "height": 21
         }
+      },
+      "walk": {
+        "N": [
+          {
+            "sheet": "sprites",
+            "x": 0,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 0,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 0,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 0,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "NE": [
+          {
+            "sheet": "sprites",
+            "x": 14,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 14,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 14,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 14,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "E": [
+          {
+            "sheet": "sprites",
+            "x": 28,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 28,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 28,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 28,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "SE": [
+          {
+            "sheet": "sprites",
+            "x": 42,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 42,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 42,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 42,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "S": [
+          {
+            "sheet": "sprites",
+            "x": 56,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 56,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 56,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 56,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "SW": [
+          {
+            "sheet": "sprites",
+            "x": 70,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 70,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 70,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 70,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "W": [
+          {
+            "sheet": "sprites",
+            "x": 84,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 84,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 84,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 84,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ],
+        "NW": [
+          {
+            "sheet": "sprites",
+            "x": 98,
+            "y": 32,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 98,
+            "y": 53,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 98,
+            "y": 74,
+            "width": 14,
+            "height": 21
+          },
+          {
+            "sheet": "sprites",
+            "x": 98,
+            "y": 95,
+            "width": 14,
+            "height": 21
+          }
+        ]
       }
     },
     "tree": {
@@ -446,7 +688,7 @@
         "any": {
           "sheet": "sprites",
           "x": 0,
-          "y": 32,
+          "y": 116,
           "width": 24,
           "height": 34
         }

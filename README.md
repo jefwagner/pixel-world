@@ -33,8 +33,8 @@ off, which spoils the seams in diagonal views. `window.snapshot()` reads the
 internal buffer back as a pixel fingerprint, and `verifyScene()` compares every
 pixel with a predicted frame.
 
-Next is POC step 5, walking and camera follow. Still to come after that: view
-transitions, then a public demo and write-up. A Rust/wgpu version follows the
+Next is POC step 6, view transitions. Still to come after that: a public demo and
+write-up. A Rust/wgpu version follows the
 proof of concept.
 
 `ROADMAP.md` is the plan; `notes/open-questions.md` holds the unresolved

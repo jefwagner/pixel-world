@@ -103,6 +103,19 @@ test('with no heading, nothing changes', () => {
   assert.deepEqual(walk(start, null, 1, findObstacles(world, manifest, 0)), start);
 });
 
+test('walked counts the time spent walking, until the object stands', () => {
+  const world = makeWorld([heroAt(3, 5.5)], [wall(5, 5, [[24]])]);
+  const start = world.objects[0];
+  assert.equal(start.walked, undefined);
+  // The last second is spent against the wall.
+  assertNear(walkFrames(world, 0, 1.5, 90).walked, 1.5, 'short frames');
+  const end = walkFrames(world, 0, 1.5, 3);
+  assertNear(end.walked, 1.5, 'long frames');
+
+  const standing = walk(end, null, 1 / 60, findObstacles(world, manifest, 0));
+  assert.deepEqual(standing, { ...start, x: end.x, z: end.z, facing: 0 });
+});
+
 test('walking does not depend on the frame rate', () => {
   const open = makeWorld([heroAt(3, 3)]);
   const beside = makeWorld([heroAt(3, 3)], [wall(4, 0, [new Array(12).fill(24)])]);

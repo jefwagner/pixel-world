@@ -20,6 +20,7 @@ import { WALL_HEIGHT } from './walls.mjs';
  * @property {number} y  height of the feet, in whole pixels
  * @property {number} z
  * @property {number | null} facing  degrees, 0 is N; null if it looks the same all round
+ * @property {number} [walked]  seconds spent walking so far; missing while it stands
  */
 
 /**

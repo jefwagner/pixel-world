@@ -10,7 +10,7 @@ import {
   createCamera, createWindowRect, placeCamera,
 } from '../www/projection.mjs';
 import {
-  SPRITE_INSTANCE_FLOATS, SPRITE_NUDGE,
+  CELLS_PER_SPRITE, SPRITE_INSTANCE_FLOATS, SPRITE_NUDGE, WALK_FRAME_SECONDS,
   followCamera, spriteCells, spriteInstances, spriteOrigin, spritePicture,
 } from '../www/sprites.mjs';
 import { spriteNames as namesOf, viewCell, viewNameForAzimuth } from '../www/tiles.mjs';
@@ -101,25 +101,64 @@ test('32-bit arithmetic puts sprites on the same pixels', () => {
 });
 
 test('spriteInstances packs position, height, cell index and steps forward', () => {
-  // bush, hero, tree; eight cells each, in the order N, NE, E and so on.
+  // bush, hero, tree; 40 cells each: standing N, NE, E and so on, then walking.
   const instances = spriteInstances([hero({ y: 12, facing: 90 }), TREE], names);
   assert.ok(instances instanceof Float32Array);
   assert.equal(SPRITE_INSTANCE_FLOATS, 5);
   assert.deepEqual(
-    [...instances], [3.5, Math.fround(LEVEL_HEIGHT), 4.5, 10, 2, 1.5, 0, 2.5, 16, 1],
+    [...instances], [3.5, Math.fround(LEVEL_HEIGHT), 4.5, 42, 2, 1.5, 0, 2.5, 80, 1],
   );
 });
 
 test('spriteCells holds the picture for every facing in the view', () => {
   const cells = spriteCells(manifest, names, 90);
-  assert.equal(cells.length, 192);
+  assert.equal(cells.length, 3 * 40 * 8);
   const cell = (index) => [...cells.subarray(index * 8, index * 8 + 8)];
   // A hero facing E in view E shows its back: picture N, at (0, 11).
   assert.deepEqual(
-    cell(10), [0, 11 / 66, 14 / 112, 32 / 66, 14, 21, 0, 0].map(Math.fround),
+    cell(42), [0, 11 / 150, 14 / 112, 32 / 150, 14, 21, 0, 0].map(Math.fround),
   );
-  for (let i = 16; i < 24; i++) {
-    assert.deepEqual(cell(i), [0, 32 / 66, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
+  for (let i = 80; i < 120; i++) {
+    assert.deepEqual(cell(i), [0, 116 / 150, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
+  }
+});
+
+test('spritePicture steps through the walk', () => {
+  assert.equal(WALK_FRAME_SECONDS, 0.125);
+  const { pictures, walk } = manifest.sprites.hero;
+  // Facing S in view E shows the right side: picture E.
+  const show = (walked) => spritePicture(manifest, hero({ walked }), 90);
+  assert.deepEqual(show(undefined), pictures.E);
+  const times = [[0.01, 0], [0.12, 0], [0.13, 1], [0.26, 2], [0.49, 3], [0.51, 0], [10.3, 2]];
+  for (const [walked, frame] of times) {
+    assert.deepEqual(show(walked), walk.E[frame], `${walked} s`);
+  }
+  assert.deepEqual(
+    spritePicture(manifest, { ...TREE, walked: 0.3 }, 90), manifest.sprites.tree.pictures.any,
+  );
+});
+
+test('every sprite, pose and facing has its own cell with the right picture', () => {
+  assert.equal(CELLS_PER_SPRITE, 40);
+  const poses = [undefined, 0.06, 0.19, 0.31, 0.44];
+  const objects = names.flatMap((sprite) => poses.flatMap((walked) => (
+    [0, 45, 90, 135, 180, 225, 270, 315].map((facing) => hero({ sprite, walked, facing }))
+  )));
+  const instances = spriteInstances(objects, names);
+  const indices = objects.map((_, i) => instances[i * SPRITE_INSTANCE_FLOATS + 3]);
+  assert.deepEqual(indices, objects.map((_, i) => i));
+
+  for (const { azimuth } of VIEWS) {
+    const cells = spriteCells(manifest, names, azimuth);
+    assert.equal(cells.length, objects.length * 8);
+    objects.forEach((object, i) => {
+      const [u, v, , , width, height] = cells.subarray(i * 8, i * 8 + 8);
+      const rect = spritePicture(manifest, object, azimuth);
+      assert.deepEqual(
+        [Math.round(u * 112), Math.round(v * 150), width, height],
+        [rect.x, rect.y, rect.width, rect.height], `${azimuth} ${object.sprite} cell ${i}`,
+      );
+    });
   }
 });
 

@@ -129,7 +129,7 @@ test("the tile manifest validates", () => {
 
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
-    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["sprites", 112, 66]],
+    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["sprites", 112, 150]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
@@ -256,6 +256,31 @@ test("validateManifest checks a sprite's radius and fields", () => {
   }
   assert.throws(change((s) => { delete s.pictures; }), /sprite walker has no pictures/);
   assert.throws(change((s) => { s.speed = 3; }), /sprite walker has an unknown field: speed/);
+});
+
+test("validateManifest checks a sprite's walk", () => {
+  const change = (edit) => {
+    const manifest = makeFixture();
+    const { walker, shrub } = manifest.sprites;
+    // Any cells will do, so every frame is the standing picture.
+    walker.walk = Object.fromEntries(COMPASS_VIEWS.map((direction) => [
+      direction, Array.from({ length: 4 }, () => ({ ...walker.pictures[direction] })),
+    ]));
+    edit(walker, shrub);
+    return () => validateManifest(manifest);
+  };
+  assert.doesNotThrow(change(() => {}));
+  assert.doesNotThrow(change((walker) => { delete walker.walk; }));
+
+  const fails = (message, edit) => assert.throws(change(edit), message);
+  fails(/sprite walker has a walk that isn't an object/, (w) => { w.walk = []; });
+  fails(/sprite walker needs 4 walk frames for SW/, (w) => { delete w.walk.SW; });
+  fails(/sprite walker needs 4 walk frames for E/, (w) => { w.walk.E.pop(); });
+  fails(/sprite walker needs 4 walk frames for E/, (w) => { w.walk.E.push(w.walk.E[0]); });
+  fails(/sprite walker has an unknown walk direction: up/, (w) => { w.walk.up = w.walk.N; });
+  fails(/sprite walker has pictures of different sizes/, (w) => { w.walk.N[2].height = 20; });
+  fails(/sprite walker\/walk N 1 is outside sheet/, (w) => { w.walk.N[1].x = 100; });
+  fails(/sprite shrub can't walk: it has only one picture/, (w, shrub) => { shrub.walk = w.walk; });
 });
 
 // --- tileNames ---------------------------------------------------------
