@@ -9,3 +9,6 @@ RUN mkdir -p /home/vscode/.pi/agent \
          '  "defaultModel": "deepseek/deepseek-v4.1-flash-1017"' \
          '}' > /home/vscode/.pi/agent/settings.json \
     && chown -R vscode:vscode /home/vscode/.pi
+
+# The web build's target (control goal 2026-12-30, rust-port)
+RUN runuser -u vscode -- rustup target add wasm32-unknown-unknown 
