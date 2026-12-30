@@ -37,7 +37,7 @@ diagonal views. `window.snapshot()` reads the internal buffer back as a pixel
 fingerprint, and `verifyScene()` compares every pixel with a predicted frame.
 
 A Rust/wgpu version of the same demo is in `crates/`. It matches all 80 hashes of the
-reference scenes on a software GPU, and has not been run in a browser yet.
+reference scenes in Chrome, in Firefox and on a software GPU.
 `notes/rust-port.md` describes it.
 
 Next is the first release, which publishes the JavaScript demo, and a blog post about it.

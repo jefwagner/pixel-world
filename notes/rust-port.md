@@ -126,14 +126,15 @@ js-sys):
   file, so no separate tool has to be installed. Its version must equal that of
   `wasm-bindgen` in `Cargo.lock`; change both together.
 
-## Not known yet
+## In a browser
 
-- **It has never run in a real browser.** The container has none.
-- **Some browsers may refuse the device.** wgpu 31 always asks for a full list of limits by
-  name, including newer ones such as `maxStorageBuffersInVertexStage`. By the WebGPU
-  standard, a browser that doesn't know a name must refuse. The page would then say that
-  WebGPU is missing, and the console would give the reason. A current Chrome is the place
-  to start.
+jef ran it in Chrome and Firefox on 2026-12-30: `verifyReferences()` gave 40 of 40 `hash`
+and 40 of 40 `windowHash`. Safari has not been tried.
+
+**Some browsers may refuse the device.** wgpu 31 always asks for a full list of limits by
+name, including newer ones such as `maxStorageBuffersInVertexStage`. By the WebGPU
+standard, a browser that doesn't know a name must refuse. The page would then say that
+WebGPU is missing, and the console would give the reason.
 
 ## What a desktop build will need
 

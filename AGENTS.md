@@ -21,9 +21,9 @@ two-stage renderer (internal buffer, then an integer-scale nearest-neighbor
 blit). A hero walks around the village, with collisions and a camera that
 follows. The view turns smoothly between neighbouring views. Next is the release
 from `dev` to `main`, which publishes the demo on GitHub Pages. A Rust/wgpu port of
-all of it is built too, as a web demo. Without a browser it matches every picture and
-hash in `references/`; it has not been run in a browser yet. After that come a desktop
-build and the engine. See `ROADMAP.md`.
+all of it is built too, as a web demo. It matches every hash in `references/`, in Chrome,
+in Firefox and on a software GPU. After that come a desktop build and the engine. See
+`ROADMAP.md`.
 
 ## System layout
 

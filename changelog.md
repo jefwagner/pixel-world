@@ -17,8 +17,10 @@ wgpu. `notes/rust-port.md` describes it.
   in one. The largest differences are wall edges that pass through pixel centres.
 - **The web demo** is built by `cargo run -p xtask -- web`. The wasm file is 743 kB, or
   243 kB compressed. `verifyReferences()` checks the hashes in the browser.
-- **Not done:** nobody has run it in a real browser. CI doesn't run the Rust tests until
-  jef moves `notes/rust-ci.yml` into place.
+- **In a browser:** jef ran it in Chrome and Firefox. It looks the same as the JavaScript
+  version, and `verifyReferences()` gave 40 of 40 for both hashes.
+- **Decided:** no CI for the Rust tests until there is something to publish for other
+  platforms. The draft waits in `notes/rust-ci.yml`.
 - There are 286 Node tests, up from 283, and 53 Rust tests.
 
 ## 2026-12-30 — POC step 7: reference scenes, demo page and publishing

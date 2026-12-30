@@ -179,8 +179,8 @@ Each part gets its own goal or plan later.
    software Vulkan driver, lavapipe, and matches the POC's hashes exactly.
 2. **Port the POC (built 2026-12-30),** unsupervised, as a web demo. All 80 hashes of
    the reference scenes match, and turns differ from a CPU prediction in at most 0.14%
-   of a frame. See `notes/rust-port.md`. **Still to do:** run it in a browser, and
-   compare the hashes there with `verifyReferences()`.
+   of a frame. See `notes/rust-port.md`. The hashes match in Chrome
+   and Firefox too.
 3. **The desktop build.** The same demo in a window of its own. It needs only a window
    and an event loop; `notes/rust-port.md` lists what.
 4. **The engine.** It takes a bundle of world description and assets and gives a
