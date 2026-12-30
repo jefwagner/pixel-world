@@ -226,3 +226,32 @@ test('parseWorld rejects bad objects', () => {
   tree({ x: 2.99, z: 3.99 })(json);
   assert.equal(parseWorld(json, manifest).objects.length, 1);
 });
+
+test('one object can be the player', () => {
+  const json = makeWorld();
+  assert.equal(parseWorld(json, manifest).player, null);
+  json.objects = [
+    { sprite: 'tree', x: 1, y: 0, z: 1 },
+    { sprite: 'hero', x: 1, y: 0, z: 2, facing: 'S' },
+  ];
+  assert.equal(parseWorld(json, manifest).player, null);
+  json.objects[1].player = true;
+  const world = parseWorld(json, manifest);
+  assert.equal(world.player, 1);
+  assert.deepEqual(world.objects[1], { sprite: 'hero', x: 1, y: 0, z: 2, facing: 180 });
+});
+
+test('parseWorld rejects bad players', () => {
+  const hero = { sprite: 'hero', x: 1, y: 0, z: 1, facing: 'S' };
+  assertRejected('objects[2].player: objects[0] is already the player', (w) => {
+    w.objects = [{ ...hero, player: true }, hero, { ...hero, player: true }];
+  });
+  assertRejected('objects[0].player: "tree" can\'t be the player: it has only one picture', (w) => {
+    w.objects = [{ sprite: 'tree', x: 1, y: 0, z: 1, player: true }];
+  });
+  for (const value of [false, 'yes', 1, null]) {
+    assertRejected(`objects[0].player: expected true, found ${JSON.stringify(value)}`, (w) => {
+      w.objects = [{ ...hero, player: value }];
+    });
+  }
+});

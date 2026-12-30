@@ -39,9 +39,9 @@
     { "x": 4,  "y": 0,  "z": 1, "block": "h", "height": [[12, 12]] }
   ],
   "objects": [
-    { "sprite": "hero", "x": 14.5, "y": 0, "z": 6, "facing": "S" },
+    { "sprite": "hero", "x": 13, "y": 0, "z": 4.5, "facing": "S" },
     { "sprite": "hero", "x": 14.5, "y": 36, "z": 6.5, "facing": "W" },
-    { "sprite": "hero", "x": 8.5, "y": 0, "z": 5.25, "facing": "E" },
+    { "sprite": "hero", "x": 8.5, "y": 0, "z": 5.25, "facing": "E", "player": true },
     { "sprite": "hero", "x": 8, "y": 0, "z": 6.75, "facing": "W" },
     { "sprite": "hero", "x": 3.5, "y": 0, "z": 4.5, "facing": "NE" },
     { "sprite": "tree", "x": 13.5, "y": 0, "z": 9.5 },

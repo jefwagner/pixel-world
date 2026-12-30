@@ -10,8 +10,13 @@
 //
 // Run the tests with: node --test tests/sprites.test.mjs
 
-import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
-import { COMPASS_VIEWS, normaliseRect, sheetFor, viewNameForAzimuth } from './tiles.mjs';
+import {
+  BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y,
+  createCamera, createWindowRect, placeCamera,
+} from './projection.mjs';
+import {
+  COMPASS_VIEWS, WALK_FRAMES, normaliseRect, sheetFor, viewNameForAzimuth,
+} from './tiles.mjs';
 import { LEVEL_HEIGHT, WALL_HEIGHT } from './walls.mjs';
 
 // Floats per instance: x, height, z, cell index, steps forward.
@@ -19,6 +24,12 @@ export const SPRITE_INSTANCE_FLOATS = 5;
 
 // Floats per cell in spriteCells(): the atlas rectangle, size and padding.
 const CELL_FLOATS = 8;
+
+// How long each walk frame shows, in seconds.
+export const WALK_FRAME_SECONDS = 0.125;
+
+// Cells for each sprite: standing, then every walk frame, each facing eight ways.
+export const CELLS_PER_SPRITE = (1 + WALK_FRAMES) * COMPASS_VIEWS.length;
 
 // Every object comes forward by a few of these steps in depth: the last in the
 // list by one, and each earlier one by one more. So of two at the same depth the
@@ -40,9 +51,18 @@ export const SPRITE_NUDGE = 1 / 256;
  * @param {number} azimuth  the view's
  * @returns {{sheet: string, x: number, y: number, width: number, height: number}}
  */
-export function spritePicture(manifest, { sprite, facing }, azimuth) {
-  const pictures = manifest.sprites[sprite];
-  return pictures.any ?? pictures[viewNameForAzimuth(facing - azimuth)];
+export function spritePicture(manifest, { sprite, facing, walked }, azimuth) {
+  const { pictures, walk } = manifest.sprites[sprite];
+  if (pictures.any) return pictures.any;
+  const direction = viewNameForAzimuth(facing - azimuth);
+  const pose = poseOf(walked);
+  return walk && pose > 0 ? walk[direction][pose - 1] : pictures[direction];
+}
+
+// 0 when standing, or 1 more than the walk frame.
+function poseOf(walked) {
+  if (walked === undefined) return 0;
+  return 1 + Math.floor(walked / WALK_FRAME_SECONDS) % WALK_FRAMES;
 }
 
 /**
@@ -77,6 +97,35 @@ export function projectFeet(cameraView, { x, y, z }) {
   return { x: (clipX + 1) / 2 * BUFFER_WIDTH, y: (1 - clipY) / 2 * BUFFER_HEIGHT };
 }
 
+/**
+ * Place a view so that one object stays on the same screen pixel, with its feet
+ * in the middle of the window, or straight above it if they are off the ground.
+ *
+ * The camera aims at where the picture is drawn, which is on whole pixels, not
+ * at the object's exact position. Aiming at that would shake the object by up
+ * to a pixel in every frame. So the window moves by whole pixels.
+ *
+ * @param {import('./projection.mjs').View} view
+ * @param {import('./world.mjs').WorldObject} object
+ * @param {object} manifest
+ * @param {{snap?: boolean}} [options]  as for placeCamera()
+ * @returns {import('./projection.mjs').PlacedCamera}
+ */
+export function followCamera(view, object, manifest, options) {
+  const { cameraView } = placeCamera(view, [object.x, 0, object.z], options);
+  const picture = spritePicture(manifest, object, view.azimuth);
+  const origin = spriteOrigin(cameraView, object, picture);
+  const cropOffset = {
+    x: origin.x + picture.width / 2 - BUFFER_WIDTH / 2,
+    y: origin.y + picture.height + object.y - BUFFER_HEIGHT / 2,
+  };
+  return {
+    cameraView,
+    cropOffset,
+    windowRect: createWindowRect(CROP_ORIGIN_X + cropOffset.x, CROP_ORIGIN_Y + cropOffset.y),
+  };
+}
+
 /** How many steps forward an object comes, by its place in the list. */
 export const stepsForward = (index, count) => count - index;
 
@@ -93,17 +142,19 @@ export function worldHeight(pixels) {
  * @returns {Float32Array} SPRITE_INSTANCE_FLOATS values per object
  */
 export function spriteInstances(objects, spriteNames) {
-  return new Float32Array(objects.flatMap(({ sprite, x, y, z, facing }, i) => {
+  return new Float32Array(objects.flatMap(({ sprite, x, y, z, facing, walked }, i) => {
     const number = spriteNames.indexOf(sprite);
     if (number < 0) throw new Error(`unknown sprite: ${sprite}`);
-    const cell = number * COMPASS_VIEWS.length + (facing ?? 0) / 45;
+    const cell = number * CELLS_PER_SPRITE
+      + poseOf(walked) * COMPASS_VIEWS.length + (facing ?? 0) / 45;
     return [x, worldHeight(y), z, cell, stepsForward(i, objects.length)];
   }));
 }
 
 /**
  * What the shader needs to draw every sprite in one view, by cell index:
- * [u0,v0,u1,v1, width,height,0,0]. There is a cell for each sprite and facing.
+ * [u0,v0,u1,v1, width,height,0,0]. Each sprite has a cell for
+ * every pose and facing; one without a walk shows its standing picture.
  *
  * @param {object} manifest
  * @param {string[]} spriteNames
@@ -112,8 +163,13 @@ export function spriteInstances(objects, spriteNames) {
  */
 export function spriteCells(manifest, spriteNames, azimuth) {
   return new Float32Array(spriteNames.flatMap((sprite) => (
-    COMPASS_VIEWS.flatMap((_, i) => {
-      const rect = spritePicture(manifest, { sprite, facing: i * 45 }, azimuth);
+    Array.from({ length: CELLS_PER_SPRITE }).flatMap((_, i) => {
+      const pose = Math.floor(i / COMPASS_VIEWS.length);
+      const rect = spritePicture(manifest, {
+        sprite,
+        facing: (i % COMPASS_VIEWS.length) * 45,
+        walked: pose === 0 ? undefined : (pose - 0.5) * WALK_FRAME_SECONDS,
+      }, azimuth);
       const sheet = sheetFor(manifest, rect.sheet);
       const cell = new Array(CELL_FLOATS).fill(0);
       cell.splice(0, 6, ...normaliseRect(rect, sheet.width, sheet.height), rect.width, rect.height);

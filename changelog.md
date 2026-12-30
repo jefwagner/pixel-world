@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-30 — POC step 5: walking and camera follow
+
+Done with jef in tdd mode on `agent/walking`.
+
+- **Walking.** The arrow keys walk a hero around the village. "Up" is up the
+  screen in every view, also when the view turns mid-walk. Speed is equal along
+  the ground in every direction, not on screen: jef chose that because it suits a
+  real 3D world.
+- **Collisions.** Each sprite has a radius in the tileset (manifest version 4), a
+  circle on the ground. The hero slides along walls and round trees, stays on the
+  map, and walks under the gate, because only things at its own height count.
+- **Camera follow.** The camera aims at where the hero is drawn, on whole art
+  pixels, so the hero stays on one screen pixel. The roadmap had it follow the
+  exact position, which a simulation showed would shake the hero in every frame.
+  See `notes/camera-follow.md`.
+- **Known drawback.** The world scrolls by whole art pixels, which looks jumpy.
+  jef kept it for now, and `backlog.md` has an entry to compare the options.
+- **Walk animation.** Four generated frames for each direction. The shader didn't
+  need to change.
+- **World files** can mark one object with `"player": true`. Worlds without one
+  keep the free camera.
+- **Verification.** jef confirmed in the browser that all 192 combinations of
+  world, floor and view match, with the hero at its starting place.
+- There are 213 tests, up from 185.
+- Next is POC step 6, view transitions.
+
 ## 2026-12-30 — POC step 4: billboards
 
 Done with jef in tdd mode on `agent/billboards`.

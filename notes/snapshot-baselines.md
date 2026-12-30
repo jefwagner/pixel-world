@@ -41,20 +41,21 @@ for (let i = 0; i < 8; i++) {
 
 ## Village (2026-12-30)
 
-**Status: confirmed by jef in the browser, 2026-12-30,** after sprites were added
-to the village. `verifyAllScenes()` reported 192/192 ok, and the hash for view NE
-matches.
+**Status: confirmed by jef in the browser, 2026-12-30.** `verifyAllScenes()`
+reported 192/192 ok, and the hash for view NE matches. The camera now starts on the player, and one hero moved from
+under the gate to beside it. The hashes hold until the player walks; reload to
+put it back.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
-| N | `a294f84d` | `af728e3d` |
-| NE | `de70546d` | `d38d35b5` |
-| E | `7fd0c14c` | `0af79e4e` |
-| SE | `0b19f791` | `bed1e3ca` |
-| S | `0928a933` | `a915c43d` |
-| SW | `2268ee4f` | `8a6572e8` |
-| W | `7b09aa23` | `2a5b4d95` |
-| NW | `6015cc6d` | `d73e40f9` |
+| N | `44156b75` | `374a5411` |
+| NE | `80f2667f` | `d419801b` |
+| E | `a1e94305` | `77861d4f` |
+| SE | `a34efe4c` | `af939062` |
+| S | `ccf35193` | `cc91aecb` |
+| SW | `782d8584` | `fcdb0316` |
+| W | `268fecc5` | `32d6d55a` |
+| NW | `5b3228b5` | `9e1614e7` |
 
 ## One block (2026-12-29)
 
