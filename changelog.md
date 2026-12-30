@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-30 — POC stretch goal: sloped roofs
+
+Done with jef in tdd mode on `agent/roofs`.
+
+- **Exact after all.** The roadmap promised no texel-perfect sampling for slopes.
+  At one pitch it works: when a slope rises one wall level across a tile, 45°,
+  every roof tile covers the same pixels in each of the eight views. Most other
+  pitches don't repeat from tile to tile.
+- **Slate.** The generator draws a dark grey roof with lighter squarish shingles.
+  A slope that faces away is hidden, so a roof needs five cells (manifest
+  version 5). Their corners are filled in, so turns can't sample a hole.
+- **World files.** A building can have a `slopes` map, where arrows point uphill as
+  seen in view N. The sides become gables. Slopes hide what is behind them and
+  block walking as walls do.
+- **The village** has a new slate-roofed house at the west edge of the plaza.
+- **Verification.** jef confirmed in the browser that all 192 combinations of
+  world, floor and view match. Turns are checked in Node only, with a CPU
+  renderer.
+- There are 262 tests, up from 235.
+- Not included: roofs that meet in an L or slope on all four sides, overhanging
+  eaves, and other pitches. They are in `backlog.md`.
+- Next is POC step 7, reference scenes and release.
+
 ## 2026-12-30 — POC step 6: view transitions
 
 Done with jef in tdd mode on `agent/turning`.

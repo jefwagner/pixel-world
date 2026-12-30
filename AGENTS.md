@@ -15,8 +15,8 @@ concepts live in the wiki fundamentals and the implementation specifics in
 `~/wiki/projects/pixel-world/`.
 
 Current state: a WebGPU proof of concept in vanilla JavaScript. It loads small
-worlds from JSON files and draws their floors, buildings and sprites exactly in
-all eight views, through a two-stage renderer (internal buffer, then an
+worlds from JSON files and draws their floors, buildings, sloped roofs and
+sprites exactly in all eight views, through a two-stage renderer (internal buffer, then an
 integer-scale nearest-neighbor blit). A hero walks around the village, with
 collisions and a camera that follows. The view turns smoothly between
 neighbouring views. Next is POC step 7, reference scenes and a public demo. A
