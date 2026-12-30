@@ -3,6 +3,8 @@
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 
+#[cfg(not(target_arch = "wasm32"))]
+use pixelworld_core::bundle::block_on;
 use pixelworld_core::pixels::Image;
 
 /// A device and its queue.
@@ -107,19 +109,5 @@ impl Gpu {
             }
         })
         .await
-    }
-}
-
-/// Run a future of this crate to its end. Outside a browser they never wait for
-/// anything but the device, which is polled inside them.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn block_on<T>(future: impl Future<Output = T>) -> T {
-    let mut future = std::pin::pin!(future);
-    let mut context = std::task::Context::from_waker(Waker::noop());
-    loop {
-        if let Poll::Ready(value) = future.as_mut().poll(&mut context) {
-            return value;
-        }
-        std::thread::yield_now();
     }
 }

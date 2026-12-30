@@ -209,6 +209,13 @@ impl PlacedCamera {
         [CROP_ORIGIN_X + self.crop_offset[0], CROP_ORIGIN_Y + self.crop_offset[1]]
             .map(|value| round_half_up(value) as i32)
     }
+
+    /// The same camera with the window moved to whole pixels, as [`Self::window_origin`]
+    /// gives. A window between pixels is only sharp when it is enlarged.
+    pub fn with_whole_window(&self) -> PlacedCamera {
+        let [x, y] = self.window_origin().map(f64::from);
+        PlacedCamera::new(self.camera, [x - CROP_ORIGIN_X, y - CROP_ORIGIN_Y])
+    }
 }
 
 // Snap a target [x, z] onto the view's grid. Returns the camera centre and what is

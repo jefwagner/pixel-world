@@ -6,6 +6,4 @@ mod gpu;
 mod renderer;
 
 pub use gpu::Gpu;
-#[cfg(not(target_arch = "wasm32"))]
-pub use gpu::block_on;
 pub use renderer::{Renderer, SCENE_FORMAT};
