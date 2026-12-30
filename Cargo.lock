@@ -558,7 +558,6 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "pixelworld-core",
- "serde_json",
  "wgpu",
 ]
 
