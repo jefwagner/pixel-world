@@ -24,7 +24,7 @@ Decided with jef while planning:
   - The manifest becomes version 4:
     `"hero": { "radius": 6, "pictures": { "N": … } }`. No picture changes.
 
-- [ ] **2. Move and collide, in pure code**, so that it can be tested in Node.
+- [x] **2. Move and collide, in pure code**, so that it can be tested in Node.
   - New module `www/walking.mjs`. It turns the held arrow keys into a direction
     on the ground for the current view, so "up" is always up the screen, and
     picks the hero's facing from the same angle.
