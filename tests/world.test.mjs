@@ -3,11 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
-import { tileNames as namesOf } from '../www/tiles.mjs';
+import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import { COMPASS_VIEWS, tileNames as namesOf } from '../www/tiles.mjs';
 import { parseWorld } from '../www/world.mjs';
 
-const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS);
+const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
 const tileNames = namesOf(manifest);
 const GRASS = tileNames.indexOf('grass');
 const DIRT = tileNames.indexOf('dirt');
@@ -70,6 +70,35 @@ test('buildings and a flat terrain height are optional', () => {
 
   plain.terrain.height = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   assert.deepEqual(parseWorld(plain, manifest), expected);
+});
+
+test('objects keep their positions, and facings become degrees', () => {
+  const json = makeWorld();
+  json.objects = [
+    { sprite: 'hero', x: 1.5, y: 5, z: 3.25, facing: 'SE' },
+    { sprite: 'tree', x: 0, y: 0, z: 0 },
+  ];
+  assert.deepEqual(parseWorld(json, manifest).objects, [
+    { sprite: 'hero', x: 1.5, y: 5, z: 3.25, facing: 135 },
+    { sprite: 'tree', x: 0, y: 0, z: 0, facing: null },
+  ]);
+});
+
+test('objects are optional, and may face eight ways', () => {
+  assert.deepEqual(parseWorld(makeWorld(), manifest).objects, []);
+  const json = makeWorld();
+  json.objects = COMPASS_VIEWS.map((facing) => ({ sprite: 'hero', x: 1, y: 0, z: 1, facing }));
+  assert.deepEqual(
+    parseWorld(json, manifest).objects.map(({ facing }) => facing),
+    [0, 45, 90, 135, 180, 225, 270, 315],
+  );
+});
+
+test('objects may overlap buildings and each other', () => {
+  const json = makeWorld();
+  const object = { sprite: 'tree', x: 0.5, y: 0, z: 0.5 }; // inside the building
+  json.objects = [object, { ...object }];
+  assert.equal(parseWorld(json, manifest).objects.length, 2);
 });
 
 // --- rejected worlds ---------------------------------------------------
@@ -147,7 +176,9 @@ test('parseWorld names what is not supported yet', () => {
   assertRejected('buildings[0].y: -12 is not supported yet (use 0 or more)', building({ y: -12 }));
   assertRejected('buildings[0].y: 6 is not supported yet (use multiples of 12)', building({ y: 6 }));
   assertRejected('buildings[0].height[0][0]: 18 is not supported yet (use multiples of 12)', building({ height: [[18]] }));
-  assertRejected('objects: not supported yet', (w) => { w.objects = []; });
+  assertRejected('objects[0].y: -3 is not supported yet (use 0 or more)', (w) => {
+    w.objects = [{ sprite: 'tree', x: 1, y: -3, z: 1 }];
+  });
 });
 
 test('buildings may touch but not share space', () => {
@@ -157,4 +188,41 @@ test('buildings may touch but not share space', () => {
   const json = makeWorld();
   add(12)(json);
   assert.equal(parseWorld(json, manifest).blocks.length, 2);
+});
+
+test('parseWorld rejects bad objects', () => {
+  const hero = (changes) => (w) => {
+    w.objects = [{ sprite: 'hero', x: 1, y: 0, z: 1, facing: 'S', ...changes }];
+  };
+  const tree = (changes) => (w) => {
+    w.objects = [{ sprite: 'tree', x: 1, y: 0, z: 1, ...changes }];
+  };
+  assertRejected('objects: expected an array', (w) => { w.objects = {}; });
+  assertRejected('objects[0]: expected an object', (w) => { w.objects = ['tree']; });
+  assertRejected('objects[0]: unknown field "size"', tree({ size: 2 }));
+  assertRejected('objects[0].sprite: unknown sprite "tre"', tree({ sprite: 'tre' }));
+  assertRejected('objects[0].sprite: expected a non-empty string', tree({ sprite: undefined }));
+
+  assertRejected('objects[0].facing: unknown direction "Q"', hero({ facing: 'Q' }));
+  assertRejected(
+    'objects[0].facing: expected a direction, because "hero" has eight pictures',
+    hero({ facing: undefined }),
+  );
+  assertRejected('objects[0].facing: "tree" looks the same from every side', tree({ facing: 'S' }));
+
+  for (const axis of ['x', 'z']) {
+    assertRejected(`objects[0].${axis}: expected a number, found "1"`, tree({ [axis]: '1' }));
+    assertRejected(`objects[0].${axis}: expected a number, found nothing`, tree({ [axis]: undefined }));
+  }
+  assertRejected('objects[0].y: expected a whole number, found 0.5', tree({ y: 0.5 }));
+  assertRejected('objects[0].y: expected a whole number, found nothing', tree({ y: undefined }));
+
+  const outside = (x, z) => `objects[0]: feet are outside the map, at x ${x}, z ${z}`;
+  assertRejected(outside(3, 1), tree({ x: 3 }));
+  assertRejected(outside(-0.1, 1), tree({ x: -0.1 }));
+  assertRejected(outside(1, 4), tree({ z: 4 }));
+  assertRejected(outside(1, -0.1), tree({ z: -0.1 }));
+  const json = makeWorld();
+  tree({ x: 2.99, z: 3.99 })(json);
+  assert.equal(parseWorld(json, manifest).objects.length, 1);
 });

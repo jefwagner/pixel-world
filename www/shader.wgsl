@@ -123,6 +123,74 @@ fn fs_wall(in: WallOutput) -> @location(0) vec4<f32> {
     return textureSample(wallTexture, mySampler, atlasUv);
 }
 
+// Sprites: a third draw in the same pass. They stand upright and face the camera
+// in x and z. The camera and the sampler are shared.
+
+// One sprite facing one way, for the current view
+// rect: atlas u0, v0, u1, v1
+// size: width and height in pixels
+struct SpriteCell {
+    rect: vec4<f32>,
+    size: vec4<f32>,
+};
+@group(0) @binding(2) var spriteTexture: texture_2d<f32>;
+@group(0) @binding(3) var<storage, read> spriteCells: array<SpriteCell>;
+
+// Set by demo.js from the same constants that sprites.mjs uses
+override BUFFER_WIDTH: f32;
+override BUFFER_HEIGHT: f32;
+override PIXEL_HEIGHT: f32; // one pixel of height, in world units
+override NUDGE: f32;        // keeps common positions away from rounding ties
+override ORDER_STEP: f32;   // depth of one step forward
+
+struct SpriteOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+// Place one sprite. corner = 0 to 1, right and up from the lower left;
+// feet = the world position of its bottom middle
+@vertex
+fn vs_sprite(
+    @location(0) corner: vec2<f32>,
+    @location(1) feet: vec3<f32>,
+    @location(2) cellIndex: f32,
+    @location(3) steps: f32
+) -> SpriteOutput {
+    let spriteCell = spriteCells[u32(cellIndex)];
+    let size = spriteCell.size.xy;
+    let clip = uniforms.cameraMatrix * vec4<f32>(feet, 1.0);
+
+    // Move the quad to whole pixels, parallel to the screen
+    let feetX = (clip.x + 1.0) * 0.5 * BUFFER_WIDTH;
+    let feetY = (1.0 - clip.y) * 0.5 * BUFFER_HEIGHT;
+    let left = floor(feetX - size.x * 0.5 - NUDGE + 0.5);
+    let bottom = floor(feetY - NUDGE + 0.5);
+    let x = left + corner.x * size.x;
+    let y = bottom - corner.y * size.y;
+
+    // It stands upright, so its depth changes up its height, as a wall's does
+    let depthPerPixel = uniforms.cameraMatrix[1].z * PIXEL_HEIGHT;
+    let depth = clip.z + corner.y * size.y * depthPerPixel + steps * ORDER_STEP;
+
+    var out: SpriteOutput;
+    out.clip_position = vec4<f32>(
+        x * 2.0 / BUFFER_WIDTH - 1.0, 1.0 - y * 2.0 / BUFFER_HEIGHT, depth, 1.0,
+    );
+    out.uv = mix(spriteCell.rect.xy, spriteCell.rect.zw, vec2<f32>(corner.x, 1.0 - corner.y));
+    return out;
+}
+
+// Sample 1:1. Transparent texels are discarded, so they don't write depth
+@fragment
+fn fs_sprite(in: SpriteOutput) -> @location(0) vec4<f32> {
+    let colour = textureSample(spriteTexture, mySampler, in.uv);
+    if (colour.a < 0.5) {
+        discard;
+    }
+    return colour;
+}
+
 //------------------------------
 // pass 2 -> present to canvas
 //------------------------------

@@ -7,10 +7,13 @@
 // Run the tests with: node --test tests/scene.test.mjs
 
 import { cellOrigin, copyCell } from './floor.mjs';
-import { BUFFER_WIDTH, BUFFER_HEIGHT } from './projection.mjs';
+import { BUFFER_WIDTH, BUFFER_HEIGHT, createCamera } from './projection.mjs';
+import {
+  SPRITE_ORDER_STEP, projectFeet, spriteOrigin, spritePicture, stepsForward, worldHeight,
+} from './sprites.mjs';
 import { viewCell } from './tiles.mjs';
 import {
-  WALL_FACES, towardsViewer, wallCell, wallOrigin,
+  LEVEL_HEIGHT, WALL_FACES, towardsViewer, wallCell, wallOrigin,
 } from './walls.mjs';
 
 /**
@@ -65,7 +68,8 @@ export function sceneSurfaces(blocks, layout, tileNames) {
 
 /**
  * The frame the scene pass should draw: whole cells copied onto opaque black,
- * nearer ones over farther ones.
+ * nearer ones over farther ones. Then the sprites, farthest first, without the
+ * pixels that a block hides.
  *
  * @param {Object} scene
  * @param {object} scene.manifest
@@ -73,9 +77,13 @@ export function sceneSurfaces(blocks, layout, tileNames) {
  * @param {string[]} scene.tileNames
  * @param {Surfaces} scene.surfaces
  * @param {import('./projection.mjs').CameraView} scene.cameraView
+ * @param {Block[]} [scene.blocks]  what can hide a sprite
+ * @param {import('./world.mjs').WorldObject[]} [scene.objects]  drawn as sprites
  * @returns {import('./floor.mjs').Image}
  */
-export function composeScene({ manifest, sheets, tileNames, surfaces, cameraView }) {
+export function composeScene({
+  manifest, sheets, tileNames, surfaces, cameraView, blocks = [], objects = [],
+}) {
   const { azimuth } = cameraView;
   const frame = {
     width: BUFFER_WIDTH,
@@ -115,5 +123,111 @@ export function composeScene({ manifest, sheets, tileNames, surfaces, cameraView
     .sort((a, b) => nearness(a.at) - nearness(b.at) || a.height - b.height)
     .forEach(({ draw }) => draw());
 
+  pasteSprites({ manifest, sheets, cameraView, blocks, objects }, frame);
   return frame;
+}
+
+// Paste each object's picture, farthest first. The quads are parallel, so one is
+// in front of another wherever they overlap.
+function pasteSprites({ manifest, sheets, cameraView, blocks, objects }, frame) {
+  const axes = screenAxes(cameraView);
+  const isHidden = sightBlocker(blocks, axes);
+  const placed = objects.map((object, i) => {
+    const rect = spritePicture(manifest, object, cameraView.azimuth);
+    const origin = spriteOrigin(cameraView, object, rect);
+    const feet = projectFeet(cameraView, object);
+    const bottom = origin.y + rect.height;
+
+    // How near the quad stands: its distance along the line to the camera, after
+    // moving it to whole pixels and coming forward for its place in the list.
+    const forward = stepsForward(i, objects.length) * SPRITE_ORDER_STEP;
+    const [towardsX, , towardsZ] = axes.towardsCamera;
+    const standX = object.x + axes.screenDown[0] * (bottom - feet.y);
+    const standZ = object.z + axes.screenDown[2] * (bottom - feet.y);
+    const nearness = (standX * towardsX + standZ * towardsZ) / (towardsX ** 2 + towardsZ ** 2)
+      + forward;
+    return { object, rect, origin, feet, bottom, forward, nearness };
+  });
+  placed.sort((a, b) => a.nearness - b.nearness);
+
+  for (const { object, rect, origin, feet, bottom, forward } of placed) {
+    const sheet = sheets[rect.sheet];
+    for (let y = Math.max(0, origin.y); y < Math.min(frame.height, bottom); y++) {
+      for (
+        let x = Math.max(0, origin.x);
+        x < Math.min(frame.width, origin.x + rect.width);
+        x++
+      ) {
+        const from = (
+          (rect.y + y - origin.y) * sheet.width + rect.x + x - origin.x
+        ) * 4;
+        if (sheet.data[from + 3] === 0) continue;
+        // The quad stands on the feet, moved a little to fit whole pixels.
+        const hidden = isHidden(object, {
+          right: x + 0.5 - feet.x,
+          down: bottom - feet.y,
+          up: bottom - (y + 0.5),
+          forward,
+        });
+        if (hidden) continue;
+        frame.data.set(sheet.data.subarray(from, from + 4), (y * frame.width + x) * 4);
+      }
+    }
+  }
+}
+
+// Returns a function that says whether a block stands between the camera and a
+// point on a sprite. The point is `up` pixels above the object's feet, after
+// moving `right` and `down` pixels parallel to the screen and `forward` towards
+// the camera.
+function sightBlocker(blocks, { screenRight, screenDown, towardsCamera }) {
+  const occupied = new Set(blocks.map(({ x, z, level }) => `${x},${level},${z}`));
+  const top = Math.max(0, ...blocks.map(({ level }) => level + 1));
+
+  return (object, { right, down, up, forward }) => {
+    // In tiles and levels, so that blocks are unit cubes.
+    const toLevels = ([x, y, z]) => [x, y / LEVEL_HEIGHT, z];
+    const step = toLevels(towardsCamera);
+    const start = toLevels([object.x, worldHeight(object.y + up), object.z].map((value, i) => (
+      value + screenRight[i] * right + screenDown[i] * down + towardsCamera[i] * forward
+    )));
+    const end = (top - start[1]) / step[1]; // above every block
+    if (end <= 0) return false;
+
+    // Where the line crosses from one unit cube into the next.
+    const crossings = [0, end];
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(step[i]) < 1e-9) continue;
+      const [low, high] = [start[i], start[i] + step[i] * end].sort((a, b) => a - b);
+      for (let k = Math.ceil(low); k <= high; k++) {
+        const t = (k - start[i]) / step[i];
+        if (t > 0 && t < end) crossings.push(t);
+      }
+    }
+    crossings.sort((a, b) => a - b);
+    return crossings.some((t, i) => {
+      const next = crossings[i + 1];
+      if (next === undefined || next - t < 1e-9) return false;
+      const middle = (t + next) / 2;
+      return occupied.has(start.map((value, j) => Math.floor(value + step[j] * middle)).join());
+    });
+  };
+}
+
+// World directions, from the inverse of the camera's rotation and scale: one
+// pixel right and one pixel down parallel to the screen, and straight towards
+// the camera.
+function screenAxes(cameraView) {
+  const c = createCamera(cameraView);
+  const rows = [[c[0], c[4], c[8]], [c[1], c[5], c[9]], [c[2], c[6], c[10]]];
+  // The rows are at right angles, so each column of the inverse is a scaled row.
+  const [across, upwards, inwards] = rows.map((row) => {
+    const lengthSquared = row.reduce((total, value) => total + value * value, 0);
+    return row.map((value) => value / lengthSquared);
+  });
+  return {
+    screenRight: across.map((value) => value * 2 / BUFFER_WIDTH),
+    screenDown: upwards.map((value) => value * -2 / BUFFER_HEIGHT),
+    towardsCamera: inwards, // nearer means a larger depth
+  };
 }

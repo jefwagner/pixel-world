@@ -14,6 +14,7 @@ import {
   viewUvOrientation,
   orientedCellTransform,
   sceneParams,
+  spriteNames,
   wallNames,
 } from "../www/tiles.mjs";
 
@@ -25,11 +26,12 @@ const realManifest = () => JSON.parse(
 
 // A minimal but structurally complete manifest, cloned per test.
 const makeFixture = () => ({
-  version: 2,
+  version: 3,
   spritesheets: [
     { name: "cardinal", file: "cardinal.png", width: 56, height: 112 },
     { name: "diagonal", file: "diagonal.png", width: 80, height: 144 },
     { name: "walls", file: "walls.png", width: 34, height: 16 },
+    { name: "sprites", file: "sprites.png", width: 112, height: 40 },
   ],
   tiles: {
     tile_01: {
@@ -49,6 +51,12 @@ const makeFixture = () => ({
       left:  { sheet: "walls", x: 14, y: 0, width: 10, height: 16 },
       right: { sheet: "walls", x: 24, y: 0, width: 10, height: 16 },
     },
+  },
+  sprites: {
+    walker: Object.fromEntries(COMPASS_VIEWS.map((direction, i) => [
+      direction, { sheet: "sprites", x: i * 14, y: 0, width: 14, height: 21 },
+    ])),
+    shrub: { any: { sheet: "sprites", x: 0, y: 21, width: 16, height: 11 } },
   },
 });
 
@@ -115,7 +123,7 @@ test("the tile manifest validates", () => {
 
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
-    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32]],
+    [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["sprites", 112, 66]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
@@ -137,9 +145,11 @@ test("validateManifest rejects a missing or unsupported version", () => {
   delete missing.version;
   assert.throws(() => validateManifest(missing), /version/);
 
-  const unsupported = makeFixture();
-  unsupported.version = 1;
-  assert.throws(() => validateManifest(unsupported), /version/);
+  for (const version of [1, 2]) {
+    const unsupported = makeFixture();
+    unsupported.version = version;
+    assert.throws(() => validateManifest(unsupported), /version/);
+  }
 });
 
 test("validateManifest rejects duplicate sheet names", () => {
@@ -200,6 +210,30 @@ test("validateManifest rejects bad walls", () => {
   rejects((m) => { m.walls.wall_01.right.x = 25; }, /outside sheet/);
 });
 
+test("validateManifest accepts sprites with eight directions, one picture or none", () => {
+  for (const names of [["walker", "shrub"], ["walker"], ["shrub"], []]) {
+    const manifest = makeFixture();
+    manifest.sprites = Object.fromEntries(names.map((name) => [name, manifest.sprites[name]]));
+    assert.equal(validateManifest(manifest), manifest, names.join());
+  }
+});
+
+test("validateManifest rejects bad sprites", () => {
+  const rejects = (change, message) => {
+    const manifest = makeFixture();
+    change(manifest.sprites, manifest);
+    assert.throws(() => validateManifest(manifest), message);
+  };
+  rejects((s, m) => { delete m.sprites; }, /manifest.sprites must be an object/);
+  rejects((s) => { s.walker = null; }, /sprite walker must be an object/);
+  rejects((s) => { delete s.walker.SW; }, /sprite walker is missing SW/);
+  rejects((s) => { s.walker.any = s.shrub.any; }, /sprite walker has both any and directions/);
+  rejects((s) => { s.shrub.back = s.shrub.any; }, /sprite shrub has an unknown picture: back/);
+  rejects((s) => { s.walker.E.width = 13; }, /sprite walker has pictures of different sizes/);
+  rejects((s) => { s.shrub.any.sheet = "nope"; }, /sprite shrub\/any references unknown spritesheet/);
+  rejects((s) => { s.shrub.any.y = 30; }, /sprite shrub\/any is outside sheet/);
+});
+
 // --- tileNames ---------------------------------------------------------
 
 test("tileNames returns the sorted tile names", () => {
@@ -222,6 +256,13 @@ test("wallNames returns the sorted wall names", () => {
   const floorOnly = makeFixture();
   floorOnly.walls = {};
   assert.deepEqual(wallNames(floorOnly), []);
+});
+
+test("spriteNames returns the sorted sprite names", () => {
+  assert.deepEqual(spriteNames(realManifest()), ["bush", "hero", "tree"]);
+  const plain = makeFixture();
+  plain.sprites = {};
+  assert.deepEqual(spriteNames(plain), []);
 });
 
 // --- sheetFor ----------------------------------------------------------

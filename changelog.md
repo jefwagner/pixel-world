@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-12-30 — POC step 4: billboards
+
+Done with jef in tdd mode on `agent/billboards`.
+
+- **Upright billboards.** Characters, trees and bushes are flat cut-outs that
+  stand vertically and turn to face the camera in x and z. The roadmap had
+  planned sprites that face the camera fully; jef changed that. Depth now changes
+  up a sprite's height as a wall's does, so walls behind it don't cut off its
+  head, and one texel is still exactly one pixel in all eight views.
+- **No special rules for overlaps.** Sprites stand anywhere in x and z, and the
+  depth test decides what is seen. Transparent texels are discarded, so nothing
+  is sorted or blended.
+- **Two rules against flicker.** Positions are rounded after a nudge of 1/256 px,
+  because the middle of a tile falls exactly between two pixel rows. Every object
+  also comes forward by a tiny step, the first in the list most, which settles
+  equal depths.
+- **Art.** The generator draws a placeholder hero in eight directions, a tree and
+  a bush, until jef's own art replaces them. Manifest version 3 adds a `sprites`
+  section.
+- **World files** can list `objects`, described in `notes/world-format.md`. The
+  village has 15, with a hero under its gate and one on top.
+- **Verification.** `composeScene()` predicts sprites by checking each pixel's
+  line of sight to the camera, without depth values. jef confirmed in the browser
+  that all 192 combinations of world, floor and view match.
+- `README.md` now says why the project exists.
+- There are 185 tests, up from 163.
+- Next is POC step 5, walking and camera follow. It brings collision shapes,
+  which belong with the sprite in the tileset.
+
 ## 2026-12-29 — POC step 3: a world description in JSON
 
 Done with jef in tdd mode on `agent/world-json`.

@@ -19,6 +19,10 @@ reads them. The lasting format is chosen in the MVP.
   },
   "buildings": [
     { "x": 0, "y": 0, "z": 1, "block": "h", "height": [[12, 0], [24, 24]] }
+  ],
+  "objects": [
+    { "sprite": "hero", "x": 0.5, "y": 0, "z": 3.25, "facing": "S" },
+    { "sprite": "tree", "x": 2.5, "y": 0, "z": 0.5 }
   ]
 }
 ```
@@ -46,18 +50,26 @@ reads them. The lasting format is chosen in the MVP.
   footprint, measured up from `y`. A height of 0 leaves that tile empty. A
   building may stand on the ground, sink into it or float. A bridge deck is a
   thin building with a raised `y`.
+- **`objects`** (optional): characters, trees and other things drawn as sprites.
+  - `x` and `z` are where the feet are, and may be any number: 5.5 is the middle
+    of tile 5. They must be on the map, but the rest of the sprite may hang over
+    the edge.
+  - `y` is the height of the feet, in whole pixels from 0 up. It needn't be a
+    multiple of 12.
+  - `facing` is a compass direction in the world. A sprite with eight pictures
+    needs it, and one that looks the same from every side can't have it.
 
 Unknown fields are rejected. Buildings may touch, but they can't share space or
-leave the map.
+leave the map. Objects may overlap buildings and each other: the depth test
+decides what is seen.
 
 ## Not supported yet
 
 These are part of the format, but the reader rejects them:
 
 - **Raised ground:** any terrain height other than 0.
-- **Sunken buildings:** `y` below 0. Like raised ground, they need a rule for
-  surfaces that meet at the same depth.
-- **Heights and `y` between multiples of 12.** They need a rule for which end of
-  a wall cell is cut off. Any whole pixel height is exact in all eight views, so
-  nothing else stands in the way.
-- **`objects`:** added with sprites in POC step 4.
+- **Sunken buildings and objects:** `y` below 0. Like raised ground, they need a
+  rule for surfaces that meet at the same depth.
+- **Building heights and `y` between multiples of 12.** They need a rule for
+  which end of a wall cell is cut off. Any whole pixel height is exact in all
+  eight views, so nothing else stands in the way.

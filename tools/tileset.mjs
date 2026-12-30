@@ -1,15 +1,15 @@
-// Generates the demo's tiles and walls: patterns, view cells and PNG encoding.
+// Generates the demo's tiles, walls and sprites: patterns, cells and PNG encoding.
 //
 // Every tile or wall is a colour function on its own square. Each texel of a
 // cell is mapped back to a point on that square, so all eight views show the
 // same surface and no source image is involved. No file access here: make-tiles.mjs
-// writes the files. The output format is in notes/tile-sheet-format.md.
+// writes the files. Sprites are drawn texel by texel. The output format is in notes/tile-sheet-format.md.
 //
 // Run the tests with: node --test tests/tileset.test.mjs
 
 import { crc32, deflateSync } from 'node:zlib';
 
-import { cellTransform, orientedCellTransform } from '../www/tiles.mjs';
+import { COMPASS_VIEWS, cellTransform, orientedCellTransform } from '../www/tiles.mjs';
 import { wallCellTransform } from '../www/walls.mjs';
 
 // Column order in each sheet.
@@ -131,6 +131,115 @@ export const WALL_PATTERNS = {
 };
 
 /**
+ * Colour of one texel, or null where the sprite is transparent. facing is in
+ * degrees as seen in view N: 0 is N, showing the back, and 90 is E, facing
+ * right. It is ignored when turns is false. Never return pure black.
+ *
+ * @typedef {Object} SpriteArt
+ * @property {number} width
+ * @property {number} height
+ * @property {boolean} turns  whether it has eight pictures or one
+ * @property {(x: number, y: number, facing: number) => number[] | null} colourAt
+ */
+
+const HERO = {
+  hair: [104, 66, 38],
+  skin: [236, 190, 150],
+  eye: [34, 32, 44],
+  tunic: [72, 96, 176],
+  belt: [222, 184, 84],
+  left: [214, 58, 50],
+  right: [64, 170, 84],
+  legs: [92, 78, 70],
+  boots: [58, 46, 42],
+};
+
+// Where a point on an upright round body appears: `out` is how far right of the
+// middle (-1 to 1), and `near` is how far towards the viewer. The viewer looks
+// north, so a point at 180 degrees is nearest.
+function onBody(degrees) {
+  const radians = degrees * Math.PI / 180;
+  return { out: Math.sin(radians), near: -Math.cos(radians) };
+}
+
+// A character 14 texels wide and 21 tall. The left arm is red and the right arm
+// green, so a mirrored or wrongly turned picture is easy to see.
+function heroColour(x, y, facing) {
+  const across = x + 0.5 - 7; // from the middle, in texels
+  const sides = [
+    { colour: HERO.right, ...onBody(facing + 90) },
+    { colour: HERO.left, ...onBody(facing - 90) },
+  ];
+
+  if (y < 9) {
+    const down = (y + 0.5 - 4.5) / 4.5;
+    if ((across / 4) ** 2 + down ** 2 > 1) return null;
+    for (const turn of [-30, 30]) {
+      const { out, near } = onBody(facing + turn);
+      const column = Math.floor(7 + 3.6 * out);
+      if (near > 0.2 && x === column && (y === 4 || y === 5)) return HERO.eye;
+    }
+    // The face covers 80 degrees to each side of where the hero looks.
+    const direction = 180 - Math.asin(across / 4) * 180 / Math.PI;
+    const turned = Math.abs(((direction - facing + 540) % 360) - 180);
+    return y >= 3 && turned < 80 ? HERO.skin : HERO.hair;
+  }
+
+  if (y < 16) {
+    const arm = sides.map(({ colour, out, near }) => ({
+      colour, near, hit: Math.abs(across - 5 * out) < 1 && y > 9,
+    }));
+    const front = arm.find(({ hit, near }) => hit && near > 0.01);
+    if (front) return front.colour;
+    const halfWidth = 3 + Math.abs(Math.cos(facing * Math.PI / 180));
+    if (Math.abs(across) < halfWidth) return y === 14 ? HERO.belt : HERO.tunic;
+    return arm.find(({ hit }) => hit)?.colour ?? null;
+  }
+
+  const isLeg = sides.some(({ out }) => Math.abs(across - 2 * out) < 1.4);
+  if (!isLeg) return null;
+  return y >= 19 ? HERO.boots : HERO.legs;
+}
+
+// Light from the left, with a few scattered darker and lighter leaves.
+function leafColour(x, y, across) {
+  const speck = (x * 7 + y * 5 + x * y) % 11;
+  if (speck === 0) return [128, 184, 92];
+  if (speck === 4) return [38, 88, 56];
+  return across < 0 ? [66, 134, 72] : [50, 110, 64];
+}
+
+// A conifer 24 texels wide and 34 tall, in three tiers.
+function treeColour(x, y) {
+  const across = x + 0.5 - 12;
+  const tiers = [[0, 12, 7], [7, 20, 10], [15, 29, 12]]; // top, bottom, half width
+  const covering = tiers.filter(([top, bottom, half]) => (
+    y >= top && y < bottom && Math.abs(across) < 1 + (half - 1) * (y + 1 - top) / (bottom - top)
+  ));
+  if (covering.length > 0) {
+    const [, bottom] = covering[0];
+    return y === bottom - 1 ? [34, 78, 52] : leafColour(x, y, across);
+  }
+  if (y >= 29 && Math.abs(across) < 2) return across < 0 ? [126, 86, 54] : [98, 66, 44];
+  return null;
+}
+
+// A bush 16 texels wide and 11 tall, with berries.
+function bushColour(x, y) {
+  const across = x + 0.5 - 8;
+  if ((across / 8) ** 2 + ((y + 0.5 - 6) / 6) ** 2 > 1) return null;
+  if ((x * 3 + y * 5) % 17 === 0) return [206, 66, 84];
+  return y === 10 ? [34, 78, 52] : leafColour(x, y, across);
+}
+
+/** @type {Record<string, SpriteArt>} */
+export const SPRITES = {
+  bush: { width: 16, height: 11, turns: false, colourAt: bushColour },
+  hero: { width: 14, height: 21, turns: true, colourAt: heroColour },
+  tree: { width: 24, height: 34, turns: false, colourAt: treeColour },
+};
+
+/**
  * Square point under a cell texel's centre, or null outside the tile.
  *
  * Inverts the renderer's own UV-to-cell transform. The quad's UV square is
@@ -171,22 +280,24 @@ function invert(m, x, y) {
 }
 
 /**
- * The sheets and the version 2 manifest, one row per tile or wall in name
- * order.
+ * The sheets and the version 3 manifest, one row per tile, wall or sprite in
+ * name order.
  *
  * @param {string} name  file stem, e.g. 'basic'
  * @param {Record<string, Pattern>} patterns
  * @param {Record<string, Pattern>} wallPatterns
+ * @param {Record<string, SpriteArt>} [sprites]  no sheet is made if empty
  * @returns {{manifest: object,
- *            sheets: {cardinal: Image, diagonal: Image, walls: Image}}}
+ *            sheets: {cardinal: Image, diagonal: Image, walls: Image, sprites?: Image}}}
  */
-export function buildTileset(name, patterns, wallPatterns) {
+export function buildTileset(name, patterns, wallPatterns, sprites = {}) {
   const tileNames = Object.keys(patterns).sort();
   const manifest = {
-    version: 2,
+    version: 3,
     spritesheets: [],
     tiles: Object.fromEntries(tileNames.map((tileName) => [tileName, {}])),
     walls: {},
+    sprites: {},
   };
   const sheets = {};
   const addSheet = (sheet, width, height) => {
@@ -230,17 +341,51 @@ export function buildTileset(name, patterns, wallPatterns) {
     });
   });
 
+  addSprites(sprites, manifest, addSheet);
+
   return { manifest, sheets };
+}
+
+// Add the sprite sheet: one row per sprite, with its pictures from left to right.
+function addSprites(sprites, manifest, addSheet) {
+  const names = Object.keys(sprites).sort();
+  if (names.length === 0) return;
+
+  const picturesOf = ({ turns }) => (turns ? COMPASS_VIEWS : ['any']);
+  const image = addSheet(
+    'sprites',
+    Math.max(...names.map((name) => sprites[name].width * picturesOf(sprites[name]).length)),
+    names.reduce((total, name) => total + sprites[name].height, 0),
+  );
+  let top = 0;
+  for (const name of names) {
+    const { width, height, colourAt } = sprites[name];
+    manifest.sprites[name] = {};
+    picturesOf(sprites[name]).forEach((picture, column) => {
+      const rect = { sheet: 'sprites', x: column * width, y: top, width, height };
+      manifest.sprites[name][picture] = rect;
+      drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45));
+    });
+    top += height;
+  }
 }
 
 // Colour each texel of a cell by the point on the surface under its centre.
 function drawCell(image, rect, pattern, pointAt) {
+  drawTexels(image, rect, (x, y) => {
+    const point = pointAt(x, y);
+    return point && pattern(point.s, point.t);
+  });
+}
+
+// Fill a cell, leaving texels without a colour transparent.
+function drawTexels(image, rect, colourAt) {
   for (let y = 0; y < rect.height; y++) {
     for (let x = 0; x < rect.width; x++) {
-      const point = pointAt(x, y);
-      if (!point) continue;
+      const colour = colourAt(x, y);
+      if (!colour) continue;
       const at = ((rect.y + y) * image.width + rect.x + x) * 4;
-      image.data.set([...pattern(point.s, point.t), 255], at);
+      image.data.set([...colour, 255], at);
     }
   }
 }
