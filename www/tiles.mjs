@@ -121,7 +121,7 @@ export function validateManifest(manifest) {
     throw new Error('manifest must be an object');
   }
 
-  if (manifest.version !== 2) {
+  if (manifest.version !== 3) {
     throw new Error(`unsupported manifest version: ${manifest.version}`);
   }
 
@@ -184,7 +184,39 @@ export function validateManifest(manifest) {
     }
   }
 
+  // May be empty too.
+  if (!isObject(manifest.sprites)) throw new Error('manifest.sprites must be an object');
+  for (const [spriteName, pictures] of Object.entries(manifest.sprites)) {
+    validateSprite(pictures, `sprite ${spriteName}`, sheets);
+  }
+
   return manifest;
+}
+
+// Check that a sprite has one picture, 'any', or one for each direction. They
+// must be the same size, or the feet would move as the sprite turns.
+function validateSprite(pictures, label, sheets) {
+  if (!isObject(pictures)) throw new Error(`${label} must be an object`);
+  const names = Object.keys(pictures);
+  const unknown = names.find((name) => name !== 'any' && !COMPASS_VIEWS.includes(name));
+  if (unknown !== undefined) throw new Error(`${label} has an unknown picture: ${unknown}`);
+  if (pictures.any && names.length > 1) throw new Error(`${label} has both any and directions`);
+
+  const expected = pictures.any ? ['any'] : COMPASS_VIEWS;
+  for (const name of expected) {
+    if (!pictures[name]) throw new Error(`${label} is missing ${name}`);
+    validateCell(pictures[name], `${label}/${name}`, sheets);
+  }
+  const { width, height } = pictures[expected[0]];
+  if (expected.some((name) => (
+    pictures[name].width !== width || pictures[name].height !== height
+  ))) {
+    throw new Error(`${label} has pictures of different sizes`);
+  }
+}
+
+function isObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 // Check that a cell is a whole-pixel rectangle inside a known sheet.

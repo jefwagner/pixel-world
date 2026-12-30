@@ -20,7 +20,7 @@ Decided with jef while planning:
 
 ## Items
 
-- [ ] **1. Add sprite art to the tile set**, so that there is something to draw.
+- [x] **1. Add sprite art to the tile set**, so that there is something to draw.
   - Generated placeholders: a character (14×21, eight directions), a tree (about
     24×34) and a bush (about 16×11). A tree or bush looks the same from every
     side, so it has one picture.
