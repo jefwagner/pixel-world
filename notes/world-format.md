@@ -11,14 +11,18 @@ reads them. The lasting format is chosen in the MVP.
   "tileset": "../assets/basic/basic.json",
   "legend": {
     "g": { "top": "grass" },
-    "h": { "top": "stone", "wall": "brick" }
+    "h": { "top": "stone", "wall": "brick", "slope": "slate" }
   },
   "terrain": {
     "tiles": ["gggg", "gggg", "gggg"],
     "height": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
   },
   "buildings": [
-    { "x": 0, "y": 0, "z": 1, "block": "h", "height": [[12, 0], [24, 24]] }
+    {
+      "x": 0, "y": 0, "z": 1, "block": "h",
+      "height": [[12, 0], [24, 24]],
+      "slopes": ["v.", ".."]
+    }
   ],
   "objects": [
     { "sprite": "hero", "x": 0.5, "y": 0, "z": 3.25, "facing": "S" },
@@ -39,7 +43,8 @@ reads them. The lasting format is chosen in the MVP.
 - **`tileset`**: path to the tile manifest, relative to the world file. See
   `tile-sheet-format.md`.
 - **`legend`**: what a block is made of, by one-character key. `top` is a tile
-  name. `wall` is a wall name, needed only where a side can show.
+  name. `wall` is a wall name, needed only where a side can show. `slope` is a
+  roof name, needed only where the block has slopes.
 - **`terrain.tiles`**: one string per row, one legend key per tile. All rows are
   the same length. The map sets the size of the world.
 - **`terrain.height`** (optional): ground height, in rows that match `tiles`.
@@ -50,6 +55,19 @@ reads them. The lasting format is chosen in the MVP.
   footprint, measured up from `y`. A height of 0 leaves that tile empty. A
   building may stand on the ground, sink into it or float. A bridge deck is a
   thin building with a raised `y`.
+  - `slopes` (optional) puts slopes on top of the blocks, in rows that match
+    `height`. `^`, `v`, `<` and `>` point **uphill** as the map is read, so `^` is
+    towards the top row, and `.` is flat. `height` is the low edge, which must be
+    above 0, and the slope rises 12 pixels from there, one level across one tile.
+    Two rows of a roof therefore differ by 12. A gabled house four tiles wide:
+
+    ```json
+    "height": [[24, 24, 24], [36, 36, 36], [36, 36, 36], [24, 24, 24]],
+    "slopes": ["vvv", "vvv", "^^^", "^^^"]
+    ```
+
+    The sides of a slope use the block's `wall`. For walking, a slope is as solid
+    as a block.
 - **`objects`** (optional): characters, trees and other things drawn as sprites.
   - `x` and `z` are where the feet are, and may be any number: 5.5 is the middle
     of tile 5. They must be on the map, but the rest of the sprite may hang over
@@ -76,3 +94,4 @@ These are part of the format, but the reader rejects them:
 - **Building heights and `y` between multiples of 12.** They need a rule for
   which end of a wall cell is cut off. Any whole pixel height is exact in all
   eight views, so nothing else stands in the way.
+- **Other pitches.** Most of them don't cover the same pixels on every tile.

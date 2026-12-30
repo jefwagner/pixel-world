@@ -23,7 +23,7 @@ needs five cells: one facing the viewer, two sideways and two diagonal.
   - Tests prove the pixel match: in all eight views, every slope tile covers the
     same pixels, and each pixel takes its own texel.
 
-- [ ] **2. Slopes in world files.**
+- [x] **2. Slopes in world files.**
   - The legend gains `slope`, a roof name. A building gains an optional `slopes`
     map in rows that match `height`: `^`, `v`, `<` and `>` point uphill, and `.` is
     flat. `height` is the low edge, and the slope rises 12 px from there.

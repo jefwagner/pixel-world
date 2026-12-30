@@ -3,14 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import {
+  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+} from '../tools/tileset.mjs';
 import { VIEWS, placeCamera } from '../www/projection.mjs';
 import { projectFeet } from '../www/sprites.mjs';
 import { WALK_SPEED, findObstacles, walk, walkHeading } from '../www/walking.mjs';
 import { parseWorld } from '../www/world.mjs';
 import { readWorld } from './worldFiles.mjs';
 
-const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
 const HEADINGS = [0, 45, 90, 135, 180, 225, 270, 315];
 const HERO_RADIUS = 6 / 14;
 const keys = (...held) => Object.fromEntries(held.map((key) => [key, true]));
@@ -31,7 +33,7 @@ const makeWorld = (objects, buildings = []) => parseWorld({
   version: 1,
   name: 'field',
   tileset: 'basic.json',
-  legend: { g: { top: 'grass' }, h: { top: 'stone', wall: 'brick' } },
+  legend: { g: { top: 'grass' }, h: { top: 'stone', wall: 'brick', slope: 'slate' } },
   terrain: { tiles: new Array(12).fill('g'.repeat(12)) },
   buildings,
   objects,
@@ -164,6 +166,27 @@ test('walls stop the hero at its own radius, however long the frame', () => {
       assertNear(end.x, stopX, `${heading} x in ${frames}`);
       assertNear(end.z, stopZ, `${heading} z in ${frames}`);
       assert.equal(end.facing, heading);
+    }
+  }
+});
+
+test('a slope stops the hero like a wall, but not one overhead', () => {
+  const starts = [ // heading, start, and where it stops
+    [0, [2.5, 5.5], [5 - HERO_RADIUS, 5.5]],
+    [180, [8.5, 5.5], [6 + HERO_RADIUS, 5.5]],
+    [90, [5.5, 2.5], [5.5, 5 - HERO_RADIUS]],
+    [270, [5.5, 8.5], [5.5, 6 + HERO_RADIUS]],
+  ];
+  // The hero is 21 pixels tall. Standing at 12, only the slope is at its height.
+  // On the ground, a block at 24 and the slope on it are both overhead.
+  const roofAt = (y, arrow) => ({ ...wall(5, 5, [[12]], y), slopes: [arrow] });
+  for (const [heading, [x, z], [stopX, stopZ]] of starts) {
+    for (const arrow of '^v<>') {
+      const stopped = walkFrames(makeWorld([heroAt(x, z, 12)], [roofAt(0, arrow)]), heading, 5);
+      assertNear(stopped.x, stopX, `${heading} ${arrow} x`);
+      assertNear(stopped.z, stopZ, `${heading} ${arrow} z`);
+      const free = walkFrames(makeWorld([heroAt(x, z)], [roofAt(24, arrow)]), heading, 1);
+      assertNear(Math.hypot(free.x - x, free.z - z), WALK_SPEED, `${heading} ${arrow} under`);
     }
   }
 });

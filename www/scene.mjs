@@ -28,23 +28,63 @@ import {
  */
 
 /**
+ * The top of one tile, rising one level from its low edge to its ridge. It has a
+ * tall back below the ridge and a gable on either side.
+ *
+ * @typedef {Object} Slope
+ * @property {number} x
+ * @property {number} z
+ * @property {number} level  the level it rises through, on top of its blocks
+ * @property {'+x'|'-x'|'+z'|'-z'} uphill
+ * @property {string} wall   wall name, for its back and gables
+ * @property {string} roof   roof name in the manifest
+ */
+
+/**
+ * A wall cell cut along its diagonal. tall is its high side, seen from outside.
+ *
+ * @typedef {Object} Gable
+ * @property {number} x
+ * @property {number} z
+ * @property {number} level
+ * @property {string} face  a key of WALL_FACES
+ * @property {string} wall
+ * @property {'left'|'right'} tall
+ */
+
+/**
  * @typedef {Object} Surfaces
  * @property {{x: number, z: number, level: number, tile: number}[]} floors
  *   the ground, then the roofs; tile is an index into tileNames
  * @property {{x: number, z: number, level: number, face: string, wall: string}[]} walls
+ * @property {Slope[]} slopes
+ * @property {Gable[]} gables
  */
 
 /**
- * Everything to draw. Walls and roofs that another block covers are left out.
+ * Everything to draw. Surfaces that solid things cover completely are
+ * left out.
  *
  * @param {Block[]} blocks
  * @param {import('./floor.mjs').Layout} layout  the ground
  * @param {string[]} tileNames
+ * @param {Slope[]} [slopes]
  * @returns {Surfaces}
  */
-export function sceneSurfaces(blocks, layout, tileNames) {
+export function sceneSurfaces(blocks, layout, tileNames, slopes = []) {
   const key = (x, z, level) => `${x},${z},${level}`;
   const occupied = new Set(blocks.map(({ x, z, level }) => key(x, z, level)));
+  const slopeAt = new Map(slopes.map((slope) => [key(slope.x, slope.z, slope.level), slope]));
+
+  // Whether a block or a slope's tall back stands against a whole side of a tile.
+  // A back does if its slope rises towards that side, so against its normal.
+  const isCovered = (x, z, level, { normal }) => {
+    const beside = key(x + normal[0], z + normal[1], level);
+    const slope = slopeAt.get(beside);
+    if (!slope) return occupied.has(beside);
+    const rises = WALL_FACES[slope.uphill].normal;
+    return rises[0] === -normal[0] && rises[1] === -normal[1];
+  };
 
   const floors = layout.tiles.map((tile, i) => ({
     x: i % layout.width, z: Math.floor(i / layout.width), level: 0, tile,
@@ -55,15 +95,33 @@ export function sceneSurfaces(blocks, layout, tileNames) {
     const tile = tileNames.indexOf(roof);
     if (tile < 0) throw new Error(`unknown roof tile: ${roof}`);
 
-    if (!occupied.has(key(x, z, level + 1))) {
+    const above = key(x, z, level + 1);
+    if (!occupied.has(above) && !slopeAt.has(above)) {
       floors.push({ x, z, level: level + 1, tile });
     }
-    for (const [face, { normal }] of Object.entries(WALL_FACES)) {
-      if (occupied.has(key(x + normal[0], z + normal[1], level))) continue;
-      walls.push({ x, z, level, face, wall });
+    for (const [face, side] of Object.entries(WALL_FACES)) {
+      if (!isCovered(x, z, level, side)) walls.push({ x, z, level, face, wall });
     }
   }
-  return { floors, walls };
+
+  const gables = [];
+  for (const { x, z, level, uphill, wall } of slopes) {
+    const rises = WALL_FACES[uphill].normal;
+    for (const [face, side] of Object.entries(WALL_FACES)) {
+      if (isCovered(x, z, level, side)) continue;
+      if (face === uphill) {
+        walls.push({ x, z, level, face, wall });
+        continue;
+      }
+      // How the slope rises from left to right along this side.
+      const slant = side.right[0] * rises[0] + side.right[1] * rises[1];
+      if (slant === 0) continue; // the low edge
+      const beside = slopeAt.get(key(x + side.normal[0], z + side.normal[1], level));
+      if (beside?.uphill === uphill) continue; // the same roof goes on
+      gables.push({ x, z, level, face, wall, tall: slant > 0 ? 'right' : 'left' });
+    }
+  }
+  return { floors, walls, slopes, gables };
 }
 
 /**

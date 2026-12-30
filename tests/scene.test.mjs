@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import {
+  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+} from '../tools/tileset.mjs';
 import {
   INSTANCE_FLOATS, cellOrigin, floorInstances, tileRects,
 } from '../www/floor.mjs';
@@ -30,7 +32,7 @@ import { hasSwitched, turnCamera } from '../www/turning.mjs';
 import { parseWorld } from '../www/world.mjs';
 import { readWorld, resolveFromWorlds, worldFiles } from './worldFiles.mjs';
 
-const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
 const tileNames = namesOf(manifest);
 const wallNames = wallNamesOf(manifest);
 const spriteNames = spriteNamesOf(manifest);
@@ -256,6 +258,147 @@ test('surfaces between touching blocks are left out', () => {
 
 test('sceneSurfaces rejects an unknown roof', () => {
   assert.throws(() => surfacesOf([{ ...block(3, 4), roof: 'thatch' }]), /unknown roof tile: thatch/);
+});
+
+// --- slopes ------------------------------------------------------------
+
+const slope = (x, z, uphill, level = 1) => (
+  { x, z, level, uphill, wall: 'brick', roof: 'slate' }
+);
+const surfacesWith = (blocks, slopes) => sceneSurfaces(blocks, layout, tileNames, slopes);
+
+test('one slope has a tall back and two gables, and no flat top', () => {
+  const sides = { // uphill to the gables' faces, by which side is tall
+    '+x': { left: '-z', right: '+z' },
+    '+z': { left: '+x', right: '-x' },
+    '-x': { left: '+z', right: '-z' },
+    '-z': { left: '-x', right: '+x' },
+  };
+  for (const [uphill, { left, right }] of Object.entries(sides)) {
+    const made = slope(3, 4, uphill);
+    const { floors, walls, slopes, gables } = surfacesWith([block(3, 4)], [made]);
+    assert.deepEqual(slopes, [made]);
+    assert.equal(floors.filter(({ level }) => level > 0).length, 0, uphill);
+    assert.deepEqual(
+      walls.filter(({ level }) => level === 1), [{ x: 3, z: 4, level: 1, face: uphill, wall: 'brick' }],
+    );
+    assert.equal(walls.length, 5, uphill);
+    const gable = (face, tall) => ({ x: 3, z: 4, level: 1, face, wall: 'brick', tall });
+    const byTall = (a, b) => a.tall.localeCompare(b.tall);
+    assert.deepEqual([...gables].sort(byTall), [gable(left, 'left'), gable(right, 'right')], uphill);
+  }
+});
+
+test('a house has gables at its ends and no walls inside its roof', () => {
+  const tiles = [3, 4].flatMap((x) => [2, 3, 4].map((z) => [x, z]));
+  const blocks = tiles.map(([x, z]) => block(x, z));
+  const roofOf = (near, far) => (
+    surfacesWith(blocks, tiles.map(([x, z]) => slope(x, z, x === 3 ? near : far)))
+  );
+  const inRoof = ({ walls }) => walls.filter(({ level }) => level === 1);
+
+  const house = roofOf('+x', '-x');
+  assert.equal(house.slopes.length, 6);
+  assert.deepEqual(inRoof(house), []);
+  assert.deepEqual(
+    house.gables.map(({ x, z, face }) => `${x},${z} ${face}`).sort(),
+    ['3,2 -z', '3,4 +z', '4,2 -z', '4,4 +z'],
+  );
+
+  // A valley: the tall backs are on the outside.
+  const valley = roofOf('-x', '+x');
+  assert.equal(valley.gables.length, 4);
+  assert.deepEqual(
+    inRoof(valley).map(({ x, z, face }) => `${x},${z} ${face}`).sort(),
+    ['3,2 -x', '3,3 -x', '3,4 -x', '4,2 +x', '4,3 +x', '4,4 +x'],
+  );
+});
+
+test('a surface is left out only if solid things cover all of it', () => {
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const DIRECTIONS = Object.keys(WALL_FACES);
+  const STEPS = 6;
+  let leftOut = 0;
+
+  for (let world = 0; world < 200; world++) {
+    const blocks = [];
+    const slopes = [];
+    const at = new Map();
+    for (let i = 0; i < 27; i++) {
+      const [x, z, level] = [i % 3, Math.floor(i / 3) % 3, Math.floor(i / 9)];
+      const kind = random();
+      if (kind > 0.7) continue;
+      const made = kind < 0.35 ? block(x, z, level)
+        : slope(x, z, DIRECTIONS[Math.floor(random() * 4)], level);
+      (made.uphill ? slopes : blocks).push(made);
+      at.set(`${x},${z},${level}`, made);
+    }
+
+    // How high a slope is at a point of its tile, from 0 to 1.
+    const rise = ({ uphill }, x, z) => {
+      const [nx, nz] = WALL_FACES[uphill].normal;
+      const along = nx * x + nz * z;
+      return along < 0 ? along + 1 : along;
+    };
+    const isSolid = (x, y, z) => {
+      const [i, j, k] = [x, y, z].map(Math.floor);
+      const found = at.get(`${i},${k},${j}`);
+      return Boolean(found) && (!found.uphill || y - j < rise(found, x - i, z - k));
+    };
+    // Look just outside a surface at a grid of points; s and t are in (0, 1).
+    const shows = (pointAt) => {
+      for (let i = 0; i < STEPS; i++) {
+        for (let j = 0; j < STEPS; j++) {
+          const point = pointAt((i + 0.5) / STEPS, (j + 0.25) / STEPS);
+          if (point && !isSolid(...point)) return true;
+        }
+      }
+      return false;
+    };
+
+    const expected = [];
+    const consider = (name, pointAt) => {
+      if (shows(pointAt)) expected.push(name);
+      else leftOut++;
+    };
+    for (const { x, z, level, uphill } of at.values()) {
+      const place = `${x},${z},${level}`;
+      if (uphill) expected.push(`slope ${place}`);
+      else consider(`top ${place}`, (s, t) => [x + s, level + 1.001, z + t]);
+      for (const [face, { normal, origin, right }] of Object.entries(WALL_FACES)) {
+        const outside = (s, t) => [
+          x + origin[0] + right[0] * s + normal[0] * 0.001,
+          level + 1 - t,
+          z + origin[1] + right[1] * s + normal[1] * 0.001,
+        ];
+        const slant = uphill
+          && right[0] * WALL_FACES[uphill].normal[0] + right[1] * WALL_FACES[uphill].normal[1];
+        if (!uphill || face === uphill) consider(`wall ${place} ${face}`, outside);
+        else if (slant !== 0) {
+          const tall = slant > 0 ? 'right' : 'left';
+          consider(`gable ${place} ${face} ${tall}`, (s, t) => (
+            1 - t < (slant > 0 ? s : 1 - s) ? outside(s, t) : null
+          ));
+        }
+      }
+    }
+
+    const { floors, walls, slopes: kept, gables } = surfacesWith(blocks, slopes);
+    const placeOf = ({ x, z, level }) => `${x},${z},${level}`;
+    const found = [
+      ...floors.filter(({ level }) => level > 0)
+        .map((floor) => `top ${placeOf({ ...floor, level: floor.level - 1 })}`),
+      ...walls.map((wall) => `wall ${placeOf(wall)} ${wall.face}`),
+      ...kept.map((made) => `slope ${placeOf(made)}`),
+      ...gables.map((gable) => `gable ${placeOf(gable)} ${gable.face} ${gable.tall}`),
+    ];
+    assert.deepEqual(found.sort(), expected.sort(), `world ${world}`);
+  }
+  assert.ok(leftOut > 1000, `${leftOut} left out`);
 });
 
 test('the ground can be any rectangle', () => {

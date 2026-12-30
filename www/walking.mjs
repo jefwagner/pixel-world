@@ -2,7 +2,8 @@
 // an object without walking through things.
 //
 // An object is a circle on the ground. Walls are squares, and other objects are
-// circles too. Heights only decide what is in the way: nothing moves up or down.
+// circles too. A slope counts as a whole block. Heights only decide what is in the
+// way: nothing moves up or down.
 //
 // Deliberately free of WebGPU and DOM calls so Node can import this module.
 //
@@ -70,7 +71,7 @@ export function findObstacles(world, manifest, objectIndex) {
   const isLevel = (bottom, top) => bottom < topOf(mover) && top > mover.y;
 
   const blocks = new Map();
-  for (const { x, z, level } of world.blocks) {
+  for (const { x, z, level } of [...world.blocks, ...world.slopes]) {
     if (isLevel(level * WALL_HEIGHT, (level + 1) * WALL_HEIGHT)) {
       blocks.set(`${x},${z}`, { x, z }); // once, however tall the wall
     }

@@ -3,11 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import {
+  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+} from '../tools/tileset.mjs';
 import { COMPASS_VIEWS, tileNames as namesOf } from '../www/tiles.mjs';
 import { parseWorld } from '../www/world.mjs';
+import { readWorld, worldFiles } from './worldFiles.mjs';
 
-const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
 const tileNames = namesOf(manifest);
 const GRASS = tileNames.indexOf('grass');
 const DIRT = tileNames.indexOf('dirt');
@@ -70,6 +73,60 @@ test('buildings and a flat terrain height are optional', () => {
 
   plain.terrain.height = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   assert.deepEqual(parseWorld(plain, manifest), expected);
+});
+
+test('arrows become slopes on top of the blocks', () => {
+  const json = makeWorld();
+  json.terrain.tiles = new Array(6).fill('gggggg');
+  json.legend.h.slope = 'slate';
+  json.buildings = [{ x: 1, y: 12, z: 2, block: 'h', height: [[24, 12, 24], [12, 36, 0]] }];
+  const flat = parseWorld(json, manifest);
+  json.buildings[0].slopes = ['v>.', '<^.'];
+  const world = parseWorld(json, manifest);
+
+  // The top row is x 2, and the blocks start at level 1.
+  const made = (x, z, level, uphill) => ({ x, z, level, uphill, wall: 'brick', roof: 'slate' });
+  const expected = [
+    made(2, 2, 3, '-x'), made(2, 3, 2, '+z'), made(1, 2, 2, '-z'), made(1, 3, 4, '+x'),
+  ];
+  const sorted = (slopes) => slopes.map((slope) => JSON.stringify(slope)).sort();
+  assert.deepEqual(sorted(world.slopes), sorted(expected));
+  assert.deepEqual(world.blocks, flat.blocks);
+  assert.deepEqual(flat.slopes, []);
+});
+
+test('worlds without slopes have an empty list', () => {
+  const json = makeWorld();
+  assert.deepEqual(parseWorld(json, manifest).slopes, []);
+  json.buildings[0].slopes = ['.']; // needs no roof in the legend
+  assert.deepEqual(parseWorld(json, manifest).slopes, []);
+  for (const name of Object.keys(worldFiles)) {
+    assert.deepEqual(readWorld(name, manifest).slopes, [], name);
+  }
+});
+
+test('parseWorld rejects bad slopes', () => {
+  const sloped = (slopes, height = [[12, 12], [12, 0]]) => (w) => {
+    w.legend.h.slope = 'slate';
+    Object.assign(w.buildings[0], { height, slopes });
+  };
+  const at = 'buildings[0].slopes';
+  assertRejected('legend.h.slope: unknown roof "thatch"', (w) => { w.legend.h.slope = 'thatch'; });
+  assertRejected('legend.h.slope: expected a non-empty string', (w) => { w.legend.h.slope = 1; });
+  assertRejected(`${at}: expected a non-empty array`, sloped('^^'));
+  assertRejected(`${at}: expected 2 rows, found 1`, sloped(['^^']));
+  assertRejected(`${at}[1]: expected a non-empty string`, sloped(['^^', 3]));
+  assertRejected(`${at}[1]: expected 2 characters, found 1`, sloped(['^^', '^']));
+  assertRejected(`${at}[0][1]: unknown slope "V" (use ^, v, <, > or .)`, sloped(['^V', '..']));
+  assertRejected(`${at}[1][1]: a slope needs a height above 0`, sloped(['..', '.^']));
+  assertRejected(`${at}[0][0]: legend entry "h" has no slope`, (w) => { w.buildings[0].slopes = ['^']; });
+
+  // A slope fills the level above its blocks, whichever building comes first.
+  const above = { x: 0, y: 12, z: 0, block: 'h', height: [[12]] };
+  const under = { x: 0, y: 0, z: 0, block: 'h', height: [[12]], slopes: ['^'] };
+  const both = (...buildings) => (w) => { w.legend.h.slope = 'slate'; w.buildings = buildings; };
+  assertRejected('buildings[1].height[0][0]: shares space with buildings[0]', both(under, above));
+  assertRejected('buildings[1].slopes[0][0]: shares space with buildings[0]', both(above, under));
 });
 
 test('objects keep their positions, and facings become degrees', () => {

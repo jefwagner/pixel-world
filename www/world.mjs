@@ -31,9 +31,14 @@ import { WALL_HEIGHT } from './walls.mjs';
  * @property {number} depth    tiles along z
  * @property {number[]} tiles  tile numbers; tile (x, z) is at z * width + x
  * @property {import('./scene.mjs').Block[]} blocks
+ * @property {import('./scene.mjs').Slope[]} slopes
  * @property {WorldObject[]} objects
  * @property {number | null} player  the player's index in objects
  */
+
+// Which way a slope rises, by its character in a map. Maps read like the screen in
+// view N, so ^ is towards +x.
+const UPHILL = new Map([['^', '+x'], ['v', '-x'], ['>', '+z'], ['<', '-z']]);
 
 const fail = (place, problem) => { throw new Error(`${place}: ${problem}`); };
 
@@ -98,15 +103,22 @@ function readLegend(legend, manifest) {
   for (const [key, entry] of Object.entries(legend)) {
     const place = `legend.${key}`;
     if ([...key].length !== 1) fail(place, 'expected a one-character key');
-    checkObject(entry, place, ['top', 'wall']);
+    checkObject(entry, place, ['top', 'wall', 'slope']);
     checkString(entry.top, `${place}.top`);
     if (!Object.hasOwn(manifest.tiles, entry.top)) {
       fail(`${place}.top`, `unknown tile "${entry.top}"`);
     }
-    if (entry.wall === undefined) continue;
-    checkString(entry.wall, `${place}.wall`);
-    if (!Object.hasOwn(manifest.walls, entry.wall)) {
-      fail(`${place}.wall`, `unknown wall "${entry.wall}"`);
+    if (entry.wall !== undefined) {
+      checkString(entry.wall, `${place}.wall`);
+      if (!Object.hasOwn(manifest.walls, entry.wall)) {
+        fail(`${place}.wall`, `unknown wall "${entry.wall}"`);
+      }
+    }
+    if (entry.slope !== undefined) {
+      checkString(entry.slope, `${place}.slope`);
+      if (!Object.hasOwn(manifest.roofs, entry.slope)) {
+        fail(`${place}.slope`, `unknown roof "${entry.slope}"`);
+      }
     }
   }
   return new Map(Object.entries(legend));
@@ -151,9 +163,34 @@ function readTerrain(terrain, legend, names) {
   return { width, depth, tiles };
 }
 
-// Add one building's blocks. owners says which building fills each space.
-function readBuilding(building, place, { legend, width, depth, owners, blocks }) {
-  checkObject(building, place, ['x', 'y', 'z', 'block', 'height']);
+// Check a map of slopes against the height map it goes with. Returns its rows as
+// arrays of characters.
+function readSlopeRows(slopes, place, height, entry, letter) {
+  checkFilledArray(slopes, place);
+  if (slopes.length !== height.length) {
+    fail(place, `expected ${height.length} rows, found ${slopes.length}`);
+  }
+  return slopes.map((text, r) => {
+    checkString(text, `${place}[${r}]`);
+    const row = [...text];
+    if (row.length !== height[r].length) {
+      fail(`${place}[${r}]`, `expected ${height[r].length} characters, found ${row.length}`);
+    }
+    row.forEach((arrow, c) => {
+      const at = `${place}[${r}][${c}]`;
+      if (arrow === '.') return;
+      if (!UPHILL.has(arrow)) fail(at, `unknown slope "${arrow}" (use ^, v, <, > or .)`);
+      if (!entry.slope) fail(at, `legend entry "${letter}" has no slope`);
+      if (height[r][c] === 0) fail(at, 'a slope needs a height above 0');
+    });
+    return row;
+  });
+}
+
+// Add one building's blocks and slopes. owners says which building fills each
+// space.
+function readBuilding(building, place, { legend, width, depth, owners, blocks, slopes }) {
+  checkObject(building, place, ['x', 'y', 'z', 'block', 'height', 'slopes']);
   for (const axis of ['x', 'z']) checkInteger(building[axis], `${place}.${axis}`);
   const { x: baseX, y, z: baseZ, height } = building;
   checkBase(y, `${place}.y`);
@@ -171,6 +208,14 @@ function readBuilding(building, place, { legend, width, depth, owners, blocks })
     fail(`${place}.height`, 'every height is 0');
   }
 
+  const arrows = building.slopes === undefined ? null
+    : readSlopeRows(building.slopes, `${place}.slopes`, height, entry, building.block);
+
+  const claim = (x, z, level, at) => {
+    const space = `${x},${z},${level}`;
+    if (owners.has(space)) fail(at, `shares space with ${owners.get(space)}`);
+    owners.set(space, place);
+  };
   height.forEach((row, r) => row.forEach((value, c) => {
     const at = `${place}.height[${r}][${c}]`;
     if (value < 0) fail(at, `expected 0 or more, found ${value}`);
@@ -182,11 +227,15 @@ function readBuilding(building, place, { legend, width, depth, owners, blocks })
     if (x < 0 || x >= width || z < 0 || z >= depth) {
       fail(at, `outside the map, at x ${x}, z ${z}`);
     }
-    for (let level = y / WALL_HEIGHT; level < (y + value) / WALL_HEIGHT; level++) {
-      const space = `${x},${z},${level}`;
-      if (owners.has(space)) fail(at, `shares space with ${owners.get(space)}`);
-      owners.set(space, place);
+    const top = (y + value) / WALL_HEIGHT;
+    for (let level = y / WALL_HEIGHT; level < top; level++) {
+      claim(x, z, level, at);
       blocks.push({ x, z, level, wall: entry.wall, roof: entry.top });
+    }
+    const uphill = arrows && UPHILL.get(arrows[r][c]);
+    if (uphill) {
+      claim(x, z, top, `${place}.slopes[${r}][${c}]`);
+      slopes.push({ x, z, level: top, uphill, wall: entry.wall, roof: entry.slope });
     }
   }));
 }
@@ -256,11 +305,12 @@ export function parseWorld(json, manifest) {
   const { width, depth, tiles } = readTerrain(json.terrain, legend, tileNames(manifest));
 
   const blocks = [];
+  const slopes = [];
   const buildings = json.buildings ?? [];
   if (!Array.isArray(buildings)) fail('buildings', 'expected an array');
   const owners = new Map();
   buildings.forEach((building, i) => {
-    readBuilding(building, `buildings[${i}]`, { legend, width, depth, owners, blocks });
+    readBuilding(building, `buildings[${i}]`, { legend, width, depth, owners, blocks, slopes });
   });
 
   const objects = json.objects ?? [];
@@ -276,6 +326,7 @@ export function parseWorld(json, manifest) {
     depth,
     tiles,
     blocks,
+    slopes,
     objects: placed,
     player: readPlayer(objects, manifest.sprites),
   };
