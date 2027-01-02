@@ -308,7 +308,7 @@ impl Renderer {
         write(gpu, &self.floors.cells, &tile_rects(&self.manifest, cells));
         write(gpu, &self.walls.cells, &wall_cells(&self.manifest, cells, other_cells));
         write(gpu, &self.roofs.cells, &roof_cells(&self.manifest, cells, other_cells));
-        write(gpu, &self.sprites.cells, &sprite_cells(&self.manifest, frame.pictures));
+        write(gpu, &self.sprites.cells, &sprite_cells(&self.manifest, frame.pictures, frame.clock));
     }
 
     // is_on_top keeps the picture that is there, but not its depths.

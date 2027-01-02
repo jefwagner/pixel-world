@@ -163,6 +163,88 @@ test('every sprite, pose and facing has its own cell with the right picture', ()
   }
 });
 
+// --- idling ------------------------------------------------------------
+
+// Every picture of one direction, in the order in which the idle shows them.
+const idleOf = (sprite, direction) => {
+  const { pictures, idle } = manifest.sprites[sprite];
+  return [pictures[direction], ...idle.frames[direction]];
+};
+
+test('an idle steps through its frames and starts again', () => {
+  const show = (object, clock) => spritePicture(manifest, object, 0, clock);
+  const standing = idleOf('hero', 'S');
+  assert.equal(standing.length, 4);
+  for (const [clock, frame] of [
+    [0, 0], [0.249, 0], [0.25, 1], [0.5, 2], [0.75, 3], [0.999, 3], [1, 0], [3.25, 1],
+  ]) assert.deepEqual(show(hero(), clock), standing[frame], `hero at ${clock}`);
+
+  const swaying = idleOf('tree', 'any');
+  assert.equal(swaying.length, 2);
+  for (const [clock, frame] of [[0, 0], [0.499, 0], [0.5, 1], [1, 0]]) {
+    assert.deepEqual(show(TREE, clock), swaying[frame], `tree at ${clock}`);
+  }
+});
+
+test('a walking hero does not idle', () => {
+  for (const walked of [0, 0.19, 0.44]) {
+    const expected = spritePicture(manifest, hero({ walked }), 0);
+    assert.ok(manifest.sprites.hero.walk.S.some((rect) => rect === expected));
+    for (const clock of [0.3, 0.6, 0.9]) {
+      assert.equal(spritePicture(manifest, hero({ walked }), 0, clock), expected);
+    }
+  }
+});
+
+test('idle frames turn against the camera', () => {
+  for (const { azimuth } of VIEWS) {
+    for (const facing of [0, 45, 90, 135, 180, 225, 270, 315]) {
+      assert.deepEqual(
+        spritePicture(manifest, hero({ facing }), azimuth, 0.6),
+        idleOf('hero', viewNameForAzimuth(facing - azimuth))[2], `${facing} in ${azimuth}`,
+      );
+    }
+  }
+});
+
+test('a sprite without an idle never changes, and without a clock none does', () => {
+  for (const sprite of names) {
+    const { pictures, idle } = manifest.sprites[sprite];
+    const standing = pictures.any ?? pictures.S;
+    assert.equal(spritePicture(manifest, hero({ sprite }), 0), standing, sprite);
+    if (idle) continue;
+    for (const clock of [0.3, 0.6, 0.9]) {
+      assert.equal(spritePicture(manifest, hero({ sprite }), 0, clock), standing, sprite);
+    }
+  }
+  assert.deepEqual(names.filter((name) => !manifest.sprites[name].idle), [
+    'npc1', 'npc2', 'npc3', 'npc4',
+  ]);
+});
+
+test('spriteCells follows the clock as spritePicture does', () => {
+  const poses = [undefined, 0.06, 0.19, 0.31, 0.44];
+  for (const clock of [0, 0.3, 0.6, 0.8]) {
+    for (const { azimuth } of VIEWS) {
+      const cells = spriteCells(manifest, names, azimuth, clock);
+      let i = 0;
+      for (const sprite of names) {
+        for (const walked of poses) {
+          for (const facing of [0, 45, 90, 135, 180, 225, 270, 315]) {
+            const rect = spritePicture(manifest, hero({ sprite, walked, facing }), azimuth, clock);
+            const [u, v] = cells.subarray(i * 8);
+            assert.deepEqual(
+              [Math.round(u * 112), Math.round(v * 366)], [rect.x, rect.y],
+              `${clock} ${azimuth} ${sprite} cell ${i}`,
+            );
+            i++;
+          }
+        }
+      }
+    }
+  }
+});
+
 // --- followCamera ------------------------------------------------------
 
 // Two seconds of walking in every direction and every view, as [view, object].

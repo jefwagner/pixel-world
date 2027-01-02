@@ -102,7 +102,9 @@ fn cells_match_in_every_view_and_turn() {
         let what = |name: &str| format!("{compass:?} {name}");
         assert_f32s(&scene_params(compass), &case["params"], &what("params"));
         assert_f32s(&tile_rects(&manifest, compass), &case["tiles"], &what("tiles"));
-        assert_f32s(&sprite_cells(&manifest, compass), &case["sprites"], &what("sprites"));
+        assert_f32s(&sprite_cells(&manifest, compass, 0.0), &case["sprites"], &what("sprites"));
+        let idling = sprite_cells(&manifest, compass, number(&case["clock"]));
+        assert_f32s(&idling, &case["idling"], &what("idling"));
         assert_eq!(list(&case["surfaces"]).len(), 3);
         for turn in list(&case["surfaces"]) {
             let other = compass.neighbour(whole(&turn["step"]) as i32);
@@ -247,7 +249,7 @@ fn turns_match() {
         let follow = |compass| follow_camera(view(compass), &player, &manifest, true);
         let turned = turn_camera(&follow(from), &follow(to), done);
         let pictures = if done < 0.5 { from } else { to };
-        let picture = sprite_picture(&manifest, &player, pictures);
+        let picture = sprite_picture(&manifest, &player, pictures, 0.0);
         let followed = aim_at_object(turned.camera, &player, &picture);
         assert_camera(&followed, &expected["followed"], &format!("{what}, followed"));
 

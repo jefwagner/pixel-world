@@ -130,8 +130,9 @@ is N, E, S or W.
     tile falls exactly between two pixel rows.
   - Each object comes forward by a tiny step, the first in the list most, so that
     two at the same depth never fight.
-- The hero has eight directions and four walk frames in each. Zelda Wagner drew the
-  characters and plants.
+- The hero has eight directions and four walk frames in each. Standing still, it
+  plays four idle frames, and trees and bushes sway between two. Zelda Wagner drew
+  the characters and plants.
 - **Code:** `www/sprites.mjs` (`spriteOrigin()`, `spritePicture()`).
 
 ## Walking and following

@@ -31,7 +31,7 @@ and Rust versions. Branch `agent/zelda-art`, then a PR to `dev`, before the rele
   - The hero has 4 frames for each direction, the tree and the bush 2.
   - JavaScript and Rust both read and check it, with the same error messages.
   - The picture doesn't change yet: every hash stays the same.
-- [ ] **4. Play the idle frames** from one clock in the demo's state, in both versions.
+- [x] **4. Play the idle frames** from one clock in the demo's state, in both versions.
   - 0.25 s a frame for the hero and 0.5 s for plants, which sway together. jef tunes
     this by eye.
   - Time 0 shows the first frame. The reference checks hold the clock there, so their

@@ -64,7 +64,7 @@ const surfacesOfWorld = (name) => {
   return sceneSurfaces(world.blocks, world, tileNames, world.slopes);
 };
 // The frame composeScene() predicts for a world with its objects.
-const composeWorld = (world, cameraView, objects = world.objects) => composeScene({
+const composeWorld = (world, cameraView, objects = world.objects, clock = 0) => composeScene({
   manifest,
   sheets,
   tileNames,
@@ -72,14 +72,15 @@ const composeWorld = (world, cameraView, objects = world.objects) => composeScen
   cameraView,
   blocks: world.blocks,
   objects,
+  clock,
 });
 const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' });
 
 // A CPU version of the scene pass with a depth buffer, reading the same buffers
 // as the GPU. Each surface is a real quad: a corner, and two edges a and b.
 //
-// objects are drawn as sprites. isUpright = false gives a whole sprite the depth
-// of its feet, which is wrong.
+// objects are drawn as sprites, at the time of clock. isUpright = false gives a whole
+// sprite the depth of its feet, which is wrong.
 //
 // In a turn, cellsFrom is the view whose cells are used, and otherView the one
 // that supplies the walls it can't see. picturesFrom is the view for the sprites.
@@ -90,7 +91,7 @@ const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' 
 function shadeScene(
   surfaces, cameraView, isNearer = (depth, best) => depth > best,
   {
-    objects = [], isUpright = true,
+    objects = [], isUpright = true, clock = 0,
     cellsFrom = cameraView.azimuth, otherView = cellsFrom, picturesFrom = cellsFrom,
     turning = false, onTopOf = null, switched = 1,
     empty = { count: 0 }, stray = { count: 0 },
@@ -227,7 +228,7 @@ function shadeScene(
 
   // Sprites: the feet are projected, and the quad is moved to whole pixels.
   const sheet = sheets.sprites;
-  const pictures = spriteCells(manifest, spriteNames, picturesFrom);
+  const pictures = spriteCells(manifest, spriteNames, picturesFrom, clock);
   const instances = spriteInstances(objects, spriteNames);
   const snap = (value) => Math.round(value - 1 / 256);
   for (let i = 0; i < instances.length; i += SPRITE_INSTANCE_FLOATS) {
@@ -489,6 +490,21 @@ test('composeScene matches a CPU depth-buffer renderer at every pixel', () => {
     for (const { cameraView, label } of snappedViews()) {
       const shaded = shadeScene(surfaces, cameraView, undefined, { objects: world.objects });
       assertSameImage(composeWorld(world, cameraView), shaded, `${name} ${label}`);
+    }
+  }
+});
+
+test('the village matches at other times too, and looks different', () => {
+  const world = worldOf('village');
+  const surfaces = surfacesOfWorld('village');
+  const { objects } = world;
+  for (const clock of [0.3, 0.6]) {
+    for (const { cameraView, label } of snappedViews()) {
+      const composed = composeWorld(world, cameraView, objects, clock);
+      const shaded = shadeScene(surfaces, cameraView, undefined, { objects, clock });
+      assertSameImage(composed, shaded, `${clock} ${label}`);
+      const { count } = countDifferences(composed, composeWorld(world, cameraView));
+      assert.ok(count > 0, `${clock} ${label} moves`);
     }
   }
 });

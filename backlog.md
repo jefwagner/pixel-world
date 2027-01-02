@@ -45,3 +45,5 @@ See `AGENTS.md` for the two-file planning model.
   been run yet.
 - Decide when the public site changes from JavaScript to Rust, and what then happens to
   the JavaScript, which the Rust tests are compared with.
+- Skip empty draws in both renderers. Scenes without walls, gables, roofs or sprites
+  draw 0 instances, and Chrome warns about it. Harmless: the picture is right.

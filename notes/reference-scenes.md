@@ -83,6 +83,8 @@ left = round(feetX - width / 2 - 1/256)
 top  = round(feetY - height - 1/256)
 ```
 
+Sprites that stand still show their standing pictures, as at the start of their idles.
+
 The hero has four walk frames of 0.125 s each, in a loop that starts at
 `walked` = 0. The frames, and all other cells, are described in
 `tile-sheet-format.md`.

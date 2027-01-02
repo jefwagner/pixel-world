@@ -4,7 +4,8 @@ Expected hashes for the demo in the browser. Update this file in the same
 commit as any change that is meant to alter the picture.
 
 All are for the worlds in `www/worlds/` on their own floor, with the camera at
-their centre and no arrow keys pressed. The demo starts on
+their centre and no arrow keys pressed. `snapshot()` draws every sprite's standing
+picture, whatever moment of its idle is on screen. The demo starts on
 the village in view NE. `V` steps to the next view and `B` to the next world.
 `tests/scene.test.mjs` holds the full-buffer hashes too, so change both.
 
@@ -42,7 +43,8 @@ for (let i = 0; i < 8; i++) {
 ## Village (2027-01-02, with Zelda Wagner's art)
 
 **Status: checked by jef in the browser, 2027-01-02.** `verifyAllScenes()` reported
-192/192 ok; the hashes themselves were calculated in Node. They changed when her
+192/192 ok, also while sprites idle, and the full-buffer hash for view NE matches; the
+others were calculated in Node. They changed when her
 hero, NPCs, tree and bush replaced the placeholders. The camera starts on the player, so the
 hashes hold until the player walks; reload to put it back.
 

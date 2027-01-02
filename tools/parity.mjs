@@ -78,6 +78,9 @@ function buildCameras() {
   )));
 }
 
+// A time for each view, in seconds, near the moments when an idle changes frame.
+const CLOCKS = [0.249, 0.25, 0.499, 0.5, 0.75, 0.999, 1, 61.3];
+
 // What the shader reads for each view. It depends on the tileset alone, not the world.
 function buildCells(manifest) {
   const [walls, roofs] = [wallNames(manifest), roofNames(manifest)];
@@ -85,6 +88,8 @@ function buildCells(manifest) {
     params: float32s(sceneParams(azimuth)),
     tiles: float32s(tileRects(manifest, tileNames(manifest), azimuth)),
     sprites: float32s(spriteCells(manifest, spriteNames(manifest), azimuth)),
+    clock: CLOCKS[index],
+    idling: float32s(spriteCells(manifest, spriteNames(manifest), azimuth, CLOCKS[index])),
     // By itself, and in the turns to the next view and the previous one.
     surfaces: [0, 1, -1].map((step) => {
       const other = VIEWS[neighbour(index, step)].azimuth;

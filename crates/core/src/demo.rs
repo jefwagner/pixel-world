@@ -86,6 +86,8 @@ pub struct Frame {
     /// The view whose sprite pictures are shown.
     pub pictures: Compass,
     pub is_turning: bool,
+    /// The time in every sprite's idle, in seconds.
+    pub clock: f64,
     /// Each goes on top of the one before. A still view has one, and a turn has two: the
     /// old view's cells, and then the new view's where pixels have switched.
     pub draws: Vec<Draw>,
@@ -107,6 +109,7 @@ pub struct Demo {
     obstacles: Option<Obstacles>,
     is_snapped: bool,
     heading: Heading,
+    clock: f64,
 }
 
 impl Demo {
@@ -124,6 +127,7 @@ impl Demo {
             obstacles: None,
             is_snapped: true,
             heading: Heading::still_at(START_VIEW),
+            clock: 0.0,
         };
         demo.show_world(start.unwrap_or(0));
         demo
@@ -257,9 +261,11 @@ impl Demo {
         self.target[axis] = (f64::from(self.target[axis]) + by) as f32;
     }
 
-    /// Let time pass: the view turns, or the hero walks. The hero waits during a turn.
+    /// Let time pass: sprites idle, and the view turns or the hero walks. The hero waits
+    /// during a turn.
     pub fn advance(&mut self, seconds: f64) {
         let seconds = seconds.min(MAX_FRAME_SECONDS);
+        self.clock += seconds;
         self.heading = self.heading.advance(seconds);
         if !self.heading.is_still() {
             return;
@@ -282,23 +288,58 @@ impl Demo {
 
     /// What to draw now.
     pub fn frame(&self) -> Frame {
+        let clock = self.clock;
         let Heading { view: from, step, done, .. } = self.heading;
         if step == 0 {
             let draws = vec![Draw { cells: from, other_cells: from, switched: 1.0 }];
-            return Frame { placed: self.place(from), pictures: from, is_turning: false, draws };
+            return Frame {
+                placed: self.place(from),
+                pictures: from,
+                is_turning: false,
+                clock,
+                draws,
+            };
         }
         let to = from.neighbour(step);
         // Sprites change picture halfway.
         let pictures = if done < 0.5 { from } else { to };
         let turned = turn_camera(&self.place(from), &self.place(to), done);
         let placed = self.player().map_or(turned, |player| {
-            let picture = sprite_picture(&self.manifest, player, pictures);
+            let picture = sprite_picture(&self.manifest, player, pictures, clock);
             aim_at_object(turned.camera, player, &picture)
         });
         let draws = vec![
             Draw { cells: from, other_cells: to, switched: 1.0 },
             Draw { cells: to, other_cells: from, switched: done },
         ];
-        Frame { placed, pictures, is_turning: true, draws }
+        Frame { placed, pictures, is_turning: true, clock, draws }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    #[test]
+    fn the_clock_counts_time_even_during_a_turn() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../www");
+        let mut demo = Demo::new(&Bundle::from_folder(&root).unwrap());
+        assert_eq!(demo.frame().clock, 0.0);
+        demo.advance(0.0625);
+        demo.advance(0.03125);
+        assert_eq!(demo.frame().clock, 0.09375);
+
+        // A long pause counts as a short one.
+        demo.advance(60.0);
+        assert_eq!(demo.frame().clock, 0.09375 + MAX_FRAME_SECONDS);
+
+        demo.press(Key::TurnOn, false, false);
+        let before = demo.frame().clock;
+        demo.advance(0.0625);
+        let frame = demo.frame();
+        assert!(frame.is_turning);
+        assert_eq!(frame.clock, before + 0.0625);
     }
 }
