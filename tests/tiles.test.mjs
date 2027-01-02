@@ -143,7 +143,7 @@ test("the tile manifest validates", () => {
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
     [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["roofs", 82, 21],
-      ["sprites", 112, 165]],
+      ["sprites", 112, 249]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
@@ -345,7 +345,7 @@ test("wallNames returns the sorted wall names", () => {
 });
 
 test("spriteNames returns the sorted sprite names", () => {
-  assert.deepEqual(spriteNames(realManifest()), ["bush", "hero", "tree"]);
+  assert.deepEqual(spriteNames(realManifest()), ["bush", "hero", "npc1", "npc2", "npc3", "npc4", "tree"]);
   const plain = makeFixture();
   plain.sprites = {};
   assert.deepEqual(spriteNames(plain), []);

@@ -88,7 +88,7 @@ moved the pictures of each sprite under `pictures`, beside its `radius`:
   "tree": {
     "radius": 3,
     "pictures": {
-      "any": { "sheet": "sprites", "x": 0, "y": 131, "width": 24, "height": 34 }
+      "any": { "sheet": "sprites", "x": 0, "y": 215, "width": 24, "height": 34 }
     }
   }
 }

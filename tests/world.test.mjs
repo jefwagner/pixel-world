@@ -286,6 +286,13 @@ test('parseWorld rejects bad objects', () => {
   assert.equal(parseWorld(json, manifest).objects.length, 1);
 });
 
+test('the village has one hero, the player, and each NPC once', () => {
+  const { objects, player } = readWorld('village', manifest);
+  const people = objects.filter(({ sprite }) => !['tree', 'bush'].includes(sprite));
+  assert.deepEqual(people.map(({ sprite }) => sprite).sort(), ['hero', 'npc1', 'npc2', 'npc3', 'npc4']);
+  assert.equal(objects[player].sprite, 'hero');
+});
+
 test('one object can be the player', () => {
   const json = makeWorld();
   assert.equal(parseWorld(json, manifest).player, null);

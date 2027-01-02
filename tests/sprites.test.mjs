@@ -102,25 +102,25 @@ test('32-bit arithmetic puts sprites on the same pixels', () => {
 });
 
 test('spriteInstances packs position, height, cell index and steps forward', () => {
-  // bush, hero, tree; 40 cells each: standing N, NE, E and so on, then walking.
+  // bush, hero, npc1 to npc4, tree; 40 cells each: standing N, NE, E and so on, then walking.
   const instances = spriteInstances([hero({ y: 12, facing: 90 }), TREE], names);
   assert.ok(instances instanceof Float32Array);
   assert.equal(SPRITE_INSTANCE_FLOATS, 5);
   assert.deepEqual(
-    [...instances], [3.5, Math.fround(LEVEL_HEIGHT), 4.5, 42, 2, 1.5, 0, 2.5, 80, 1],
+    [...instances], [3.5, Math.fround(LEVEL_HEIGHT), 4.5, 42, 2, 1.5, 0, 2.5, 240, 1],
   );
 });
 
 test('spriteCells holds the picture for every facing in the view', () => {
   const cells = spriteCells(manifest, names, 90);
-  assert.equal(cells.length, 3 * 40 * 8);
+  assert.equal(cells.length, 7 * 40 * 8);
   const cell = (index) => [...cells.subarray(index * 8, index * 8 + 8)];
   // A hero facing E in view E shows its back: picture N, at (0, 11).
   assert.deepEqual(
-    cell(42), [0, 11 / 165, 14 / 112, 35 / 165, 14, 24, 0, 0].map(Math.fround),
+    cell(42), [0, 11 / 249, 14 / 112, 35 / 249, 14, 24, 0, 0].map(Math.fround),
   );
-  for (let i = 80; i < 120; i++) {
-    assert.deepEqual(cell(i), [0, 131 / 165, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
+  for (let i = 240; i < 280; i++) {
+    assert.deepEqual(cell(i), [0, 215 / 249, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
   }
 });
 
@@ -156,7 +156,7 @@ test('every sprite, pose and facing has its own cell with the right picture', ()
       const [u, v, , , width, height] = cells.subarray(i * 8, i * 8 + 8);
       const rect = spritePicture(manifest, object, azimuth);
       assert.deepEqual(
-        [Math.round(u * 112), Math.round(v * 165), width, height],
+        [Math.round(u * 112), Math.round(v * 249), width, height],
         [rect.x, rect.y, rect.width, rect.height], `${azimuth} ${object.sprite} cell ${i}`,
       );
     });

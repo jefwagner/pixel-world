@@ -45,6 +45,18 @@ function heroCellAt(facing, frame) {
   return { column: column + 4, row: row + frame, down };
 }
 
+// The columns of an NPC's file, which has one row and no walk.
+const NPC_COLUMNS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'];
+
+/** @returns {SpriteSource} */
+const npcSource = (file) => ({
+  file,
+  crop: { x: 26, y: 22, width: 12, height: 21 },
+  radius: 6,
+  turns: true,
+  cellAt: (facing) => ({ column: NPC_COLUMNS.indexOf(COMPASS_VIEWS[facing / 45]), row: 0 }),
+});
+
 const firstCell = () => ({ column: 0, row: 0 });
 
 /** @type {Record<string, SpriteSource>} */
@@ -66,6 +78,10 @@ export const SPRITE_SOURCES = {
     walks: true,
     cellAt: heroCellAt,
   },
+  npc1: npcSource('NPC1.png'),
+  npc2: npcSource('NPC2.png'),
+  npc3: npcSource('NPC3.png'),
+  npc4: npcSource('NPC4.png'),
   tree: {
     file: 'tree.png',
     crop: { x: 20, y: 15, width: 24, height: 34 },

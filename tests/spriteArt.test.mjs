@@ -22,8 +22,21 @@ const heroCell = (direction, frame) => {
   return frame === null ? [column, row] : [column + 4, row + frame];
 };
 
+// The columns of an NPC's file, and the colour of each one's eyes.
+const NPC_COLUMNS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'];
+const NPC_EYES = { npc1: '16,7,169', npc2: '0,155,127', npc3: '94,37,131', npc4: '11,91,98' };
+const NPCS = Object.keys(NPC_EYES);
+
 const artFile = (name) => decodePng(readFileSync(new URL(`../art/${name}.png`, import.meta.url)));
-const FILES = { bush: artFile('bush'), hero: artFile('main_character'), tree: artFile('tree') };
+const FILES = {
+  bush: artFile('bush'),
+  hero: artFile('main_character'),
+  npc1: artFile('NPC1'),
+  npc2: artFile('NPC2'),
+  npc3: artFile('NPC3'),
+  npc4: artFile('NPC4'),
+  tree: artFile('tree'),
+};
 
 // Every filled texel of a sprite's picture, as { x, y, colour }.
 function texelsOf({ width, height, colourAt }, facing = 0, frame = null) {
@@ -36,9 +49,10 @@ function texelsOf({ width, height, colourAt }, facing = 0, frame = null) {
   }
   return texels;
 }
-const heroTexels = (direction, frame = null) => (
-  texelsOf(SPRITES.hero, COMPASS_VIEWS.indexOf(direction) * 45, frame)
+const texelsFacing = (name, direction, frame = null) => (
+  texelsOf(SPRITES[name], COMPASS_VIEWS.indexOf(direction) * 45, frame)
 );
+const heroTexels = (direction, frame) => texelsFacing('hero', direction, frame);
 const key = (texels) => JSON.stringify(texels);
 
 // The colours of a cell's filled texels, row by row.
@@ -77,6 +91,14 @@ test('every picture comes from the right cell of its file', () => {
       assert.deepEqual(hero.colourAt(13, 23, i * 45, frame), [row * 8 + column, 38, 42 + down], label);
     }
   });
+  for (const name of NPCS) {
+    const npc = cut(name);
+    COMPASS_VIEWS.forEach((direction, i) => {
+      const column = NPC_COLUMNS.indexOf(direction);
+      assert.deepEqual(npc.colourAt(0, 0, i * 45, null), [column, 26, 22], `${name} ${direction}`);
+      assert.deepEqual(npc.colourAt(11, 20, i * 45, null), [column, 37, 42], `${name} ${direction}`);
+    });
+  }
   assert.deepEqual(cut('tree').colourAt(0, 0, 0, null), [0, 20, 15]);
   assert.deepEqual(cut('bush').colourAt(0, 0, 0, null), [0, 24, 27]);
 });
@@ -98,6 +120,14 @@ test('cutting loses no texel and changes no colour', () => {
       );
     }
   }
+  for (const name of NPCS) {
+    for (const direction of COMPASS_VIEWS) {
+      assert.deepEqual(
+        colours(texelsFacing(name, direction)),
+        cellColours(FILES[name], [NPC_COLUMNS.indexOf(direction), 0]), `${name} ${direction}`,
+      );
+    }
+  }
   for (const name of ['tree', 'bush']) {
     assert.deepEqual(colours(texelsOf(SPRITES[name])), cellColours(FILES[name], [0, 0]), name);
   }
@@ -110,17 +140,27 @@ test('the first step to the SW mirrors the one to the SE', () => {
   assert.deepEqual(heroTexels('SW', 0), mirrored);
 });
 
-test('the hero faces the way each picture says', () => {
-  const eyes = Object.fromEntries(COMPASS_VIEWS.map((direction) => [
-    direction, heroTexels(direction).filter(({ colour }) => colour === '0,131,12').map(({ x }) => x),
-  ]));
-  const middle = (columns) => columns.reduce((sum, x) => sum + x + 0.5, 0) / columns.length;
+test('every character faces the way each picture says', () => {
+  for (const [name, colour] of Object.entries({ hero: '0,131,12', ...NPC_EYES })) {
+    const middle = SPRITES[name].width / 2;
+    const eyes = Object.fromEntries(COMPASS_VIEWS.map((direction) => [
+      direction,
+      texelsFacing(name, direction).filter((texel) => texel.colour === colour).map(({ x }) => x),
+    ]));
+    const mean = (columns) => columns.reduce((sum, x) => sum + x + 0.5, 0) / columns.length;
 
-  for (const direction of ['N', 'NE', 'NW']) assert.deepEqual(eyes[direction], [], direction);
-  assert.ok(eyes.S.some((x) => x < 7) && eyes.S.some((x) => x >= 7), 'S has an eye on each side');
-  assert.equal(middle(eyes.S), 7);
-  for (const direction of ['E', 'SE']) assert.ok(middle(eyes[direction]) > 7, direction);
-  for (const direction of ['W', 'SW']) assert.ok(middle(eyes[direction]) < 7, direction);
+    for (const direction of ['N', 'NE', 'NW']) {
+      assert.deepEqual(eyes[direction], [], `${name} ${direction}`);
+    }
+    assert.ok(eyes.S.some((x) => x < middle) && eyes.S.some((x) => x >= middle), `${name} S`);
+    assert.equal(mean(eyes.S), middle, `${name} S`);
+    for (const direction of ['E', 'SE']) {
+      assert.ok(mean(eyes[direction]) > middle, `${name} ${direction}`);
+    }
+    for (const direction of ['W', 'SW']) {
+      assert.ok(mean(eyes[direction]) < middle, `${name} ${direction}`);
+    }
+  }
 });
 
 test('feet are on the ground', () => {
@@ -129,6 +169,11 @@ test('feet are on the ground', () => {
     for (const frame of FRAMES) {
       // Feet nearer the viewer are drawn a texel lower.
       assert.ok(lowest(heroTexels(direction, frame)) >= 22, `${direction} ${frame}`);
+    }
+  }
+  for (const name of NPCS) {
+    for (const direction of COMPASS_VIEWS) {
+      assert.ok(lowest(texelsFacing(name, direction)) >= 19, `${name} ${direction}`);
     }
   }
   for (const name of ['tree', 'bush']) {
@@ -142,11 +187,21 @@ test('the walk frames and the standing picture all differ', () => {
   }
 });
 
+test('the NPCs are four different people', () => {
+  const pictures = NPCS.flatMap((name) => (
+    COMPASS_VIEWS.map((direction) => key(texelsFacing(name, direction)))
+  ));
+  assert.equal(new Set(pictures).size, 32);
+});
+
 test('sprites have the sizes and radii that the world is built around', () => {
   const sizes = Object.entries(SPRITES).map(([name, { width, height, radius }]) => (
     [name, width, height, radius]
   ));
   // A hero over 24 pixels tall wouldn't fit under a gate. Its hair and feet reach a
   // pixel past its radius, because a radius of 7 would fill a one-tile alley.
-  assert.deepEqual(sizes, [['bush', 16, 11, 6], ['hero', 14, 24, 6], ['tree', 24, 34, 3]]);
+  assert.deepEqual(sizes, [
+    ['bush', 16, 11, 6], ['hero', 14, 24, 6], ['npc1', 12, 21, 6], ['npc2', 12, 21, 6],
+    ['npc3', 12, 21, 6], ['npc4', 12, 21, 6], ['tree', 24, 34, 3],
+  ]);
 });

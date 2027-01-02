@@ -41,20 +41,21 @@ for (let i = 0; i < 8; i++) {
 
 ## Village (2027-01-02, with Zelda Wagner's art)
 
-**Status: calculated in Node,** not yet compared in a browser. They changed when her
-hero, tree and bush replaced the placeholders. The camera starts on the player, so the
+**Status: checked by jef in the browser, 2027-01-02.** `verifyAllScenes()` reported
+192/192 ok; the hashes themselves were calculated in Node. They changed when her
+hero, NPCs, tree and bush replaced the placeholders. The camera starts on the player, so the
 hashes hold until the player walks; reload to put it back.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
-| N | `81a5b98b` | `58d2c2f5` |
-| NE (startup) | `0d128877` | `ea0aa0b9` |
-| E | `06792178` | `df00c5b9` |
-| SE | `d3cc150a` | `427cff0e` |
-| S | `54e0cd96` | `75f507cf` |
-| SW | `0944cdae` | `7e91ccaa` |
-| W | `a285f3c0` | `29e90427` |
-| NW | `9bc9c525` | `b50c40fe` |
+| N | `ee6924c0` | `595af8ee` |
+| NE (startup) | `19b1aef0` | `541e8217` |
+| E | `c6bd6f42` | `18203f3c` |
+| SE | `f6bd7d37` | `45faa457` |
+| S | `9f154795` | `acccefb4` |
+| SW | `399e75ef` | `a8d9455f` |
+| W | `0d400702` | `380ebae4` |
+| NW | `cf41c4a6` | `db24dacf` |
 
 ## One block (2026-12-29)
 

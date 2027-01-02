@@ -530,14 +530,14 @@
       "picture": "village.png",
       "objects": [
         {
-          "sprite": "hero",
+          "sprite": "npc1",
           "x": 13,
           "y": 0,
           "z": 4.5,
           "facing": 180
         },
         {
-          "sprite": "hero",
+          "sprite": "npc2",
           "x": 14.5,
           "y": 36,
           "z": 6.5,
@@ -551,14 +551,14 @@
           "facing": 90
         },
         {
-          "sprite": "hero",
+          "sprite": "npc3",
           "x": 8,
           "y": 0,
           "z": 6.75,
           "facing": 270
         },
         {
-          "sprite": "hero",
+          "sprite": "npc4",
           "x": 3.5,
           "y": 0,
           "z": 4.5,
@@ -651,8 +651,8 @@
             "x": 9,
             "y": 14
           },
-          "hash": "81a5b98b",
-          "windowHash": "58d2c2f5"
+          "hash": "ee6924c0",
+          "windowHash": "595af8ee"
         },
         {
           "name": "NE",
@@ -669,8 +669,8 @@
             "x": 9,
             "y": 15
           },
-          "hash": "0d128877",
-          "windowHash": "ea0aa0b9"
+          "hash": "19b1aef0",
+          "windowHash": "541e8217"
         },
         {
           "name": "E",
@@ -687,8 +687,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "06792178",
-          "windowHash": "df00c5b9"
+          "hash": "c6bd6f42",
+          "windowHash": "18203f3c"
         },
         {
           "name": "SE",
@@ -705,8 +705,8 @@
             "x": 9,
             "y": 15
           },
-          "hash": "d3cc150a",
-          "windowHash": "427cff0e"
+          "hash": "f6bd7d37",
+          "windowHash": "45faa457"
         },
         {
           "name": "S",
@@ -723,8 +723,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "54e0cd96",
-          "windowHash": "75f507cf"
+          "hash": "9f154795",
+          "windowHash": "acccefb4"
         },
         {
           "name": "SW",
@@ -741,8 +741,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "0944cdae",
-          "windowHash": "7e91ccaa"
+          "hash": "399e75ef",
+          "windowHash": "a8d9455f"
         },
         {
           "name": "W",
@@ -759,8 +759,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "a285f3c0",
-          "windowHash": "29e90427"
+          "hash": "0d400702",
+          "windowHash": "380ebae4"
         },
         {
           "name": "NW",
@@ -777,8 +777,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "9bc9c525",
-          "windowHash": "b50c40fe"
+          "hash": "cf41c4a6",
+          "windowHash": "db24dacf"
         }
       ]
     },
@@ -788,14 +788,14 @@
       "picture": "village-alley.png",
       "objects": [
         {
-          "sprite": "hero",
+          "sprite": "npc1",
           "x": 13,
           "y": 0,
           "z": 4.5,
           "facing": 180
         },
         {
-          "sprite": "hero",
+          "sprite": "npc2",
           "x": 14.5,
           "y": 36,
           "z": 6.5,
@@ -810,14 +810,14 @@
           "walked": 0.4
         },
         {
-          "sprite": "hero",
+          "sprite": "npc3",
           "x": 8,
           "y": 0,
           "z": 6.75,
           "facing": 270
         },
         {
-          "sprite": "hero",
+          "sprite": "npc4",
           "x": 3.5,
           "y": 0,
           "z": 4.5,
@@ -910,8 +910,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "e1a8ca0f",
-          "windowHash": "f51cc339"
+          "hash": "1526ddcf",
+          "windowHash": "f5b97fc6"
         },
         {
           "name": "NE",
@@ -928,8 +928,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "ad9f58b5",
-          "windowHash": "b9a7f882"
+          "hash": "922a8183",
+          "windowHash": "1f787850"
         },
         {
           "name": "E",
@@ -946,8 +946,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "d4d99b2a",
-          "windowHash": "e974e139"
+          "hash": "419b0883",
+          "windowHash": "19e1a30d"
         },
         {
           "name": "SE",
@@ -964,8 +964,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "d8008dbf",
-          "windowHash": "319f6068"
+          "hash": "f2d7ac61",
+          "windowHash": "e5619365"
         },
         {
           "name": "S",
@@ -982,8 +982,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "15fadd7b",
-          "windowHash": "1e2d8687"
+          "hash": "1dd35a18",
+          "windowHash": "80be70ae"
         },
         {
           "name": "SW",
@@ -1000,8 +1000,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "e32e995b",
-          "windowHash": "0ab80ee3"
+          "hash": "615bc302",
+          "windowHash": "d1fdb70f"
         },
         {
           "name": "W",
@@ -1018,8 +1018,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "26420310",
-          "windowHash": "c14167b5"
+          "hash": "97e8eff8",
+          "windowHash": "4c37dee8"
         },
         {
           "name": "NW",
@@ -1036,8 +1036,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "acb0d60a",
-          "windowHash": "10f4d7b0"
+          "hash": "426a6343",
+          "windowHash": "e2fc9035"
         }
       ]
     }

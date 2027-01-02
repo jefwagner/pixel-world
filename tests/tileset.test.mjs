@@ -138,7 +138,7 @@ test('buildTileset makes a valid version 5 manifest and matching sheets', () => 
     { name: 'cardinal', file: 'basic.cardinal.png', width: 56, height: 7 * count },
     { name: 'diagonal', file: 'basic.diagonal.png', width: 80, height: 9 * count },
     { name: 'walls', file: 'basic.walls.png', width: 34, height: 32 },
-    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 165 },
+    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 249 },
   ]);
   for (const { name, width, height } of manifest.spritesheets) {
     assert.equal(sheets[name].width, width);
@@ -240,7 +240,9 @@ test('buildTileset puts walls in name order, one row each', () => {
 
 test('buildTileset puts sprites in name order, one row per pose', () => {
   const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  assert.deepEqual(Object.keys(manifest.sprites), ['bush', 'hero', 'tree']);
+  assert.deepEqual(Object.keys(manifest.sprites), [
+    'bush', 'hero', 'npc1', 'npc2', 'npc3', 'npc4', 'tree',
+  ]);
   assert.deepEqual(manifest.sprites.bush.pictures, {
     any: { sheet: 'sprites', x: 0, y: 0, width: 16, height: 11 },
   });
@@ -249,7 +251,7 @@ test('buildTileset puts sprites in name order, one row per pose', () => {
     manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 11, width: 14, height: 24 },
   );
   assert.deepEqual(manifest.sprites.tree.pictures, {
-    any: { sheet: 'sprites', x: 0, y: 131, width: 24, height: 34 },
+    any: { sheet: 'sprites', x: 0, y: 215, width: 24, height: 34 },
   });
 
   const plain = buildTileset('basic', PATTERNS, WALL_PATTERNS);
