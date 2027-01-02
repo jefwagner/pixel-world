@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import { COMPASS_VIEWS, tileNames as namesOf } from '../www/tiles.mjs';
 import { parseWorld } from '../www/world.mjs';

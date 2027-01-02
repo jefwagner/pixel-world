@@ -7,7 +7,7 @@ use crate::compass::Compass;
 use crate::json::{integer, object, show, text, truthy, unknown_field};
 use crate::tiles::normalise_rect;
 
-/// Pictures in one walk cycle: left foot forward, together, right foot, together.
+/// Pictures in one walk cycle: a step with each foot.
 pub const WALK_FRAMES: usize = 4;
 
 const WALL_CELLS: [&str; 3] = ["front", "left", "right"];

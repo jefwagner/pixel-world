@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import {
   INSTANCE_FLOATS, cellOrigin, floorInstances, tileRects,
@@ -565,7 +566,7 @@ const BASELINES = {
     '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
   ],
   village: [
-    'db978f7f', '1e3d444d', 'e7a0204b', 'ee3abf68', '20ed416b', '3ef063ff', 'f1035a45', '9862b8cf',
+    '81a5b98b', '0d128877', '06792178', 'd3cc150a', '54e0cd96', '0944cdae', 'a285f3c0', '9bc9c525',
   ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',

@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import { SPRITES } from '../tools/spriteArt.mjs';
+import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import { cellOrigin } from '../www/floor.mjs';
 import {
   BUFFER_WIDTH, BUFFER_HEIGHT, CROP_ORIGIN_X, CROP_ORIGIN_Y, SCREEN_WIDTH, SCREEN_HEIGHT, VIEWS,
@@ -39,7 +40,7 @@ test('spriteOrigin puts the feet at the bottom middle', () => {
       const { cameraView } = placeCamera(view, target);
       const label = `${viewNameForAzimuth(view.azimuth)} at ${target}`;
       const tile = cellOrigin(cameraView, viewCell(manifest, 'grass', view.azimuth).rect, 3, 4);
-      const [dx, dy] = view.kind === 'cardinal' ? [0, -18] : [3, -17];
+      const [dx, dy] = view.kind === 'cardinal' ? [0, -21] : [3, -20];
       const rect = spritePicture(manifest, hero(), view.azimuth);
       const origin = spriteOrigin(cameraView, hero(), rect);
       assert.deepEqual(
@@ -116,10 +117,10 @@ test('spriteCells holds the picture for every facing in the view', () => {
   const cell = (index) => [...cells.subarray(index * 8, index * 8 + 8)];
   // A hero facing E in view E shows its back: picture N, at (0, 11).
   assert.deepEqual(
-    cell(42), [0, 11 / 150, 14 / 112, 32 / 150, 14, 21, 0, 0].map(Math.fround),
+    cell(42), [0, 11 / 165, 14 / 112, 35 / 165, 14, 24, 0, 0].map(Math.fround),
   );
   for (let i = 80; i < 120; i++) {
-    assert.deepEqual(cell(i), [0, 116 / 150, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
+    assert.deepEqual(cell(i), [0, 131 / 165, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
   }
 });
 
@@ -155,7 +156,7 @@ test('every sprite, pose and facing has its own cell with the right picture', ()
       const [u, v, , , width, height] = cells.subarray(i * 8, i * 8 + 8);
       const rect = spritePicture(manifest, object, azimuth);
       assert.deepEqual(
-        [Math.round(u * 112), Math.round(v * 150), width, height],
+        [Math.round(u * 112), Math.round(v * 165), width, height],
         [rect.x, rect.y, rect.width, rect.height], `${azimuth} ${object.sprite} cell ${i}`,
       );
     });

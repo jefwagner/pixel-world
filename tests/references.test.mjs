@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 import { REFERENCE_SCENES, buildReferences } from '../tools/references.mjs';
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import { composeScene, sceneSurfaces } from '../www/scene.mjs';
 import { COMPASS_VIEWS, tileNames as namesOf } from '../www/tiles.mjs';
 import { findObstacles } from '../www/walking.mjs';
-import { decodePng } from './png.mjs';
+import { decodePng } from '../tools/png.mjs';
 import { readWorld, worldFiles } from './worldFiles.mjs';
 
 const tileset = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
@@ -171,7 +172,7 @@ function countMarked(data) {
   return count;
 }
 
-test('in the alley, the hero is partly hidden in every view but E and W', () => {
+test('in the alley, the hero is partly hidden in every view but W', () => {
   const scene = sceneNamed('village-alley');
   const world = readWorld('village', manifest);
   const hero = scene.objects[world.player];
@@ -198,7 +199,7 @@ test('in the alley, the hero is partly hidden in every view but E and W', () => 
     const shown = countMarked(redraw(scene, view, { tiles, objects }));
     const whole = countMarked(redraw(scene, view, { tiles, objects: [marked], bare: true }));
     assert.ok(shown > 0, `${view.name} shows some of the hero`);
-    if (['E', 'W'].includes(view.name)) assert.equal(shown, whole, `${view.name} shows it all`);
+    if (view.name === 'W') assert.equal(shown, whole, `${view.name} shows it all`);
     else assert.ok(shown < whole, `${view.name} hides some of the hero`);
   }
 });

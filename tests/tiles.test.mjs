@@ -143,7 +143,7 @@ test("the tile manifest validates", () => {
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
     [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["roofs", 82, 21],
-      ["sprites", 112, 150]],
+      ["sprites", 112, 165]],
   );
 
   const tileNames = Object.keys(manifest.tiles);

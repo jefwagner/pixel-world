@@ -78,10 +78,10 @@ Pixels of 27,000 that differ on lavapipe:
 | N to NW | 2 | 0 | 1 | 2 |
 | NE to E | 0 | 1 | 0 | 0 |
 | NE to N | 0 | 4 | 2 | 2 |
-| E to SE | 2 | 38 | 3 | 26 |
+| E to SE | 1 | 38 | 3 | 26 |
 | E to NE | 0 | 0 | 1 | 0 |
 | SE to S | 0 | 1 | 3 | 2 |
-| SE to E | 26 | 3 | 37 | 2 |
+| SE to E | 26 | 3 | 37 | 1 |
 | S to SW | 1 | 0 | 2 | 2 |
 | S to SE | 2 | 9 | 1 | 0 |
 | SW to W | 0 | 4 | 1 | 1 |
@@ -91,7 +91,7 @@ Pixels of 27,000 that differ on lavapipe:
 | NW to N | 2 | 1 | 0 | 2 |
 | NW to W | 2 | 1 | 2 | 0 |
 
-That is 213 pixels in 64 frames, and at most 38 in one, or 0.14%. The limit in the test
+That is 211 pixels in 64 frames, and at most 38 in one, or 0.14%. The limit in the test
 is 1%. The larger numbers between E and SE are vertical wall edges that pass almost
 exactly through a column of pixel centres: at x = 23.50004 and at x = 112.50068. A GPU
 rounds corners to a fine grid before it fills them, so it can put such a column on the

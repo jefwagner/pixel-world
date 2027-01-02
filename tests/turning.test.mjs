@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PATTERNS, SPRITES, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
+import { SPRITES } from '../tools/spriteArt.mjs';
+import { PATTERNS, WALL_PATTERNS, buildTileset } from '../tools/tileset.mjs';
 import {
   CROP_ORIGIN_X, CROP_ORIGIN_Y, SCREEN_WIDTH, SCREEN_HEIGHT, VIEWS, placeCamera,
 } from '../www/projection.mjs';

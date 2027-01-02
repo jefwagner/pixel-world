@@ -11,7 +11,7 @@ Rust port. They live in `references/`: one picture per scene, and
 | `block` | `block.json` | one block: a roof and its walls |
 | `building` | `building.json` | walls of several heights |
 | `village` | `village.json` | sprites, a gate and a sloped roof |
-| `village-alley` | `village.json` | the hero in mid-step, partly hidden in every view but E and W |
+| `village-alley` | `village.json` | the hero in mid-step, partly hidden in every view but W |
 
 `node tools/make-references.mjs` writes them all, and
 `tests/references.test.mjs` checks that the committed files match a fresh build.

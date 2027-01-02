@@ -11,7 +11,7 @@ export const COMPASS_VIEWS = Object.freeze([
   'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW',
 ]);
 
-// Pictures in one walk cycle: left foot forward, together, right foot, together.
+// Pictures in one walk cycle: a step with each foot.
 export const WALK_FRAMES = 4;
 
 // The cells of a wall; wallCell() in walls.mjs picks one for a view.

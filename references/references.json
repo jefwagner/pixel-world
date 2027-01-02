@@ -651,8 +651,8 @@
             "x": 9,
             "y": 14
           },
-          "hash": "db978f7f",
-          "windowHash": "73838cb7"
+          "hash": "81a5b98b",
+          "windowHash": "58d2c2f5"
         },
         {
           "name": "NE",
@@ -669,8 +669,8 @@
             "x": 9,
             "y": 15
           },
-          "hash": "1e3d444d",
-          "windowHash": "cef0e28d"
+          "hash": "0d128877",
+          "windowHash": "ea0aa0b9"
         },
         {
           "name": "E",
@@ -687,8 +687,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "e7a0204b",
-          "windowHash": "340b7491"
+          "hash": "06792178",
+          "windowHash": "df00c5b9"
         },
         {
           "name": "SE",
@@ -705,8 +705,8 @@
             "x": 9,
             "y": 15
           },
-          "hash": "ee3abf68",
-          "windowHash": "cf2e88da"
+          "hash": "d3cc150a",
+          "windowHash": "427cff0e"
         },
         {
           "name": "S",
@@ -723,8 +723,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "20ed416b",
-          "windowHash": "99546513"
+          "hash": "54e0cd96",
+          "windowHash": "75f507cf"
         },
         {
           "name": "SW",
@@ -741,8 +741,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "3ef063ff",
-          "windowHash": "c11ddc44"
+          "hash": "0944cdae",
+          "windowHash": "7e91ccaa"
         },
         {
           "name": "W",
@@ -759,8 +759,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "f1035a45",
-          "windowHash": "d29f6ba4"
+          "hash": "a285f3c0",
+          "windowHash": "29e90427"
         },
         {
           "name": "NW",
@@ -777,8 +777,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "9862b8cf",
-          "windowHash": "7eb13295"
+          "hash": "9bc9c525",
+          "windowHash": "b50c40fe"
         }
       ]
     },
@@ -910,8 +910,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "870d4f09",
-          "windowHash": "dd207f8f"
+          "hash": "e1a8ca0f",
+          "windowHash": "f51cc339"
         },
         {
           "name": "NE",
@@ -928,8 +928,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "f81e1675",
-          "windowHash": "18878309"
+          "hash": "ad9f58b5",
+          "windowHash": "b9a7f882"
         },
         {
           "name": "E",
@@ -946,8 +946,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "7e68b791",
-          "windowHash": "9625b35b"
+          "hash": "d4d99b2a",
+          "windowHash": "e974e139"
         },
         {
           "name": "SE",
@@ -964,8 +964,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "42103265",
-          "windowHash": "fc38dfd5"
+          "hash": "d8008dbf",
+          "windowHash": "319f6068"
         },
         {
           "name": "S",
@@ -982,8 +982,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "7815b38d",
-          "windowHash": "688bb48f"
+          "hash": "15fadd7b",
+          "windowHash": "1e2d8687"
         },
         {
           "name": "SW",
@@ -1000,8 +1000,8 @@
             "x": 10,
             "y": 15
           },
-          "hash": "7326ad01",
-          "windowHash": "d767bfbf"
+          "hash": "e32e995b",
+          "windowHash": "0ab80ee3"
         },
         {
           "name": "W",
@@ -1018,8 +1018,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "956ffd29",
-          "windowHash": "ae7ac997"
+          "hash": "26420310",
+          "windowHash": "c14167b5"
         },
         {
           "name": "NW",
@@ -1036,8 +1036,8 @@
             "x": 10,
             "y": 14
           },
-          "hash": "b6556a87",
-          "windowHash": "2ba37907"
+          "hash": "acb0d60a",
+          "windowHash": "10f4d7b0"
         }
       ]
     }

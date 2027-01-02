@@ -35,7 +35,8 @@ in Firefox and on a software GPU. After that come a desktop build and the engine
   modules behind it, and `www/assets/basic/` the per-view spritesheets
 - `www/worlds/` — the demo's worlds; `notes/world-format.md` describes the format
 - `tools/make-tiles.mjs` — generates those spritesheets from the patterns in
-  `tools/tileset.mjs`; edit the patterns and re-run it, never the PNGs
+  `tools/tileset.mjs`, and the sprites from Zelda Wagner's pictures in `art/`, which
+  `tools/spriteArt.mjs` cuts out. Edit those and re-run it, never the PNGs in `www/`
 - `tools/make-pictures.mjs` — writes the write-up's pictures to `notes/pictures/`.
   After a deliberate change to the picture, re-run it and `make-references.mjs`
 - `references/` — pictures and hashes of five scenes, written by

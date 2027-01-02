@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset, encodePng,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset, encodePng,
 } from '../tools/tileset.mjs';
 import { buildTurns, turnsIn } from '../tools/turns.mjs';
 import { BUFFER_WIDTH } from '../www/projection.mjs';

@@ -82,8 +82,14 @@ test('the page has everything the demo needs', () => {
   assert.match(inner, /arrow keys/i);
   assert.deepEqual([...inner.matchAll(/<kbd>(.*?)<\/kbd>/g)].map(([, key]) => key), ['Q', 'E']);
 
+  const [, license, credit] = /<a href="([^"]*)">(.*?)<\/a>/s.exec(inner) ?? [];
+  assert.match(inner, /Zelda Wagner/);
+  assert.equal(license, 'https://creativecommons.org/licenses/by/4.0/');
+  assert.equal(credit, 'CC BY 4.0');
+
   // The public address ends in /pixel-world/, so nothing may start at the root.
-  const paths = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map(([, path]) => path);
+  const paths = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map(([, path]) => path)
+    .filter((path) => path !== license);
   assert.ok(paths.length > 0);
   for (const path of paths) assert.doesNotMatch(path, /^\/|^[a-z]+:/i, path);
 });

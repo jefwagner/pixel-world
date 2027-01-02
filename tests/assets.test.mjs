@@ -19,3 +19,16 @@ test('every image in the repo has a row in ASSETS.md', () => {
     listed.filter((file) => !existsSync(new URL(file, ROOT))), [], 'rows without a file',
   );
 });
+
+test('every image with Zelda Wagner\'s art in it credits her', () => {
+  const rows = [...readFileSync(new URL('ASSETS.md', ROOT), 'utf8')
+    .matchAll(/^\| `([^`]+)` \| (.*) \| (.*) \|$/gm)];
+  const hers = rows.filter(([, file]) => (
+    /^art\/|basic\.sprites|references\/village|pictures\/village|turns\.png/.test(file)
+  ));
+  assert.equal(hers.length, 7 + 1 + 2 + 8 + 1);
+  for (const [, file, source, license] of hers) {
+    assert.match(source, /Zelda Wagner/, file);
+    assert.match(license, /CC BY 4\.0/, file);
+  }
+});

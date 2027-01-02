@@ -39,23 +39,22 @@ for (let i = 0; i < 8; i++) {
 }
 ```
 
-## Village (2026-12-30, with the sloped house)
+## Village (2027-01-02, with Zelda Wagner's art)
 
-**Status: confirmed by jef in the browser, 2026-12-30.** `verifyAllScenes()`
-reported 192/192 ok, and the hashes for view NE match; the others were calculated
-in Node. They changed when the house with the slate roof was added. The camera starts on the player, so the
+**Status: calculated in Node,** not yet compared in a browser. They changed when her
+hero, tree and bush replaced the placeholders. The camera starts on the player, so the
 hashes hold until the player walks; reload to put it back.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
-| N | `db978f7f` | `73838cb7` |
-| NE (startup) | `1e3d444d` | `cef0e28d` |
-| E | `e7a0204b` | `340b7491` |
-| SE | `ee3abf68` | `cf2e88da` |
-| S | `20ed416b` | `99546513` |
-| SW | `3ef063ff` | `c11ddc44` |
-| W | `f1035a45` | `d29f6ba4` |
-| NW | `9862b8cf` | `7eb13295` |
+| N | `81a5b98b` | `58d2c2f5` |
+| NE (startup) | `0d128877` | `ea0aa0b9` |
+| E | `06792178` | `df00c5b9` |
+| SE | `d3cc150a` | `427cff0e` |
+| S | `54e0cd96` | `75f507cf` |
+| SW | `0944cdae` | `7e91ccaa` |
+| W | `a285f3c0` | `29e90427` |
+| NW | `9bc9c525` | `b50c40fe` |
 
 ## One block (2026-12-29)
 

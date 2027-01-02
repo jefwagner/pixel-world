@@ -147,7 +147,8 @@ it is exposed over HTTP.
 | `www/world.mjs` | pure world file reader (Node-testable) |
 | `www/shader.wgsl` | vertex + fragment shaders |
 | `www/assets/basic/` | generated cardinal/diagonal spritesheets + `basic.json` manifest |
-| `tools/make-tiles.mjs`, `tools/tileset.mjs` | the tile generator: `node tools/make-tiles.mjs` rewrites `www/assets/basic/` |
+| `art/` | the characters and plants, as Zelda Wagner drew them |
+| `tools/make-tiles.mjs`, `tools/tileset.mjs`, `tools/spriteArt.mjs` | `node tools/make-tiles.mjs` rewrites `www/assets/basic/`, from patterns and from `art/` |
 | `tools/make-pictures.mjs` | rewrites the write-up's pictures |
 | `references/` | reference pictures and hashes of five scenes, written by `node tools/make-references.mjs` |
 | `tests/` | `node --test` suites for the pure modules and the generator |
@@ -302,5 +303,7 @@ done
 
 ## License
 
-The code is under the MIT license (`LICENSE`). `ASSETS.md` lists the source and
-license of every image.
+The code is under the MIT license (`LICENSE`). The characters and plants are drawn by
+Zelda Wagner, and their art is under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `ASSETS.md` lists the source
+and license of every image.

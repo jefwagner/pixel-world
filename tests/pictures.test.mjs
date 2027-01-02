@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 import { buildPictures, seamsFrames } from '../tools/pictures.mjs';
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import { diffRgb, summarise } from '../www/snapshotPixels.mjs';
 import { COMPASS_VIEWS } from '../www/tiles.mjs';
-import { decodePng } from './png.mjs';
+import { decodePng } from '../tools/png.mjs';
 import { worldFiles } from './worldFiles.mjs';
 
 const tileset = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);

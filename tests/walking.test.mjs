@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import { VIEWS, placeCamera } from '../www/projection.mjs';
 import { projectFeet } from '../www/sprites.mjs';
@@ -177,7 +178,7 @@ test('a slope stops the hero like a wall, but not one overhead', () => {
     [90, [5.5, 2.5], [5.5, 5 - HERO_RADIUS]],
     [270, [5.5, 8.5], [5.5, 6 + HERO_RADIUS]],
   ];
-  // The hero is 21 pixels tall. Standing at 12, only the slope is at its height.
+  // The hero is 24 pixels tall. Standing at 12, only the slope is at its height.
   // On the ground, a block at 24 and the slope on it are both overhead.
   const roofAt = (y, arrow) => ({ ...wall(5, 5, [[12]], y), slopes: [arrow] });
   for (const [heading, [x, z], [stopX, stopZ]] of starts) {
@@ -257,7 +258,8 @@ test("the village's player starts clear and can walk under the gate", () => {
   const nudged = walk(player, 0, 1e-9, obstacles);
   assertNear(nudged.x, player.x, 'x');
   assertNear(nudged.z, player.z, 'z');
-  // The gate fills the way through at x 14, z 5 to 7.
+  // The gate fills the way through at x 14, z 5 to 7. It starts at 24 pixels, which is
+  // exactly the hero's height.
   const end = walk(player, 0, 4, obstacles);
   assertNear(end.x, village.width - HERO_RADIUS, 'far side x');
   assert.ok(end.z > 5 && end.z < 7, `far side z ${end.z}`);

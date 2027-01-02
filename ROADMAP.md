@@ -39,7 +39,8 @@ and drawn exactly in all eight views.
   stand upright and turn to face the camera in x and z. A third instanced draw
   places them, showing one of eight pictures or a single one. They go anywhere in
   x and z, and the depth test settles every overlap. Transparent texels are
-  discarded, so nothing is sorted or blended. The art is a placeholder.
+  discarded, so nothing is sorted or blended. The art is by Zelda
+  Wagner.
 - **Walking and camera follow (POC step 5).** The arrow keys walk a hero around the
   village, at the same speed along the ground in every direction. "Up" is up the
   screen in every view. The hero is a circle on the ground that slides along walls
