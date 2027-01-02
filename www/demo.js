@@ -148,6 +148,9 @@ const state = {
   // diagonal azimuth 45.
   heading: stillAt(1),
 
+  // The time in every sprite's idle, in seconds.
+  clock: 0,
+
   // Derived each frame by placeCurrentView().
   cameraView: null,
   cropOffset: { x: 0, y: 0 },
@@ -196,7 +199,7 @@ async function snapshotBuffer(device, sceneTexture, width, height, format, origi
   return { width, height, format, data };
 }
 
-// Read back the current frame and return its fingerprint.
+// Read back the current view, at the start of every idle, and return its fingerprint.
 //
 // By default this snapshots the full internal buffer. Pass `{ window: true }`
 // to fingerprint only the visible 160x120 crop, which is the way to check
@@ -222,9 +225,16 @@ async function snapshot({ window: visibleWindow = false } = {}) {
       }
     : { x: 0, y: 0 };
 
-  const snap = await snapshotBuffer(
+  // Draw the start of every idle, whatever the time, so that the hash can be compared
+  // with a recorded one. The copy is submitted before the loop can draw again.
+  const { clock } = state;
+  state.clock = 0;
+  renderFrame();
+  const copying = snapshotBuffer(
     state.device, state.sceneTexture, width, height, state.format, origin,
   );
+  state.clock = clock;
+  const snap = await copying;
   const s = summarise(snap);
   window.lastSnapshot = s;
   console.log(
@@ -253,7 +263,7 @@ function jumpToView(viewIndex) {
 }
 
 // Compare the whole scene buffer with the frame composeScene() predicts, for
-// the current scene, layout and view. Colours only: alpha isn't part of the
+// the current scene, layout, view and time. Colours only: alpha isn't part of the
 // picture.
 //
 // @returns {Promise<{ok: boolean, viewName: string, scene: string,
@@ -1068,7 +1078,7 @@ function drawScene({ cells, otherCells, switched }, { pictures, isTurning, isOnT
     state.manifest, state.roofNames, cells.azimuth, otherCells.azimuth,
   ));
   state.device.queue.writeBuffer(state.sprites.cellsBuffer, 0, spriteCells(
-    state.manifest, state.spriteNames, pictures.azimuth,
+    state.manifest, state.spriteNames, pictures.azimuth, state.clock,
   ));
 
   const commandEncoder = state.device.createCommandEncoder();
@@ -1176,6 +1186,7 @@ function startRenderLoop() {
   requestAnimationFrame(function loop(now) {
     // After a long pause, such as a hidden tab, don't move all of it at once.
     const seconds = Math.min((now - (last ?? now)) / 1000, MAX_FRAME_SECONDS);
+    state.clock += seconds;
     state.heading = advanceTurn(state.heading, seconds);
     walkPlayer(seconds);
     last = now;

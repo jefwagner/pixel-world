@@ -2,7 +2,7 @@
 //! in x and z. Which picture to show, where it lands, and what the GPU needs.
 
 use crate::compass::Compass;
-use crate::manifest::{Cell, Manifest, Pictures, WALK_FRAMES};
+use crate::manifest::{Cell, Manifest, Pictures, Sprite, WALK_FRAMES};
 use crate::projection::{
     BUFFER_HEIGHT, BUFFER_WIDTH, CameraView, PlacedCamera, View, camera_matrix, place_camera,
     round_half_up,
@@ -47,23 +47,35 @@ fn pose_of(walked: Option<f64>) -> usize {
     walked.map_or(0, |walked| 1 + (walked / WALK_FRAME_SECONDS).floor() as usize % WALK_FRAMES)
 }
 
-fn picture_for(pictures: &Pictures, facing: Compass, pose: usize, view: Compass) -> Cell {
-    match pictures {
-        Pictures::Any(cell) => *cell,
+fn picture_for(sprite: &Sprite, facing: Compass, pose: usize, view: Compass, clock: f64) -> Cell {
+    let (direction, standing) = match &sprite.pictures {
+        Pictures::Any(cell) => (0, *cell),
         Pictures::Facing { standing, walk } => {
             let direction = facing.seen_from(view).index();
             match walk {
-                Some(walk) if pose > 0 => walk[direction][pose - 1],
-                _ => standing[direction],
+                Some(walk) if pose > 0 => return walk[direction][pose - 1],
+                _ => (direction, standing[direction]),
             }
         }
-    }
+    };
+    let Some(idle) = &sprite.idle else { return standing };
+    // The standing picture is the first frame.
+    let frames = &idle.frames[direction];
+    let frame = (clock * 1000.0 / f64::from(idle.frame_ms)).floor() as usize % (1 + frames.len());
+    if frame == 0 { standing } else { frames[frame - 1] }
 }
 
-/// The picture that shows an object in a view.
-pub fn sprite_picture(manifest: &Manifest, object: &WorldObject, view: Compass) -> Cell {
-    let pictures = &manifest.sprites[object.sprite].1.pictures;
-    picture_for(pictures, object.facing.unwrap_or(Compass::N), pose_of(object.walked), view)
+/// The picture that shows an object in a view. One that isn't walking plays its idle, if
+/// it has one. All idles follow the same clock, in seconds; at 0 every sprite shows its
+/// standing picture.
+pub fn sprite_picture(
+    manifest: &Manifest,
+    object: &WorldObject,
+    view: Compass,
+    clock: f64,
+) -> Cell {
+    let sprite = &manifest.sprites[object.sprite].1;
+    picture_for(sprite, object.facing.unwrap_or(Compass::N), pose_of(object.walked), view, clock)
 }
 
 /// Where an object's feet are in the scene buffer, in pixels, before rounding.
@@ -100,7 +112,8 @@ pub fn follow_camera(
     is_snapped: bool,
 ) -> PlacedCamera {
     let placed = place_camera(view, [object.x, object.z], is_snapped);
-    aim_at_object(placed.camera, object, &sprite_picture(manifest, object, view.compass))
+    // Only the picture's size matters, and a sprite's pictures are all the same size.
+    aim_at_object(placed.camera, object, &sprite_picture(manifest, object, view.compass, 0.0))
 }
 
 /// Aim any camera at one object, so that it stays on the same screen pixel.
@@ -132,14 +145,15 @@ pub fn sprite_instances(objects: &[WorldObject]) -> Vec<f32> {
 
 /// What the shader needs to draw every sprite in one view, by cell index:
 /// [u0, v0, u1, v1, width, height, 0, 0]. There is a cell for every pose and facing. A
-/// sprite without a walk shows its standing picture.
-pub fn sprite_cells(manifest: &Manifest, view: Compass) -> Vec<f32> {
+/// sprite without a walk shows its idle or standing picture. The clock is as for
+/// [`sprite_picture`].
+pub fn sprite_cells(manifest: &Manifest, view: Compass, clock: f64) -> Vec<f32> {
     let mut out =
         Vec::with_capacity(manifest.sprites.len() * CELLS_PER_SPRITE * SPRITE_CELL_FLOATS);
     for (_, sprite) in &manifest.sprites {
         for pose in 0..=WALK_FRAMES {
             for facing in Compass::ALL {
-                let cell = picture_for(&sprite.pictures, facing, pose, view);
+                let cell = picture_for(sprite, facing, pose, view, clock);
                 out.extend(manifest.rect(&cell));
                 out.extend([cell.width as f32, cell.height as f32, 0.0, 0.0]);
             }

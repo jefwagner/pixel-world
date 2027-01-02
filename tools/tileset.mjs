@@ -1,9 +1,10 @@
-// Generates the demo's tiles, walls and sprites: patterns, cells and PNG encoding.
+// Generates the demo's tiles, walls and roofs, and lays out every sheet.
 //
 // Every tile or wall is a colour function on its own square. Each texel of a
 // cell is mapped back to a point on that square, so all eight views show the
 // same surface and no source image is involved. No file access here: make-tiles.mjs
-// writes the files. Sprites are drawn texel by texel. The output format is in notes/tile-sheet-format.md.
+// writes the files. The sprites come from spriteArt.mjs, texel by texel. The output
+// format is in notes/tile-sheet-format.md.
 //
 // Run the tests with: node --test tests/tileset.test.mjs
 
@@ -154,10 +155,16 @@ function slate(s, t) {
 export const ROOF_PATTERNS = { slate };
 
 /**
- * Colour of one texel, or null where the sprite is transparent. facing is in
- * degrees as seen in view N: 0 is N, showing the back, and 90 is E, facing
- * right. It is ignored when turns is false. frame is a walk frame, or null when
- * standing. Never return pure black.
+ * Which picture of a sprite: a frame of its idle, where 0 is standing, or of its walk.
+ *
+ * @typedef {{idle: number} | {walk: number}} Pose
+ */
+
+/**
+ * colourAt gives the colour of one texel, or null where the sprite is transparent.
+ * facing is in degrees as seen in view N: 0 is N, showing the back, and 90 is E,
+ * facing right. It is ignored when turns is false. Unlike a surface, a sprite may be
+ * pure black.
  *
  * @typedef {Object} SpriteArt
  * @property {number} width
@@ -165,150 +172,11 @@ export const ROOF_PATTERNS = { slate };
  * @property {number} radius  of the circle on the ground that blocks others, in
  *   pixels; 0 blocks nothing
  * @property {boolean} turns  whether it has eight pictures or one
+ * @property {{frames: number, frameMs: number}} [idle]  how many frames it has,
+ *   with the standing one, and how long each shows
  * @property {boolean} [walks]  whether it also has walk frames
- * @property {(x: number, y: number, facing: number, frame: number | null)
- *   => number[] | null} colourAt
+ * @property {(x: number, y: number, facing: number, pose: Pose) => number[] | null} colourAt
  */
-
-const HERO = {
-  hair: [104, 66, 38],
-  skin: [236, 190, 150],
-  eye: [34, 32, 44],
-  tunic: [72, 96, 176],
-  belt: [222, 184, 84],
-  left: [214, 58, 50],
-  right: [64, 170, 84],
-  legs: [92, 78, 70],
-  boots: [58, 46, 42],
-  // The leg on the far side, when walking past sideways.
-  farLegs: [66, 56, 54],
-  farBoots: [44, 36, 36],
-};
-
-// Which foot is forward in each walk frame: 1 for the left, -1 for the right.
-const STRIDES = [1, 0, -1, 0];
-
-// Where a point on an upright round body appears: `out` is how far right of the
-// middle (-1 to 1), and `near` is how far towards the viewer. The viewer looks
-// north, so a point at 180 degrees is nearest.
-function onBody(degrees) {
-  const radians = degrees * Math.PI / 180;
-  return { out: Math.sin(radians), near: -Math.cos(radians) };
-}
-
-// A character 14 texels wide and 21 tall. The left arm is red and the right arm
-// green, so a mirrored or wrongly turned picture is easy to see.
-//
-// In a stride the body drops by a texel, the legs part, and each arm swings
-// against its own leg. The legs are together in the other frames, as when standing.
-function heroColour(x, y, facing, frame) {
-  const stride = frame === null ? 0 : STRIDES[frame];
-  if (stride === 0) return heroBody(x, y, facing, 0);
-  return y < 17 ? heroBody(x, y - 1, facing, stride) : strideLegs(x, y, facing, stride);
-}
-
-const heroSides = (facing) => [
-  { colour: HERO.right, side: -1, ...onBody(facing + 90) },
-  { colour: HERO.left, side: 1, ...onBody(facing - 90) },
-];
-
-// The legs in a stride, below the lowered body: rows 17 to 20.
-function strideLegs(x, y, facing, stride) {
-  const across = x + 0.5 - 7;
-  const front = onBody(facing);
-  const legs = heroSides(facing).map(({ side, out, near }) => {
-    const forward = side * stride; // 1 or -1
-    // The foot farther from the viewer is higher up the screen.
-    const lift = forward * front.near < -0.01 ? Math.round(2 * Math.abs(front.near)) : 0;
-    const down = (y - 16) / (4 - lift); // 1 at the foot
-    const middle = 2 * out + 3 * forward * front.out * down;
-    return { near, lift, hit: y <= 20 - lift && Math.abs(across - middle) < 1.4 };
-  }).filter(({ hit }) => hit).sort((a, b) => b.near - a.near);
-  if (legs.length === 0) return null;
-  const [{ near, lift }] = legs;
-  const isBoot = y >= 19 - lift;
-  if (near < -0.9) return isBoot ? HERO.farBoots : HERO.farLegs;
-  return isBoot ? HERO.boots : HERO.legs;
-}
-
-// The hero standing, or its head, body and arms in a stride.
-function heroBody(x, y, facing, stride) {
-  if (y < 0) return null;
-  const across = x + 0.5 - 7; // from the middle, in texels
-  const sides = heroSides(facing);
-
-  if (y < 9) {
-    const down = (y + 0.5 - 4.5) / 4.5;
-    if ((across / 4) ** 2 + down ** 2 > 1) return null;
-    for (const turn of [-30, 30]) {
-      const { out, near } = onBody(facing + turn);
-      const column = Math.floor(7 + 3.6 * out);
-      if (near > 0.2 && x === column && (y === 4 || y === 5)) return HERO.eye;
-    }
-    // The face covers 80 degrees to each side of where the hero looks.
-    const direction = 180 - Math.asin(across / 4) * 180 / Math.PI;
-    const turned = Math.abs(((direction - facing + 540) % 360) - 180);
-    return y >= 3 && turned < 80 ? HERO.skin : HERO.hair;
-  }
-
-  if (y < 16) {
-    const forwardOnScreen = onBody(facing);
-    const arm = sides.map(({ colour, side, out, near }) => {
-      const forward = -side * stride; // against its own leg
-      const swing = 3 * forward * forwardOnScreen.out * (y - 9) / 6;
-      const middle = Math.max(-5, Math.min(5, 5 * out + swing));
-      const lift = forward * forwardOnScreen.near < -0.5 ? 1 : 0; // the hand farther away
-      return { colour, near, hit: Math.abs(across - middle) < 1 && y > 9 && y < 16 - lift };
-    });
-    const front = arm.find(({ hit, near }) => hit && near > 0.01);
-    if (front) return front.colour;
-    const halfWidth = 3 + Math.abs(Math.cos(facing * Math.PI / 180));
-    if (Math.abs(across) < halfWidth) return y === 14 ? HERO.belt : HERO.tunic;
-    return arm.find(({ hit }) => hit)?.colour ?? null;
-  }
-
-  const isLeg = sides.some(({ out }) => Math.abs(across - 2 * out) < 1.4);
-  if (!isLeg) return null;
-  return y >= 19 ? HERO.boots : HERO.legs;
-}
-
-// Light from the left, with a few scattered darker and lighter leaves.
-function leafColour(x, y, across) {
-  const speck = (x * 7 + y * 5 + x * y) % 11;
-  if (speck === 0) return [128, 184, 92];
-  if (speck === 4) return [38, 88, 56];
-  return across < 0 ? [66, 134, 72] : [50, 110, 64];
-}
-
-// A conifer 24 texels wide and 34 tall, in three tiers.
-function treeColour(x, y) {
-  const across = x + 0.5 - 12;
-  const tiers = [[0, 12, 7], [7, 20, 10], [15, 29, 12]]; // top, bottom, half width
-  const covering = tiers.filter(([top, bottom, half]) => (
-    y >= top && y < bottom && Math.abs(across) < 1 + (half - 1) * (y + 1 - top) / (bottom - top)
-  ));
-  if (covering.length > 0) {
-    const [, bottom] = covering[0];
-    return y === bottom - 1 ? [34, 78, 52] : leafColour(x, y, across);
-  }
-  if (y >= 29 && Math.abs(across) < 2) return across < 0 ? [126, 86, 54] : [98, 66, 44];
-  return null;
-}
-
-// A bush 16 texels wide and 11 tall, with berries.
-function bushColour(x, y) {
-  const across = x + 0.5 - 8;
-  if ((across / 8) ** 2 + ((y + 0.5 - 6) / 6) ** 2 > 1) return null;
-  if ((x * 3 + y * 5) % 17 === 0) return [206, 66, 84];
-  return y === 10 ? [34, 78, 52] : leafColour(x, y, across);
-}
-
-/** @type {Record<string, SpriteArt>} */
-export const SPRITES = {
-  bush: { width: 16, height: 11, radius: 6, turns: false, colourAt: bushColour },
-  hero: { width: 14, height: 21, radius: 6, turns: true, walks: true, colourAt: heroColour },
-  tree: { width: 24, height: 34, radius: 3, turns: false, colourAt: treeColour },
-};
 
 /**
  * Square point under a cell texel's centre, or null outside the tile.
@@ -351,7 +219,7 @@ function invert(m, x, y) {
 }
 
 /**
- * The sheets and the version 5 manifest, one row per tile, wall, roof or sprite in
+ * The sheets and the version 6 manifest, one row per tile, wall, roof or sprite in
  * name order.
  *
  * @param {string} name  file stem, e.g. 'basic'
@@ -366,7 +234,7 @@ function invert(m, x, y) {
 export function buildTileset(name, patterns, wallPatterns, sprites = {}, roofPatterns = {}) {
   const tileNames = Object.keys(patterns).sort();
   const manifest = {
-    version: 5,
+    version: 6,
     spritesheets: [],
     tiles: Object.fromEntries(tileNames.map((tileName) => [tileName, {}])),
     walls: {},
@@ -453,40 +321,51 @@ function addRoofs(roofPatterns, manifest, addSheet) {
 }
 
 // Add the sprite sheet: one row per sprite, with its pictures from left to right.
-// A sprite that walks has another row for each walk frame.
+// Below the standing pictures is a row for each further idle frame, and then one for
+// each walk frame.
 function addSprites(sprites, manifest, addSheet) {
   const names = Object.keys(sprites).sort();
   if (names.length === 0) return;
 
   const picturesOf = ({ turns }) => (turns ? COMPASS_VIEWS : ['any']);
+  const rowsOf = ({ idle, walks }) => (idle?.frames ?? 1) + (walks ? WALK_FRAMES : 0);
   const image = addSheet(
     'sprites',
     Math.max(...names.map((name) => sprites[name].width * picturesOf(sprites[name]).length)),
     names.reduce((total, name) => (
-      total + sprites[name].height * (sprites[name].walks ? 1 + WALK_FRAMES : 1)
+      total + sprites[name].height * rowsOf(sprites[name])
     ), 0),
   );
   let top = 0;
   for (const name of names) {
-    const { width, height, radius, walks, colourAt } = sprites[name];
+    const { width, height, radius, idle, walks, colourAt } = sprites[name];
     const pictures = picturesOf(sprites[name]);
     // Draw the next row, and return its rectangles by picture name.
-    const drawRow = (frame) => {
+    const drawRow = (pose) => {
       const rects = pictures.map((picture, column) => {
         const rect = { sheet: 'sprites', x: column * width, y: top, width, height };
-        drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45, frame));
+        drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45, pose));
         return [picture, rect];
       });
       top += height;
       return Object.fromEntries(rects);
     };
 
-    const sprite = { radius, pictures: drawRow(null) };
-    if (walks) {
-      const frames = Array.from({ length: WALK_FRAMES }, (_, frame) => drawRow(frame));
-      sprite.walk = Object.fromEntries(
-        pictures.map((picture) => [picture, frames.map((row) => row[picture])]),
+    // Draw some rows, and return a list of rectangles by picture name.
+    const drawRows = (poses) => {
+      const rows = poses.map(drawRow);
+      return Object.fromEntries(
+        pictures.map((picture) => [picture, rows.map((row) => row[picture])]),
       );
+    };
+
+    const sprite = { radius, pictures: drawRow({ idle: 0 }) };
+    if (idle) {
+      const poses = Array.from({ length: idle.frames - 1 }, (_, i) => ({ idle: i + 1 }));
+      sprite.idle = { frameMs: idle.frameMs, frames: drawRows(poses) };
+    }
+    if (walks) {
+      sprite.walk = drawRows(Array.from({ length: WALK_FRAMES }, (_, walk) => ({ walk })));
     }
     manifest.sprites[name] = sprite;
   }

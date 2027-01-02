@@ -20,7 +20,7 @@ export const REFERENCE_SCENES = [
   { name: 'block', world: 'block' },
   { name: 'building', world: 'building' },
   { name: 'village', world: 'village' },
-  // In mid-step between two houses, and partly hidden in every view but E and W.
+  // In mid-step between two houses, and partly hidden in every view but W.
   {
     name: 'village-alley',
     world: 'village',

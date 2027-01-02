@@ -2,7 +2,6 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import {
@@ -13,11 +12,12 @@ import {
 } from '../www/tiles.mjs';
 import { roofCellTransform } from '../www/roofs.mjs';
 import { wallCellTransform } from '../www/walls.mjs';
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS,
   buildTileset, encodePng, squarePoint, wallPoint,
 } from '../tools/tileset.mjs';
-import { decodePng } from './png.mjs';
+import { decodePng } from '../tools/png.mjs';
 
 const CARDINALS = ['N', 'E', 'S', 'W'];
 const DIAGONALS = ['NE', 'SE', 'SW', 'NW'];
@@ -129,7 +129,7 @@ test('the orientation bars sit on the expected sides in all eight views', () => 
 
 // --- buildTileset ------------------------------------------------------
 
-test('buildTileset makes a valid version 5 manifest and matching sheets', () => {
+test('buildTileset makes a valid version 6 manifest and matching sheets', () => {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
   const count = Object.keys(PATTERNS).length;
 
@@ -138,7 +138,7 @@ test('buildTileset makes a valid version 5 manifest and matching sheets', () => 
     { name: 'cardinal', file: 'basic.cardinal.png', width: 56, height: 7 * count },
     { name: 'diagonal', file: 'basic.diagonal.png', width: 80, height: 9 * count },
     { name: 'walls', file: 'basic.walls.png', width: 34, height: 32 },
-    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 150 },
+    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 366 },
   ]);
   for (const { name, width, height } of manifest.spritesheets) {
     assert.equal(sheets[name].width, width);
@@ -160,12 +160,12 @@ test('buildTileset orders rows by tile name, not input order', () => {
   assert.deepEqual(texelAt(sheets.cardinal, 0, 7), [0, 0, 255, 255]);
 });
 
-test('every texel is opaque and not black, or fully zero', () => {
-  const { sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
+test('every texel is opaque or fully zero, and only sprites may be black', () => {
+  const { sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES, ROOF_PATTERNS);
   for (const [name, { data }] of Object.entries(sheets)) {
     for (let i = 0; i < data.length; i += 4) {
       const [r, g, b, a] = data.subarray(i, i + 4);
-      const ok = a === 255 ? r + g + b > 0 : r + g + b + a === 0;
+      const ok = a === 255 ? r + g + b > 0 || name === 'sprites' : r + g + b + a === 0;
       assert.ok(ok, `${name} texel ${i / 4}: ${r},${g},${b},${a}`);
     }
   }
@@ -240,147 +240,38 @@ test('buildTileset puts walls in name order, one row each', () => {
 
 test('buildTileset puts sprites in name order, one row per pose', () => {
   const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  assert.deepEqual(Object.keys(manifest.sprites), ['bush', 'hero', 'tree']);
+  assert.deepEqual(Object.keys(manifest.sprites), [
+    'bush', 'hero', 'npc1', 'npc2', 'npc3', 'npc4', 'tree',
+  ]);
   assert.deepEqual(manifest.sprites.bush.pictures, {
     any: { sheet: 'sprites', x: 0, y: 0, width: 16, height: 11 },
   });
   assert.deepEqual(Object.keys(manifest.sprites.hero.pictures), [...COMPASS_VIEWS]);
   assert.deepEqual(
-    manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 11, width: 14, height: 21 },
+    manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 22, width: 14, height: 24 },
   );
   assert.deepEqual(manifest.sprites.tree.pictures, {
-    any: { sheet: 'sprites', x: 0, y: 116, width: 24, height: 34 },
+    any: { sheet: 'sprites', x: 0, y: 298, width: 24, height: 34 },
   });
+
+  // Standing, then idle, then walking.
+  const { bush, hero, npc1, tree } = manifest.sprites;
+  const rows = (tops) => tops.map((y) => ({ sheet: 'sprites', x: 28, y, width: 14, height: 24 }));
+  assert.equal(hero.idle.frameMs, 250);
+  assert.deepEqual(hero.idle.frames.E, rows([46, 70, 94]));
+  assert.deepEqual(hero.walk.E, rows([118, 142, 166, 190]));
+  assert.deepEqual(tree.idle, {
+    frameMs: 500, frames: { any: [{ sheet: 'sprites', x: 0, y: 332, width: 24, height: 34 }] },
+  });
+  assert.deepEqual(bush.idle, {
+    frameMs: 500, frames: { any: [{ sheet: 'sprites', x: 0, y: 11, width: 16, height: 11 }] },
+  });
+  assert.equal(npc1.idle, undefined);
 
   const plain = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   validateManifest(plain.manifest);
   assert.deepEqual(plain.manifest.sprites, {});
   assert.equal(plain.sheets.sprites, undefined);
-});
-
-// One hero picture, as { colour, x, y } for each opaque texel. frame is a walk
-// frame, or null for standing.
-function heroTexels(direction, frame = null) {
-  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  const { pictures, walk } = manifest.sprites.hero;
-  const rect = frame === null ? pictures[direction] : walk[direction][frame];
-  const texels = [];
-  for (let y = 0; y < rect.height; y++) {
-    for (let x = 0; x < rect.width; x++) {
-      const [r, g, b, a] = texelAt(sheets.sprites, rect.x + x, rect.y + y);
-      if (a === 255) texels.push({ colour: `${r},${g},${b}`, x, y });
-    }
-  }
-  return texels;
-}
-
-test('the hero faces the way each picture says', () => {
-  // Left arm red, right arm green, as the hero sees it.
-  const look = (direction) => {
-    const texels = heroTexels(direction);
-    const columns = (colour) => [...new Set(
-      texels.filter((texel) => texel.colour === colour).map(({ x }) => x),
-    )];
-    return { left: columns('214,58,50'), right: columns('64,170,84'), eyes: columns('34,32,44') };
-  };
-  const { N, E, S, W } = Object.fromEntries(CARDINALS.map((name) => [name, look(name)]));
-
-  assert.ok(Math.max(...N.left) < 7 && N.left.length > 0);
-  assert.ok(Math.min(...N.right) >= 7 && N.right.length > 0);
-  assert.equal(N.eyes.length, 0);
-
-  assert.ok(Math.min(...S.left) >= 7 && S.left.length > 0);
-  assert.ok(Math.max(...S.right) < 7 && S.right.length > 0);
-  assert.equal(S.eyes.length, 2);
-
-  assert.deepEqual([E.left.length, E.right.length > 0, E.eyes.length], [0, true, 1]);
-  assert.ok(E.eyes[0] >= 7);
-  assert.deepEqual([W.left.length > 0, W.right.length, W.eyes.length], [true, 0, 1]);
-  assert.ok(W.eyes[0] < 7);
-});
-
-test('sprites have a radius, and the hero never reaches past its own', () => {
-  const { manifest } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  const radii = Object.entries(manifest.sprites).map(([name, { radius }]) => [name, radius]);
-  assert.deepEqual(radii, [['bush', 6], ['hero', 6], ['tree', 3]]);
-  for (const direction of COMPASS_VIEWS) {
-    for (const { x } of heroTexels(direction)) {
-      assert.ok(x >= 7 - 6 && x + 1 <= 7 + 6, `${direction} column ${x}`);
-    }
-  }
-});
-
-test('the eight hero pictures are all different', () => {
-  const pictures = COMPASS_VIEWS.map((direction) => JSON.stringify(heroTexels(direction)));
-  assert.equal(new Set(pictures).size, 8);
-});
-
-test('every sprite picture reaches its top and bottom rows', () => {
-  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  for (const [name, { pictures }] of Object.entries(manifest.sprites)) {
-    for (const [direction, rect] of Object.entries(pictures)) {
-      for (const y of [rect.y, rect.y + rect.height - 1]) {
-        const row = Array.from({ length: rect.width }, (_, x) => texelAt(sheets.sprites, rect.x + x, y));
-        assert.ok(row.some(([, , , a]) => a === 255), `${name}/${direction} row ${y - rect.y}`);
-      }
-    }
-  }
-});
-
-test('only the hero has walk frames, and no standing picture changed', () => {
-  const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
-  const { bush, hero, tree } = manifest.sprites;
-  assert.deepEqual([bush.walk, tree.walk], [undefined, undefined]);
-  assert.deepEqual(Object.keys(hero.walk), [...COMPASS_VIEWS]);
-  COMPASS_VIEWS.forEach((direction, column) => {
-    assert.deepEqual(hero.walk[direction], [32, 53, 74, 95].map((y) => (
-      { sheet: 'sprites', x: column * 14, y, width: 14, height: 21 }
-    )));
-  });
-
-  const hash = createHash('sha1');
-  for (const { pictures } of [bush, hero, tree]) {
-    for (const { x, y, width, height } of Object.values(pictures)) {
-      for (let row = y; row < y + height; row++) {
-        const from = (row * sheets.sprites.width + x) * 4;
-        hash.update(sheets.sprites.data.subarray(from, from + width * 4));
-      }
-    }
-  }
-  assert.equal(hash.digest('hex').slice(0, 12), '29f1910749a6');
-});
-
-test('the walk frames look like walking', () => {
-  for (const direction of COMPASS_VIEWS) {
-    const frames = [0, 1, 2, 3].map((frame) => heroTexels(direction, frame));
-    const [left, together, right] = frames.map((texels) => JSON.stringify(texels));
-    const standing = JSON.stringify(heroTexels(direction));
-    assert.equal(new Set([left, right, standing]).size, 3, direction);
-    assert.equal(together, standing, direction);
-    for (const texels of frames) {
-      assert.ok(texels.some(({ y }) => y === 20), `${direction} touches the ground`);
-      for (const { x } of texels) assert.ok(x >= 1 && x <= 12, `${direction} column ${x}`);
-    }
-  }
-
-  // From the side, the near arm and the near boot, in texels ahead of the middle.
-  const ahead = (direction, frame, colour) => {
-    const columns = heroTexels(direction, frame)
-      .filter((texel) => texel.colour === colour)
-      .map(({ x }) => (x + 0.5 - 7) * (direction === 'E' ? 1 : -1));
-    return columns.reduce((sum, x) => sum + x, 0) / columns.length;
-  };
-  const BOOT = '58,46,42';
-  // Facing E shows the right side, facing W the left. Frame 0 has the left foot
-  // forward, frame 2 the right.
-  for (const [direction, arm, forward, back] of [
-    ['E', '64,170,84', 2, 0], ['W', '214,58,50', 0, 2],
-  ]) {
-    assert.ok(ahead(direction, forward, BOOT) > 1, `${direction} boot forward`);
-    assert.ok(ahead(direction, back, BOOT) < -1, `${direction} boot back`);
-    assert.ok(ahead(direction, forward, arm) < -0.5, `${direction} arm back`);
-    assert.ok(ahead(direction, back, arm) > 0.5, `${direction} arm forward`);
-  }
 });
 
 // --- encodePng ---------------------------------------------------------

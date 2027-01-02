@@ -11,7 +11,7 @@ export const COMPASS_VIEWS = Object.freeze([
   'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW',
 ]);
 
-// Pictures in one walk cycle: left foot forward, together, right foot, together.
+// Pictures in one walk cycle: a step with each foot.
 export const WALK_FRAMES = 4;
 
 // The cells of a wall; wallCell() in walls.mjs picks one for a view.
@@ -125,7 +125,7 @@ export function validateManifest(manifest) {
     throw new Error('manifest must be an object');
   }
 
-  if (manifest.version !== 5) {
+  if (manifest.version !== 6) {
     throw new Error(`unsupported manifest version: ${manifest.version}`);
   }
 
@@ -211,7 +211,7 @@ export function validateManifest(manifest) {
 // as the sprite turns.
 function validateSprite(sprite, label, sheets) {
   if (!isObject(sprite)) throw new Error(`${label} must be an object`);
-  const field = Object.keys(sprite).find((name) => !['radius', 'pictures', 'walk'].includes(name));
+  const field = Object.keys(sprite).find((name) => !['radius', 'pictures', 'idle', 'walk'].includes(name));
   if (field !== undefined) throw new Error(`${label} has an unknown field: ${field}`);
   if (!isNonNegativeInteger(sprite.radius)) {
     throw new Error(`${label} needs a radius in whole pixels, 0 or more`);
@@ -236,6 +236,41 @@ function validateSprite(sprite, label, sheets) {
     throw new Error(`${label} has pictures of different sizes`);
   }
   if (sprite.walk !== undefined) validateWalk(sprite, label, sheets, { width, height });
+  if (sprite.idle !== undefined) {
+    validateIdle(sprite.idle, label, sheets, { directions: expected, width, height });
+  }
+}
+
+// Check the pictures that follow the standing one: as many for each direction, all
+// the same size as it.
+function validateIdle(idle, label, sheets, { directions, width, height }) {
+  if (!isObject(idle)) throw new Error(`${label} has an idle that isn't an object`);
+  const field = Object.keys(idle).find((name) => !['frameMs', 'frames'].includes(name));
+  if (field !== undefined) throw new Error(`${label}/idle has an unknown field: ${field}`);
+  if (!isPositiveInteger(idle.frameMs)) {
+    throw new Error(`${label}/idle needs a frameMs in whole milliseconds, 1 or more`);
+  }
+  const { frames } = idle;
+  if (!isObject(frames)) throw new Error(`${label}/idle has no frames`);
+  const unknown = Object.keys(frames).find((name) => !directions.includes(name));
+  if (unknown !== undefined) throw new Error(`${label} has an unknown idle direction: ${unknown}`);
+
+  const [first] = directions;
+  for (const name of directions) {
+    const list = frames[name];
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error(`${label} needs idle frames for ${name}`);
+    }
+    if (list.length !== frames[first].length) {
+      throw new Error(`${label} needs as many idle frames for ${name} as for ${first}`);
+    }
+    list.forEach((rect, i) => {
+      validateCell(rect, `${label}/idle ${name} ${i}`, sheets);
+      if (rect.width !== width || rect.height !== height) {
+        throw new Error(`${label} has pictures of different sizes`);
+      }
+    });
+  }
 }
 
 // Check that a sprite has every walk frame for each direction, all the size of

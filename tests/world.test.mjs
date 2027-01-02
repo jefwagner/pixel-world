@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import { COMPASS_VIEWS, tileNames as namesOf } from '../www/tiles.mjs';
 import { parseWorld } from '../www/world.mjs';
@@ -283,6 +284,13 @@ test('parseWorld rejects bad objects', () => {
   const json = makeWorld();
   tree({ x: 2.99, z: 3.99 })(json);
   assert.equal(parseWorld(json, manifest).objects.length, 1);
+});
+
+test('the village has one hero, the player, and each NPC once', () => {
+  const { objects, player } = readWorld('village', manifest);
+  const people = objects.filter(({ sprite }) => !['tree', 'bush'].includes(sprite));
+  assert.deepEqual(people.map(({ sprite }) => sprite).sort(), ['hero', 'npc1', 'npc2', 'npc3', 'npc4']);
+  assert.equal(objects[player].sprite, 'hero');
 });
 
 test('one object can be the player', () => {

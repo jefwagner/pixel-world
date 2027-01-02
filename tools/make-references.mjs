@@ -6,8 +6,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { REFERENCE_SCENES, buildReferences } from './references.mjs';
+import { SPRITES } from './spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset, encodePng,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset, encodePng,
 } from './tileset.mjs';
 
 const worldsDir = new URL('../www/worlds/', import.meta.url);

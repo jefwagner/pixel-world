@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { SPRITES } from '../tools/spriteArt.mjs';
 import {
-  PATTERNS, ROOF_PATTERNS, SPRITES, WALL_PATTERNS, buildTileset,
+  PATTERNS, ROOF_PATTERNS, WALL_PATTERNS, buildTileset,
 } from '../tools/tileset.mjs';
 import {
   INSTANCE_FLOATS, cellOrigin, floorInstances, tileRects,
@@ -63,7 +64,7 @@ const surfacesOfWorld = (name) => {
   return sceneSurfaces(world.blocks, world, tileNames, world.slopes);
 };
 // The frame composeScene() predicts for a world with its objects.
-const composeWorld = (world, cameraView, objects = world.objects) => composeScene({
+const composeWorld = (world, cameraView, objects = world.objects, clock = 0) => composeScene({
   manifest,
   sheets,
   tileNames,
@@ -71,14 +72,15 @@ const composeWorld = (world, cameraView, objects = world.objects) => composeScen
   cameraView,
   blocks: world.blocks,
   objects,
+  clock,
 });
 const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' });
 
 // A CPU version of the scene pass with a depth buffer, reading the same buffers
 // as the GPU. Each surface is a real quad: a corner, and two edges a and b.
 //
-// objects are drawn as sprites. isUpright = false gives a whole sprite the depth
-// of its feet, which is wrong.
+// objects are drawn as sprites, at the time of clock. isUpright = false gives a whole
+// sprite the depth of its feet, which is wrong.
 //
 // In a turn, cellsFrom is the view whose cells are used, and otherView the one
 // that supplies the walls it can't see. picturesFrom is the view for the sprites.
@@ -89,7 +91,7 @@ const block = (x, z, level = 0) => ({ x, z, level, wall: 'brick', roof: 'stone' 
 function shadeScene(
   surfaces, cameraView, isNearer = (depth, best) => depth > best,
   {
-    objects = [], isUpright = true,
+    objects = [], isUpright = true, clock = 0,
     cellsFrom = cameraView.azimuth, otherView = cellsFrom, picturesFrom = cellsFrom,
     turning = false, onTopOf = null, switched = 1,
     empty = { count: 0 }, stray = { count: 0 },
@@ -226,7 +228,7 @@ function shadeScene(
 
   // Sprites: the feet are projected, and the quad is moved to whole pixels.
   const sheet = sheets.sprites;
-  const pictures = spriteCells(manifest, spriteNames, picturesFrom);
+  const pictures = spriteCells(manifest, spriteNames, picturesFrom, clock);
   const instances = spriteInstances(objects, spriteNames);
   const snap = (value) => Math.round(value - 1 / 256);
   for (let i = 0; i < instances.length; i += SPRITE_INSTANCE_FLOATS) {
@@ -492,6 +494,21 @@ test('composeScene matches a CPU depth-buffer renderer at every pixel', () => {
   }
 });
 
+test('the village matches at other times too, and looks different', () => {
+  const world = worldOf('village');
+  const surfaces = surfacesOfWorld('village');
+  const { objects } = world;
+  for (const clock of [0.3, 0.6]) {
+    for (const { cameraView, label } of snappedViews()) {
+      const composed = composeWorld(world, cameraView, objects, clock);
+      const shaded = shadeScene(surfaces, cameraView, undefined, { objects, clock });
+      assertSameImage(composed, shaded, `${clock} ${label}`);
+      const { count } = countDifferences(composed, composeWorld(world, cameraView));
+      assert.ok(count > 0, `${clock} ${label} moves`);
+    }
+  }
+});
+
 test('reversing the depth test breaks every view', () => {
   for (const name of ['block', 'building']) {
     const surfaces = surfacesOfWorld(name);
@@ -565,7 +582,7 @@ const BASELINES = {
     '712c7dd5', 'bdadeece', 'edae6d45', '08ac3b81', 'bf00db6d', '86bc2366', '31e9a405', '9a11d706',
   ],
   village: [
-    'db978f7f', '1e3d444d', 'e7a0204b', 'ee3abf68', '20ed416b', '3ef063ff', 'f1035a45', '9862b8cf',
+    'ee6924c0', '19b1aef0', 'c6bd6f42', 'f6bd7d37', '9f154795', '399e75ef', '0d400702', 'cf41c4a6',
   ],
   building: [
     '51875025', 'd33607f3', 'd7b64645', '5b130bca', '2149507d', 'f19e8435', 'eb5996e5', 'e24b374b',

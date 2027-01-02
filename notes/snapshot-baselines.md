@@ -4,7 +4,8 @@ Expected hashes for the demo in the browser. Update this file in the same
 commit as any change that is meant to alter the picture.
 
 All are for the worlds in `www/worlds/` on their own floor, with the camera at
-their centre and no arrow keys pressed. The demo starts on
+their centre and no arrow keys pressed. `snapshot()` draws every sprite's standing
+picture, whatever moment of its idle is on screen. The demo starts on
 the village in view NE. `V` steps to the next view and `B` to the next world.
 `tests/scene.test.mjs` holds the full-buffer hashes too, so change both.
 
@@ -39,23 +40,24 @@ for (let i = 0; i < 8; i++) {
 }
 ```
 
-## Village (2026-12-30, with the sloped house)
+## Village (2027-01-02, with Zelda Wagner's art)
 
-**Status: confirmed by jef in the browser, 2026-12-30.** `verifyAllScenes()`
-reported 192/192 ok, and the hashes for view NE match; the others were calculated
-in Node. They changed when the house with the slate roof was added. The camera starts on the player, so the
+**Status: checked by jef in the browser, 2027-01-02.** `verifyAllScenes()` reported
+192/192 ok, also while sprites idle, and the full-buffer hash for view NE matches; the
+others were calculated in Node. They changed when her
+hero, NPCs, tree and bush replaced the placeholders. The camera starts on the player, so the
 hashes hold until the player walks; reload to put it back.
 
 | View | `snapshot()` | `snapshot({ window: true })` |
 |---|---|---|
-| N | `db978f7f` | `73838cb7` |
-| NE (startup) | `1e3d444d` | `cef0e28d` |
-| E | `e7a0204b` | `340b7491` |
-| SE | `ee3abf68` | `cf2e88da` |
-| S | `20ed416b` | `99546513` |
-| SW | `3ef063ff` | `c11ddc44` |
-| W | `f1035a45` | `d29f6ba4` |
-| NW | `9862b8cf` | `7eb13295` |
+| N | `ee6924c0` | `595af8ee` |
+| NE (startup) | `19b1aef0` | `541e8217` |
+| E | `c6bd6f42` | `18203f3c` |
+| SE | `f6bd7d37` | `45faa457` |
+| S | `9f154795` | `acccefb4` |
+| SW | `399e75ef` | `a8d9455f` |
+| W | `0d400702` | `380ebae4` |
+| NW | `cf41c4a6` | `db24dacf` |
 
 ## One block (2026-12-29)
 

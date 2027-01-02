@@ -58,7 +58,9 @@ test('the published directory is self-contained', () => {
     }
     for (const [, path] of source.matchAll(/\bfetch\(['"](.+?)['"]\)/g)) refer(path, 'index.html');
   }
-  for (const [, path] of read('index.html', WWW).matchAll(/\b(?:src|href)="([^"]*)"/g)) {
+  // A link that a visitor may click can lead elsewhere; what the page loads can't.
+  const page = read('index.html', WWW).replace(/<a href="https:[^"]*">/g, '');
+  for (const [, path] of page.matchAll(/\b(?:src|href)="([^"]*)"/g)) {
     refer(path, 'index.html');
   }
 

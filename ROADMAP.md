@@ -39,11 +39,15 @@ and drawn exactly in all eight views.
   stand upright and turn to face the camera in x and z. A third instanced draw
   places them, showing one of eight pictures or a single one. They go anywhere in
   x and z, and the depth test settles every overlap. Transparent texels are
-  discarded, so nothing is sorted or blended. The art is a placeholder.
+  discarded, so nothing is sorted or blended. The art is by Zelda
+  Wagner.
 - **Walking and camera follow (POC step 5).** The arrow keys walk a hero around the
   village, at the same speed along the ground in every direction. "Up" is up the
   screen in every view. The hero is a circle on the ground that slides along walls
   and round trees, and passes under a gate. It has a four-frame walk.
+- **Idling.** The hero, trees and bushes move a little while they stand still. All
+  follow one clock, so the plants sway together. At time 0 every sprite shows its
+  standing picture, and the references are drawn then.
 - **View transitions (POC step 6).** `Q` and `E` turn the view by 45° in 0.3 s. A
   second press during a turn carries on through the view between without
   stopping. Both ends are exactly the still views. The hero waits meanwhile, and

@@ -44,19 +44,26 @@ export const SPRITE_ORDER_STEP = 2 ** -21;
 export const SPRITE_NUDGE = 1 / 256;
 
 /**
- * The picture that shows an object in a view.
+ * The picture that shows an object in a view. One that isn't walking plays its idle,
+ * if it has one. All idles follow the same clock.
  *
  * @param {object} manifest
  * @param {import('./world.mjs').WorldObject} object
  * @param {number} azimuth  the view's
+ * @param {number} [clock]  in seconds; at 0 every sprite shows its standing picture
  * @returns {{sheet: string, x: number, y: number, width: number, height: number}}
  */
-export function spritePicture(manifest, { sprite, facing, walked }, azimuth) {
-  const { pictures, walk } = manifest.sprites[sprite];
-  if (pictures.any) return pictures.any;
-  const direction = viewNameForAzimuth(facing - azimuth);
+export function spritePicture(manifest, { sprite, facing, walked }, azimuth, clock = 0) {
+  const { pictures, idle, walk } = manifest.sprites[sprite];
+  const direction = pictures.any ? 'any' : viewNameForAzimuth(facing - azimuth);
   const pose = poseOf(walked);
-  return walk && pose > 0 ? walk[direction][pose - 1] : pictures[direction];
+  if (walk && pose > 0) return walk[direction][pose - 1];
+  if (!idle) return pictures[direction];
+
+  // The standing picture is the first frame.
+  const frames = idle.frames[direction];
+  const frame = Math.floor(clock * 1000 / idle.frameMs) % (1 + frames.length);
+  return frame === 0 ? pictures[direction] : frames[frame - 1];
 }
 
 // 0 when standing, or 1 more than the walk frame.
@@ -113,6 +120,7 @@ export function projectFeet(cameraView, { x, y, z }) {
  */
 export function followCamera(view, object, manifest, options) {
   const { cameraView } = placeCamera(view, [object.x, 0, object.z], options);
+  // Only the picture's size matters, and a sprite's pictures are all the same size.
   return aimAtObject(cameraView, object, spritePicture(manifest, object, view.azimuth));
 }
 
@@ -165,14 +173,15 @@ export function spriteInstances(objects, spriteNames) {
 /**
  * What the shader needs to draw every sprite in one view, by cell index:
  * [u0,v0,u1,v1, width,height,0,0]. Each sprite has a cell for
- * every pose and facing; one without a walk shows its standing picture.
+ * every pose and facing; one without a walk shows its idle or standing picture.
  *
  * @param {object} manifest
  * @param {string[]} spriteNames
  * @param {number} azimuth
+ * @param {number} [clock]  as for spritePicture()
  * @returns {Float32Array}
  */
-export function spriteCells(manifest, spriteNames, azimuth) {
+export function spriteCells(manifest, spriteNames, azimuth, clock = 0) {
   return new Float32Array(spriteNames.flatMap((sprite) => (
     Array.from({ length: CELLS_PER_SPRITE }).flatMap((_, i) => {
       const pose = Math.floor(i / COMPASS_VIEWS.length);
@@ -180,7 +189,7 @@ export function spriteCells(manifest, spriteNames, azimuth) {
         sprite,
         facing: (i % COMPASS_VIEWS.length) * 45,
         walked: pose === 0 ? undefined : (pose - 0.5) * WALK_FRAME_SECONDS,
-      }, azimuth);
+      }, azimuth, clock);
       const sheet = sheetFor(manifest, rect.sheet);
       const cell = new Array(CELL_FLOATS).fill(0);
       cell.splice(0, 6, ...normaliseRect(rect, sheet.width, sheet.height), rect.width, rect.height);

@@ -159,7 +159,10 @@ export function manifestCases({ version, spritesheets, tiles, walls, roofs, spri
     tiles: { grass: tiles.grass },
     walls: { brick: walls.brick },
     roofs: { slate: roofs.slate },
-    sprites: { bush: sprites.bush, hero: { ...sprites.hero, walk: undefined } },
+    sprites: {
+      bush: { ...sprites.bush, idle: undefined },
+      hero: { ...sprites.hero, idle: undefined, walk: undefined },
+    },
   };
   const { walk } = sprites.hero;
   const hero = (change) => (m) => { change(m.sprites.hero); };
@@ -172,12 +175,27 @@ export function manifestCases({ version, spritesheets, tiles, walls, roofs, spri
     change(s.walk, s);
   });
 
+  // The same for an idle.
+  const idling = (change) => hero((s) => {
+    s.idle = {
+      frameMs: 250,
+      frames: Object.fromEntries(Object.keys(walk).map((direction) => [
+        direction, Array.from({ length: 3 }, () => ({ ...s.pictures[direction] })),
+      ])),
+    };
+    change(s.idle.frames, s.idle);
+  });
+  const swaying = (change) => bush((s) => {
+    s.idle = { frameMs: 500, frames: { any: [{ ...s.pictures.any }] } };
+    change(s.idle);
+  });
+
   return changed(base, [
     () => {},
     instead(null), instead([]), instead('manifest'),
     (m) => { delete m.version; },
-    (m) => { m.version = 4; },
-    (m) => { m.version = '5'; },
+    (m) => { m.version = 5; },
+    (m) => { m.version = '6'; },
     (m) => { m.spritesheets = []; },
     (m) => { m.spritesheets = {}; },
     (m) => { m.spritesheets[0] = null; },
@@ -232,5 +250,27 @@ export function manifestCases({ version, spritesheets, tiles, walls, roofs, spri
     walking((w) => { w.up = w.N; }),
     walking((w) => { w.N[2].height = 20; }),
     walking((w) => { w.N[1].x = 1000; }),
+
+    idling(() => {}),
+    idling((f) => { for (const list of Object.values(f)) list.length = 1; }),
+    swaying(() => {}),
+    walking((w, s) => { s.idle = { frameMs: 1, frames: w }; }),
+    ...[[], null, 'sway'].map((idle) => hero((s) => { s.idle = idle; })),
+    idling((f, idle) => { idle.speed = 1; }),
+    ...[undefined, 0, -250, 2.5, '250'].map((ms) => idling((f, idle) => { idle.frameMs = ms; })),
+    idling((f, idle) => { delete idle.frames; }),
+    idling((f, idle) => { idle.frames = []; }),
+    idling((f) => { f.up = []; }),
+    idling((f) => { f.any = f.N; }),
+    swaying((idle) => { idle.frames.N = idle.frames.any; }),
+    swaying((idle) => { idle.frames = {}; }),
+    idling((f) => { delete f.NE; }),
+    idling((f) => { f.NE = []; }),
+    idling((f) => { f.NE = {}; }),
+    idling((f) => { f.E.pop(); }),
+    idling((f) => { f.E.push(f.E[0]); }),
+    idling((f) => { f.N[2].height = 20; }),
+    idling((f) => { f.N[1].sheet = 'nope'; }),
+    idling((f) => { f.N[1].x = 1000; }),
   ]);
 }

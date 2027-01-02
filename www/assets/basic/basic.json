@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "spritesheets": [
     {
       "name": "cardinal",
@@ -29,7 +29,7 @@
       "name": "sprites",
       "file": "basic.sprites.png",
       "width": 112,
-      "height": 150
+      "height": 366
     }
   ],
   "tiles": {
@@ -422,6 +422,20 @@
           "width": 16,
           "height": 11
         }
+      },
+      "idle": {
+        "frameMs": 500,
+        "frames": {
+          "any": [
+            {
+              "sheet": "sprites",
+              "x": 0,
+              "y": 11,
+              "width": 16,
+              "height": 11
+            }
+          ]
+        }
       }
     },
     "hero": {
@@ -430,58 +444,247 @@
         "N": {
           "sheet": "sprites",
           "x": 0,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "NE": {
           "sheet": "sprites",
           "x": 14,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "E": {
           "sheet": "sprites",
           "x": 28,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "SE": {
           "sheet": "sprites",
           "x": 42,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "S": {
           "sheet": "sprites",
           "x": 56,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "SW": {
           "sheet": "sprites",
           "x": 70,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "W": {
           "sheet": "sprites",
           "x": 84,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
         },
         "NW": {
           "sheet": "sprites",
           "x": 98,
-          "y": 11,
+          "y": 22,
           "width": 14,
-          "height": 21
+          "height": 24
+        }
+      },
+      "idle": {
+        "frameMs": 250,
+        "frames": {
+          "N": [
+            {
+              "sheet": "sprites",
+              "x": 0,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 0,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 0,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "NE": [
+            {
+              "sheet": "sprites",
+              "x": 14,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 14,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 14,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "E": [
+            {
+              "sheet": "sprites",
+              "x": 28,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 28,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 28,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "SE": [
+            {
+              "sheet": "sprites",
+              "x": 42,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 42,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 42,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "S": [
+            {
+              "sheet": "sprites",
+              "x": 56,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 56,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 56,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "SW": [
+            {
+              "sheet": "sprites",
+              "x": 70,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 70,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 70,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "W": [
+            {
+              "sheet": "sprites",
+              "x": 84,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 84,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 84,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ],
+          "NW": [
+            {
+              "sheet": "sprites",
+              "x": 98,
+              "y": 46,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 98,
+              "y": 70,
+              "width": 14,
+              "height": 24
+            },
+            {
+              "sheet": "sprites",
+              "x": 98,
+              "y": 94,
+              "width": 14,
+              "height": 24
+            }
+          ]
         }
       },
       "walk": {
@@ -489,242 +692,486 @@
           {
             "sheet": "sprites",
             "x": 0,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 0,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 0,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 0,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "NE": [
           {
             "sheet": "sprites",
             "x": 14,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 14,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 14,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 14,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "E": [
           {
             "sheet": "sprites",
             "x": 28,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 28,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 28,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 28,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "SE": [
           {
             "sheet": "sprites",
             "x": 42,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 42,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 42,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 42,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "S": [
           {
             "sheet": "sprites",
             "x": 56,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 56,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 56,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 56,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "SW": [
           {
             "sheet": "sprites",
             "x": 70,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 70,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 70,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 70,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "W": [
           {
             "sheet": "sprites",
             "x": 84,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 84,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 84,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 84,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ],
         "NW": [
           {
             "sheet": "sprites",
             "x": 98,
-            "y": 32,
+            "y": 118,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 98,
-            "y": 53,
+            "y": 142,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 98,
-            "y": 74,
+            "y": 166,
             "width": 14,
-            "height": 21
+            "height": 24
           },
           {
             "sheet": "sprites",
             "x": 98,
-            "y": 95,
+            "y": 190,
             "width": 14,
-            "height": 21
+            "height": 24
           }
         ]
+      }
+    },
+    "npc1": {
+      "radius": 6,
+      "pictures": {
+        "N": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "NE": {
+          "sheet": "sprites",
+          "x": 12,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "E": {
+          "sheet": "sprites",
+          "x": 24,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "SE": {
+          "sheet": "sprites",
+          "x": 36,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "S": {
+          "sheet": "sprites",
+          "x": 48,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "SW": {
+          "sheet": "sprites",
+          "x": 60,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "W": {
+          "sheet": "sprites",
+          "x": 72,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        },
+        "NW": {
+          "sheet": "sprites",
+          "x": 84,
+          "y": 214,
+          "width": 12,
+          "height": 21
+        }
+      }
+    },
+    "npc2": {
+      "radius": 6,
+      "pictures": {
+        "N": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "NE": {
+          "sheet": "sprites",
+          "x": 12,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "E": {
+          "sheet": "sprites",
+          "x": 24,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "SE": {
+          "sheet": "sprites",
+          "x": 36,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "S": {
+          "sheet": "sprites",
+          "x": 48,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "SW": {
+          "sheet": "sprites",
+          "x": 60,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "W": {
+          "sheet": "sprites",
+          "x": 72,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        },
+        "NW": {
+          "sheet": "sprites",
+          "x": 84,
+          "y": 235,
+          "width": 12,
+          "height": 21
+        }
+      }
+    },
+    "npc3": {
+      "radius": 6,
+      "pictures": {
+        "N": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "NE": {
+          "sheet": "sprites",
+          "x": 12,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "E": {
+          "sheet": "sprites",
+          "x": 24,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "SE": {
+          "sheet": "sprites",
+          "x": 36,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "S": {
+          "sheet": "sprites",
+          "x": 48,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "SW": {
+          "sheet": "sprites",
+          "x": 60,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "W": {
+          "sheet": "sprites",
+          "x": 72,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        },
+        "NW": {
+          "sheet": "sprites",
+          "x": 84,
+          "y": 256,
+          "width": 12,
+          "height": 21
+        }
+      }
+    },
+    "npc4": {
+      "radius": 6,
+      "pictures": {
+        "N": {
+          "sheet": "sprites",
+          "x": 0,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "NE": {
+          "sheet": "sprites",
+          "x": 12,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "E": {
+          "sheet": "sprites",
+          "x": 24,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "SE": {
+          "sheet": "sprites",
+          "x": 36,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "S": {
+          "sheet": "sprites",
+          "x": 48,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "SW": {
+          "sheet": "sprites",
+          "x": 60,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "W": {
+          "sheet": "sprites",
+          "x": 72,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        },
+        "NW": {
+          "sheet": "sprites",
+          "x": 84,
+          "y": 277,
+          "width": 12,
+          "height": 21
+        }
       }
     },
     "tree": {
@@ -733,9 +1180,23 @@
         "any": {
           "sheet": "sprites",
           "x": 0,
-          "y": 116,
+          "y": 298,
           "width": 24,
           "height": 34
+        }
+      },
+      "idle": {
+        "frameMs": 500,
+        "frames": {
+          "any": [
+            {
+              "sheet": "sprites",
+              "x": 0,
+              "y": 332,
+              "width": 24,
+              "height": 34
+            }
+          ]
         }
       }
     }

@@ -138,10 +138,12 @@ export function sceneSurfaces(blocks, layout, tileNames, slopes = []) {
  * @param {import('./projection.mjs').CameraView} scene.cameraView
  * @param {Block[]} [scene.blocks]  what can hide a sprite
  * @param {import('./world.mjs').WorldObject[]} [scene.objects]  drawn as sprites
+ * @param {number} [scene.clock]  the time in their idles, in seconds
  * @returns {import('./floor.mjs').Image}
  */
 export function composeScene({
   manifest, sheets, tileNames, surfaces, cameraView, blocks = [], objects = [],
+  clock = 0,
 }) {
   const { azimuth } = cameraView;
   const frame = {
@@ -199,17 +201,17 @@ export function composeScene({
     .forEach(({ draw }) => draw());
 
   const { slopes } = surfaces;
-  pasteSprites({ manifest, sheets, cameraView, blocks, slopes, objects }, frame);
+  pasteSprites({ manifest, sheets, cameraView, blocks, slopes, objects, clock }, frame);
   return frame;
 }
 
 // Paste each object's picture, farthest first. The quads are parallel, so one is
 // in front of another wherever they overlap.
-function pasteSprites({ manifest, sheets, cameraView, blocks, slopes, objects }, frame) {
+function pasteSprites({ manifest, sheets, cameraView, blocks, slopes, objects, clock }, frame) {
   const axes = screenAxes(cameraView);
   const isHidden = sightBlocker(blocks, slopes, axes);
   const placed = objects.map((object, i) => {
-    const rect = spritePicture(manifest, object, cameraView.azimuth);
+    const rect = spritePicture(manifest, object, cameraView.azimuth, clock);
     const origin = spriteOrigin(cameraView, object, rect);
     const feet = projectFeet(cameraView, object);
     const bottom = origin.y + rect.height;
