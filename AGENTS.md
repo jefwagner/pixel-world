@@ -19,7 +19,7 @@ not released yet. It loads small worlds from JSON files and draws their floors,
 buildings, sloped roofs and sprites exactly in all eight views, through a
 two-stage renderer (internal buffer, then an integer-scale nearest-neighbor
 blit). A hero walks around the village, with collisions and a camera that
-follows. The view turns smoothly between neighbouring views. Next is the release
+follows. The characters and plants are Zelda Wagner's pixel art, with idle animations. The view turns smoothly between neighbouring views. Next is the release
 from `dev` to `main`, which publishes the demo on GitHub Pages. A Rust/wgpu port of
 all of it is built too, as a web demo. It matches every hash in `references/`, in Chrome,
 in Firefox and on a software GPU. After that come a desktop build and the engine. See

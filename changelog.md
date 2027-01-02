@@ -1,5 +1,25 @@
 # Changelog
 
+## 2027-01-02 — Zelda Wagner's pixel art
+
+Done with jef in tdd mode on `agent/zelda-art`. Zelda Wagner, jef's daughter, drew the
+characters and plants, and her art replaces the generated placeholders in both versions.
+
+- **The hero, tree and bush** are hers. Her files are in `art/`, unchanged, and
+  `tools/spriteArt.mjs` cuts them out for the sprite sheet. The hero is 24 pixels tall,
+  the most that fits under a gate.
+- **Four NPCs** stand in the village in place of the extra heroes. They are only
+  numbered for now.
+- **Idle animations.** The hero, trees and bushes move while they stand still. The
+  tileset format, now version 6, lists the frames and their timing for each sprite.
+- **The license** is CC BY 4.0 for her art, and still MIT for the code. `ASSETS.md`, the
+  README and the demo page credit her.
+- **The references** of the two village scenes are new, and the other three are
+  unchanged. They show every sprite's standing picture.
+- **In a browser:** jef got 192/192 from `verifyAllScenes()`, and 40 of 40 for both
+  hashes from the Rust demo's `verifyReferences()`.
+- There are 301 Node tests, up from 286, and 56 Rust tests, up from 53.
+
 ## 2026-12-30 — The Rust port: core, renderer and web demo
 
 Done unsupervised on `agent/2026-12-30-rust-port`, for the goal in

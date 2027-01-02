@@ -47,3 +47,5 @@ See `AGENTS.md` for the two-file planning model.
   the JavaScript, which the Rust tests are compared with.
 - Skip empty draws in both renderers. Scenes without walls, gables, roofs or sprites
   draw 0 instances, and Chrome warns about it. Harmless: the picture is right.
+- Ask Zelda whether she wants to name the four NPCs. They are `npc1` to `npc4` in
+  `tools/spriteArt.mjs` and `www/worlds/village.json`.
