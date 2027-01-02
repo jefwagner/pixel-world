@@ -129,7 +129,7 @@ test('the orientation bars sit on the expected sides in all eight views', () => 
 
 // --- buildTileset ------------------------------------------------------
 
-test('buildTileset makes a valid version 5 manifest and matching sheets', () => {
+test('buildTileset makes a valid version 6 manifest and matching sheets', () => {
   const { manifest, sheets } = buildTileset('basic', PATTERNS, WALL_PATTERNS, SPRITES);
   const count = Object.keys(PATTERNS).length;
 
@@ -138,7 +138,7 @@ test('buildTileset makes a valid version 5 manifest and matching sheets', () => 
     { name: 'cardinal', file: 'basic.cardinal.png', width: 56, height: 7 * count },
     { name: 'diagonal', file: 'basic.diagonal.png', width: 80, height: 9 * count },
     { name: 'walls', file: 'basic.walls.png', width: 34, height: 32 },
-    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 249 },
+    { name: 'sprites', file: 'basic.sprites.png', width: 112, height: 366 },
   ]);
   for (const { name, width, height } of manifest.spritesheets) {
     assert.equal(sheets[name].width, width);
@@ -248,11 +248,25 @@ test('buildTileset puts sprites in name order, one row per pose', () => {
   });
   assert.deepEqual(Object.keys(manifest.sprites.hero.pictures), [...COMPASS_VIEWS]);
   assert.deepEqual(
-    manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 11, width: 14, height: 24 },
+    manifest.sprites.hero.pictures.E, { sheet: 'sprites', x: 28, y: 22, width: 14, height: 24 },
   );
   assert.deepEqual(manifest.sprites.tree.pictures, {
-    any: { sheet: 'sprites', x: 0, y: 215, width: 24, height: 34 },
+    any: { sheet: 'sprites', x: 0, y: 298, width: 24, height: 34 },
   });
+
+  // Standing, then idle, then walking.
+  const { bush, hero, npc1, tree } = manifest.sprites;
+  const rows = (tops) => tops.map((y) => ({ sheet: 'sprites', x: 28, y, width: 14, height: 24 }));
+  assert.equal(hero.idle.frameMs, 250);
+  assert.deepEqual(hero.idle.frames.E, rows([46, 70, 94]));
+  assert.deepEqual(hero.walk.E, rows([118, 142, 166, 190]));
+  assert.deepEqual(tree.idle, {
+    frameMs: 500, frames: { any: [{ sheet: 'sprites', x: 0, y: 332, width: 24, height: 34 }] },
+  });
+  assert.deepEqual(bush.idle, {
+    frameMs: 500, frames: { any: [{ sheet: 'sprites', x: 0, y: 11, width: 16, height: 11 }] },
+  });
+  assert.equal(npc1.idle, undefined);
 
   const plain = buildTileset('basic', PATTERNS, WALL_PATTERNS);
   validateManifest(plain.manifest);

@@ -155,10 +155,16 @@ function slate(s, t) {
 export const ROOF_PATTERNS = { slate };
 
 /**
- * Colour of one texel, or null where the sprite is transparent. facing is in
- * degrees as seen in view N: 0 is N, showing the back, and 90 is E, facing
- * right. It is ignored when turns is false. frame is a walk frame, or null when
- * standing. Unlike a surface, a sprite may be pure black.
+ * Which picture of a sprite: a frame of its idle, where 0 is standing, or of its walk.
+ *
+ * @typedef {{idle: number} | {walk: number}} Pose
+ */
+
+/**
+ * colourAt gives the colour of one texel, or null where the sprite is transparent.
+ * facing is in degrees as seen in view N: 0 is N, showing the back, and 90 is E,
+ * facing right. It is ignored when turns is false. Unlike a surface, a sprite may be
+ * pure black.
  *
  * @typedef {Object} SpriteArt
  * @property {number} width
@@ -166,9 +172,10 @@ export const ROOF_PATTERNS = { slate };
  * @property {number} radius  of the circle on the ground that blocks others, in
  *   pixels; 0 blocks nothing
  * @property {boolean} turns  whether it has eight pictures or one
+ * @property {{frames: number, frameMs: number}} [idle]  how many frames it has,
+ *   with the standing one, and how long each shows
  * @property {boolean} [walks]  whether it also has walk frames
- * @property {(x: number, y: number, facing: number, frame: number | null)
- *   => number[] | null} colourAt
+ * @property {(x: number, y: number, facing: number, pose: Pose) => number[] | null} colourAt
  */
 
 /**
@@ -212,7 +219,7 @@ function invert(m, x, y) {
 }
 
 /**
- * The sheets and the version 5 manifest, one row per tile, wall, roof or sprite in
+ * The sheets and the version 6 manifest, one row per tile, wall, roof or sprite in
  * name order.
  *
  * @param {string} name  file stem, e.g. 'basic'
@@ -227,7 +234,7 @@ function invert(m, x, y) {
 export function buildTileset(name, patterns, wallPatterns, sprites = {}, roofPatterns = {}) {
   const tileNames = Object.keys(patterns).sort();
   const manifest = {
-    version: 5,
+    version: 6,
     spritesheets: [],
     tiles: Object.fromEntries(tileNames.map((tileName) => [tileName, {}])),
     walls: {},
@@ -314,40 +321,51 @@ function addRoofs(roofPatterns, manifest, addSheet) {
 }
 
 // Add the sprite sheet: one row per sprite, with its pictures from left to right.
-// A sprite that walks has another row for each walk frame.
+// Below the standing pictures is a row for each further idle frame, and then one for
+// each walk frame.
 function addSprites(sprites, manifest, addSheet) {
   const names = Object.keys(sprites).sort();
   if (names.length === 0) return;
 
   const picturesOf = ({ turns }) => (turns ? COMPASS_VIEWS : ['any']);
+  const rowsOf = ({ idle, walks }) => (idle?.frames ?? 1) + (walks ? WALK_FRAMES : 0);
   const image = addSheet(
     'sprites',
     Math.max(...names.map((name) => sprites[name].width * picturesOf(sprites[name]).length)),
     names.reduce((total, name) => (
-      total + sprites[name].height * (sprites[name].walks ? 1 + WALK_FRAMES : 1)
+      total + sprites[name].height * rowsOf(sprites[name])
     ), 0),
   );
   let top = 0;
   for (const name of names) {
-    const { width, height, radius, walks, colourAt } = sprites[name];
+    const { width, height, radius, idle, walks, colourAt } = sprites[name];
     const pictures = picturesOf(sprites[name]);
     // Draw the next row, and return its rectangles by picture name.
-    const drawRow = (frame) => {
+    const drawRow = (pose) => {
       const rects = pictures.map((picture, column) => {
         const rect = { sheet: 'sprites', x: column * width, y: top, width, height };
-        drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45, frame));
+        drawTexels(image, rect, (x, y) => colourAt(x, y, column * 45, pose));
         return [picture, rect];
       });
       top += height;
       return Object.fromEntries(rects);
     };
 
-    const sprite = { radius, pictures: drawRow(null) };
-    if (walks) {
-      const frames = Array.from({ length: WALK_FRAMES }, (_, frame) => drawRow(frame));
-      sprite.walk = Object.fromEntries(
-        pictures.map((picture) => [picture, frames.map((row) => row[picture])]),
+    // Draw some rows, and return a list of rectangles by picture name.
+    const drawRows = (poses) => {
+      const rows = poses.map(drawRow);
+      return Object.fromEntries(
+        pictures.map((picture) => [picture, rows.map((row) => row[picture])]),
       );
+    };
+
+    const sprite = { radius, pictures: drawRow({ idle: 0 }) };
+    if (idle) {
+      const poses = Array.from({ length: idle.frames - 1 }, (_, i) => ({ idle: i + 1 }));
+      sprite.idle = { frameMs: idle.frameMs, frames: drawRows(poses) };
+    }
+    if (walks) {
+      sprite.walk = drawRows(Array.from({ length: WALK_FRAMES }, (_, walk) => ({ walk })));
     }
     manifest.sprites[name] = sprite;
   }

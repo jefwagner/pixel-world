@@ -39,6 +39,17 @@ pub struct Sprite {
     /// nothing.
     pub radius: u32,
     pub pictures: Pictures,
+    pub idle: Option<Idle>,
+}
+
+/// The pictures that follow the standing one while a sprite stands still.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Idle {
+    /// How long each picture shows, in milliseconds.
+    pub frame_ms: u32,
+    /// By [`Compass::index`], or a single list for [`Pictures::Any`]. All the lists are
+    /// equally long.
+    pub frames: Vec<Vec<Cell>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,7 +96,7 @@ impl Manifest {
     /// Check a manifest and every cell in it. Fails on the first problem.
     pub fn parse(json: &Value) -> Result<Manifest, String> {
         let manifest = json.as_object().ok_or("manifest must be an object")?;
-        if manifest.get("version").and_then(Value::as_f64) != Some(5.0) {
+        if manifest.get("version").and_then(Value::as_f64) != Some(6.0) {
             // As JavaScript puts a missing or a text version into a message.
             let version = match manifest.get("version") {
                 None => "undefined".into(),
@@ -233,7 +244,7 @@ fn read_cell(cell: &Value, label: &str, sheets: &[Sheet]) -> Result<Cell, String
 // size, or the feet would move as the sprite turns.
 fn read_sprite(value: &Value, label: &str, sheets: &[Sheet]) -> Result<Sprite, String> {
     let sprite = value.as_object().ok_or_else(|| format!("{label} must be an object"))?;
-    if let Some(field) = unknown_field(sprite, &["radius", "pictures", "walk"]) {
+    if let Some(field) = unknown_field(sprite, &["radius", "pictures", "idle", "walk"]) {
         return Err(format!("{label} has an unknown field: {field}"));
     }
     let radius = whole(sprite.get("radius"))
@@ -256,32 +267,44 @@ fn read_sprite(value: &Value, label: &str, sheets: &[Sheet]) -> Result<Sprite, S
         if sprite.contains_key("walk") {
             return Err(format!("{label} can't walk: it has only one picture"));
         }
-        return Ok(Sprite { radius, pictures: Pictures::Any(cell) });
+        let idle = read_idle(sprite.get("idle"), label, sheets, &["any"], cell)?;
+        return Ok(Sprite { radius, pictures: Pictures::Any(cell), idle });
     }
 
     let standing = read_cells(views, |name| {
         let cell = truthy(pictures, name).ok_or_else(|| format!("{label} is missing {name}"))?;
         read_cell(cell, &format!("{label}/{name}"), sheets)
     })?;
-    let size = |cell: &Cell| (cell.width, cell.height);
-    let has_size = |cell: &Cell| {
-        if size(cell) == size(&standing[0]) {
-            Ok(())
-        } else {
-            Err(format!("{label} has pictures of different sizes"))
-        }
-    };
-    standing.iter().try_for_each(has_size)?;
-    let Some(walk) = sprite.get("walk") else {
-        return Ok(Sprite { radius, pictures: Pictures::Facing { standing, walk: None } });
-    };
+    standing.iter().try_for_each(|cell| check_size(cell, &standing[0], label))?;
+    let walk =
+        sprite.get("walk").map(|walk| read_walk(walk, label, sheets, standing[0])).transpose()?;
+    let idle = read_idle(sprite.get("idle"), label, sheets, &views, standing[0])?;
+    Ok(Sprite { radius, pictures: Pictures::Facing { standing, walk }, idle })
+}
 
+// A sprite's pictures are all the same size.
+fn check_size(cell: &Cell, standing: &Cell, label: &str) -> Result<(), String> {
+    if (cell.width, cell.height) == (standing.width, standing.height) {
+        Ok(())
+    } else {
+        Err(format!("{label} has pictures of different sizes"))
+    }
+}
+
+// Every walk frame for each direction.
+fn read_walk(
+    walk: &Value,
+    label: &str,
+    sheets: &[Sheet],
+    standing: Cell,
+) -> Result<Box<[[Cell; WALK_FRAMES]; 8]>, String> {
+    let views = Compass::ALL.map(Compass::name);
     let walk =
         walk.as_object().ok_or_else(|| format!("{label} has a walk that isn't an object"))?;
     if let Some(unknown) = unknown_field(walk, &views) {
         return Err(format!("{label} has an unknown walk direction: {unknown}"));
     }
-    let mut frames = Box::new([[standing[0]; WALK_FRAMES]; 8]);
+    let mut frames = Box::new([[standing; WALK_FRAMES]; 8]);
     for (cells, name) in frames.iter_mut().zip(views) {
         let entries = walk
             .get(name)
@@ -290,8 +313,70 @@ fn read_sprite(value: &Value, label: &str, sheets: &[Sheet]) -> Result<Sprite, S
             .ok_or_else(|| format!("{label} needs {WALK_FRAMES} walk frames for {name}"))?;
         for (i, entry) in entries.iter().enumerate() {
             cells[i] = read_cell(entry, &format!("{label}/walk {name} {i}"), sheets)?;
-            has_size(&cells[i])?;
+            check_size(&cells[i], &standing, label)?;
         }
     }
-    Ok(Sprite { radius, pictures: Pictures::Facing { standing, walk: Some(frames) } })
+    Ok(frames)
+}
+
+// The pictures that follow the standing one: as many for each direction.
+fn read_idle(
+    idle: Option<&Value>,
+    label: &str,
+    sheets: &[Sheet],
+    directions: &[&str],
+    standing: Cell,
+) -> Result<Option<Idle>, String> {
+    let Some(idle) = idle else { return Ok(None) };
+    let idle =
+        idle.as_object().ok_or_else(|| format!("{label} has an idle that isn't an object"))?;
+    if let Some(field) = unknown_field(idle, &["frameMs", "frames"]) {
+        return Err(format!("{label}/idle has an unknown field: {field}"));
+    }
+    let frame_ms = whole(idle.get("frameMs"))
+        .filter(|ms| *ms > 0)
+        .ok_or_else(|| format!("{label}/idle needs a frameMs in whole milliseconds, 1 or more"))?;
+    let lists = object(idle.get("frames")).ok_or_else(|| format!("{label}/idle has no frames"))?;
+    if let Some(unknown) = unknown_field(lists, directions) {
+        return Err(format!("{label} has an unknown idle direction: {unknown}"));
+    }
+
+    let mut frames: Vec<Vec<Cell>> = Vec::with_capacity(directions.len());
+    for name in directions {
+        let entries = lists
+            .get(*name)
+            .and_then(Value::as_array)
+            .filter(|entries| !entries.is_empty())
+            .ok_or_else(|| format!("{label} needs idle frames for {name}"))?;
+        if frames.first().is_some_and(|first| first.len() != entries.len()) {
+            let first = directions[0];
+            return Err(format!("{label} needs as many idle frames for {name} as for {first}"));
+        }
+        let read = |(i, entry)| {
+            let cell = read_cell(entry, &format!("{label}/idle {name} {i}"), sheets)?;
+            check_size(&cell, &standing, label)?;
+            Ok(cell)
+        };
+        frames.push(entries.iter().enumerate().map(read).collect::<Result<_, String>>()?);
+    }
+    Ok(Some(Idle { frame_ms, frames }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_demos_idles_are_read() {
+        let json = include_str!("../../../www/assets/basic/basic.json");
+        let manifest = Manifest::parse(&serde_json::from_str(json).unwrap()).unwrap();
+        let idles: Vec<_> = (manifest.sprites.iter())
+            .filter_map(|(name, sprite)| {
+                let idle = sprite.idle.as_ref()?;
+                Some((name.as_str(), idle.frame_ms, idle.frames.len(), idle.frames[0].len()))
+            })
+            .collect();
+        // The name, the time, and how many directions and further frames.
+        assert_eq!(idles, [("bush", 500, 1, 1), ("hero", 250, 8, 3), ("tree", 500, 1, 1)]);
+    }
 }

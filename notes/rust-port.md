@@ -56,7 +56,7 @@ cargo run -p pixelworld-render --example picture -- village E out.png --turn nex
 - **The present pass:** at scale 4, every 4 × 4 block is one colour.
 - **The logic:** `tools/make-parity.mjs` runs the JavaScript modules and writes what they
   return to `crates/core/tests/data/`: cameras, surfaces, buffers, turns, 3,033 frames of
-  walking, and 182 good and bad files with their exact messages. Run it again if the
+  walking, and 209 good and bad files with their exact messages. Run it again if the
   JavaScript changes; `tests/parity.test.mjs` fails until you do.
 - **Turns:** see below.
 - **The web build:** `tools/check-web.mjs` starts it in a pretend browser whose GPU draws

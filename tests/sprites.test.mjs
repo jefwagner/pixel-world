@@ -115,12 +115,12 @@ test('spriteCells holds the picture for every facing in the view', () => {
   const cells = spriteCells(manifest, names, 90);
   assert.equal(cells.length, 7 * 40 * 8);
   const cell = (index) => [...cells.subarray(index * 8, index * 8 + 8)];
-  // A hero facing E in view E shows its back: picture N, at (0, 11).
+  // A hero facing E in view E shows its back: picture N, at (0, 22).
   assert.deepEqual(
-    cell(42), [0, 11 / 249, 14 / 112, 35 / 249, 14, 24, 0, 0].map(Math.fround),
+    cell(42), [0, 22 / 366, 14 / 112, 46 / 366, 14, 24, 0, 0].map(Math.fround),
   );
   for (let i = 240; i < 280; i++) {
-    assert.deepEqual(cell(i), [0, 215 / 249, 24 / 112, 1, 24, 34, 0, 0].map(Math.fround));
+    assert.deepEqual(cell(i), [0, 298 / 366, 24 / 112, 332 / 366, 24, 34, 0, 0].map(Math.fround));
   }
 });
 
@@ -156,7 +156,7 @@ test('every sprite, pose and facing has its own cell with the right picture', ()
       const [u, v, , , width, height] = cells.subarray(i * 8, i * 8 + 8);
       const rect = spritePicture(manifest, object, azimuth);
       assert.deepEqual(
-        [Math.round(u * 112), Math.round(v * 249), width, height],
+        [Math.round(u * 112), Math.round(v * 366), width, height],
         [rect.x, rect.y, rect.width, rect.height], `${azimuth} ${object.sprite} cell ${i}`,
       );
     });

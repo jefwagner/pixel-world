@@ -9,17 +9,20 @@ import { decodePng } from '../tools/png.mjs';
 import { SPRITES, SPRITE_SOURCES, cutSprite } from '../tools/spriteArt.mjs';
 
 const CELL = 64;
-const FRAMES = [null, 0, 1, 2, 3]; // standing, then the walk
+const STANDING = { idle: 0 };
+const IDLES = [0, 1, 2, 3].map((idle) => ({ idle }));
+const WALKS = [0, 1, 2, 3].map((walk) => ({ walk }));
+const POSES = [...IDLES, ...WALKS];
 
-// Where Zelda drew each direction of the hero: the column of its standing
-// pictures, and the row of its first frame. The walk is 4 columns further right.
+// Where Zelda drew each direction of the hero: the column of its idle frames, and
+// the row of the first. The walk is 4 columns further right.
 const HERO_CELLS = {
   S: [0, 0], E: [1, 0], N: [2, 0], W: [3, 0],
   SE: [0, 4], NE: [1, 4], NW: [2, 4], SW: [3, 4],
 };
-const heroCell = (direction, frame) => {
+const heroCell = (direction, { idle, walk }) => {
   const [column, row] = HERO_CELLS[direction];
-  return frame === null ? [column, row] : [column + 4, row + frame];
+  return walk === undefined ? [column, row + idle] : [column + 4, row + walk];
 };
 
 // The columns of an NPC's file, and the colour of each one's eyes.
@@ -39,20 +42,20 @@ const FILES = {
 };
 
 // Every filled texel of a sprite's picture, as { x, y, colour }.
-function texelsOf({ width, height, colourAt }, facing = 0, frame = null) {
+function texelsOf({ width, height, colourAt }, facing = 0, pose = STANDING) {
   const texels = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const colour = colourAt(x, y, facing, frame);
+      const colour = colourAt(x, y, facing, pose);
       if (colour) texels.push({ x, y, colour: colour.join() });
     }
   }
   return texels;
 }
-const texelsFacing = (name, direction, frame = null) => (
-  texelsOf(SPRITES[name], COMPASS_VIEWS.indexOf(direction) * 45, frame)
+const texelsFacing = (name, direction, pose = STANDING) => (
+  texelsOf(SPRITES[name], COMPASS_VIEWS.indexOf(direction) * 45, pose)
 );
-const heroTexels = (direction, frame) => texelsFacing('hero', direction, frame);
+const heroTexels = (direction, pose) => texelsFacing('hero', direction, pose);
 const key = (texels) => JSON.stringify(texels);
 
 // The colours of a cell's filled texels, row by row.
@@ -83,24 +86,26 @@ test('every picture comes from the right cell of its file', () => {
 
   const hero = cut('hero');
   COMPASS_VIEWS.forEach((direction, i) => {
-    for (const frame of FRAMES) {
-      const [column, row] = heroCell(direction, frame);
-      const down = direction === 'SW' && frame === 0 ? 1 : 0; // drawn a pixel too low
-      const label = `${direction} ${frame}`;
-      assert.deepEqual(hero.colourAt(0, 0, i * 45, frame), [row * 8 + column, 25, 19 + down], label);
-      assert.deepEqual(hero.colourAt(13, 23, i * 45, frame), [row * 8 + column, 38, 42 + down], label);
+    for (const pose of POSES) {
+      const [column, row] = heroCell(direction, pose);
+      const down = direction === 'SW' && pose.walk === 0 ? 1 : 0; // drawn a pixel too low
+      const label = `${direction} ${key(pose)}`;
+      assert.deepEqual(hero.colourAt(0, 0, i * 45, pose), [row * 8 + column, 25, 19 + down], label);
+      assert.deepEqual(hero.colourAt(13, 23, i * 45, pose), [row * 8 + column, 38, 42 + down], label);
     }
   });
   for (const name of NPCS) {
     const npc = cut(name);
     COMPASS_VIEWS.forEach((direction, i) => {
       const column = NPC_COLUMNS.indexOf(direction);
-      assert.deepEqual(npc.colourAt(0, 0, i * 45, null), [column, 26, 22], `${name} ${direction}`);
-      assert.deepEqual(npc.colourAt(11, 20, i * 45, null), [column, 37, 42], `${name} ${direction}`);
+      assert.deepEqual(npc.colourAt(0, 0, i * 45, STANDING), [column, 26, 22], `${name} ${direction}`);
+      assert.deepEqual(npc.colourAt(11, 20, i * 45, STANDING), [column, 37, 42], `${name} ${direction}`);
     });
   }
-  assert.deepEqual(cut('tree').colourAt(0, 0, 0, null), [0, 20, 15]);
-  assert.deepEqual(cut('bush').colourAt(0, 0, 0, null), [0, 24, 27]);
+  for (const idle of [0, 1]) {
+    assert.deepEqual(cut('tree').colourAt(0, 0, 0, { idle }), [idle, 20, 15]);
+    assert.deepEqual(cut('bush').colourAt(0, 0, 0, { idle }), [idle, 24, 27]);
+  }
 });
 
 test('half-transparent texels are refused', () => {
@@ -113,10 +118,10 @@ test('half-transparent texels are refused', () => {
 test('cutting loses no texel and changes no colour', () => {
   const colours = (texels) => texels.map(({ colour }) => colour);
   for (const direction of COMPASS_VIEWS) {
-    for (const frame of FRAMES) {
+    for (const pose of POSES) {
       assert.deepEqual(
-        colours(heroTexels(direction, frame)),
-        cellColours(FILES.hero, heroCell(direction, frame)), `${direction} ${frame}`,
+        colours(heroTexels(direction, pose)),
+        cellColours(FILES.hero, heroCell(direction, pose)), `${direction} ${key(pose)}`,
       );
     }
   }
@@ -129,15 +134,19 @@ test('cutting loses no texel and changes no colour', () => {
     }
   }
   for (const name of ['tree', 'bush']) {
-    assert.deepEqual(colours(texelsOf(SPRITES[name])), cellColours(FILES[name], [0, 0]), name);
+    for (const idle of [0, 1]) {
+      assert.deepEqual(
+        colours(texelsOf(SPRITES[name], 0, { idle })), cellColours(FILES[name], [idle, 0]), name,
+      );
+    }
   }
   assert.ok(colours(heroTexels('S')).includes('0,0,0'), 'black stays black');
 });
 
 test('the first step to the SW mirrors the one to the SE', () => {
-  const mirrored = heroTexels('SE', 0).map((texel) => ({ ...texel, x: 13 - texel.x }))
+  const mirrored = heroTexels('SE', { walk: 0 }).map((texel) => ({ ...texel, x: 13 - texel.x }))
     .sort((a, b) => a.y - b.y || a.x - b.x);
-  assert.deepEqual(heroTexels('SW', 0), mirrored);
+  assert.deepEqual(heroTexels('SW', { walk: 0 }), mirrored);
 });
 
 test('every character faces the way each picture says', () => {
@@ -166,9 +175,9 @@ test('every character faces the way each picture says', () => {
 test('feet are on the ground', () => {
   const lowest = (texels) => Math.max(...texels.map(({ y }) => y));
   for (const direction of COMPASS_VIEWS) {
-    for (const frame of FRAMES) {
+    for (const pose of POSES) {
       // Feet nearer the viewer are drawn a texel lower.
-      assert.ok(lowest(heroTexels(direction, frame)) >= 22, `${direction} ${frame}`);
+      assert.ok(lowest(heroTexels(direction, pose)) >= 22, `${direction} ${key(pose)}`);
     }
   }
   for (const name of NPCS) {
@@ -177,13 +186,21 @@ test('feet are on the ground', () => {
     }
   }
   for (const name of ['tree', 'bush']) {
-    assert.equal(lowest(texelsOf(SPRITES[name])), SPRITES[name].height - 1, name);
+    for (const idle of [0, 1]) {
+      assert.equal(lowest(texelsOf(SPRITES[name], 0, { idle })), SPRITES[name].height - 1, name);
+    }
   }
 });
 
-test('the walk frames and the standing picture all differ', () => {
+test('the frames of an animation all differ', () => {
+  const distinct = (pictures) => new Set(pictures.map(key)).size;
   for (const direction of COMPASS_VIEWS) {
-    assert.equal(new Set(FRAMES.map((frame) => key(heroTexels(direction, frame)))).size, 5, direction);
+    const show = (pose) => heroTexels(direction, pose);
+    assert.equal(distinct([STANDING, ...WALKS].map(show)), 5, `walk ${direction}`);
+    assert.equal(distinct(IDLES.map(show)), 4, `idle ${direction}`);
+  }
+  for (const name of ['tree', 'bush']) {
+    assert.equal(distinct([0, 1].map((idle) => texelsOf(SPRITES[name], 0, { idle }))), 2, name);
   }
 });
 

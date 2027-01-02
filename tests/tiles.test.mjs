@@ -29,7 +29,7 @@ const realManifest = () => JSON.parse(
 
 // A minimal but structurally complete manifest, cloned per test.
 const makeFixture = () => ({
-  version: 5,
+  version: 6,
   spritesheets: [
     { name: "cardinal", file: "cardinal.png", width: 56, height: 112 },
     { name: "diagonal", file: "diagonal.png", width: 80, height: 144 },
@@ -143,7 +143,7 @@ test("the tile manifest validates", () => {
   assert.deepEqual(
     manifest.spritesheets.map((sheet) => [sheet.name, sheet.width, sheet.height]),
     [["cardinal", 56, 35], ["diagonal", 80, 45], ["walls", 34, 32], ["roofs", 82, 21],
-      ["sprites", 112, 249]],
+      ["sprites", 112, 366]],
   );
 
   const tileNames = Object.keys(manifest.tiles);
@@ -318,6 +318,61 @@ test("validateManifest checks a sprite's walk", () => {
   fails(/sprite walker has pictures of different sizes/, (w) => { w.walk.N[2].height = 20; });
   fails(/sprite walker\/walk N 1 is outside sheet/, (w) => { w.walk.N[1].x = 100; });
   fails(/sprite shrub can't walk: it has only one picture/, (w, shrub) => { shrub.walk = w.walk; });
+});
+
+test("validateManifest checks a sprite's idle", () => {
+  const change = (edit) => {
+    const manifest = makeFixture();
+    const { walker, shrub } = manifest.sprites;
+    walker.idle = {
+      frameMs: 250,
+      frames: Object.fromEntries(COMPASS_VIEWS.map((direction) => [
+        direction, Array.from({ length: 3 }, () => ({ ...walker.pictures[direction] })),
+      ])),
+    };
+    shrub.idle = { frameMs: 500, frames: { any: [{ ...shrub.pictures.any }] } };
+    edit(walker, shrub);
+    return () => validateManifest(manifest);
+  };
+  assert.doesNotThrow(change(() => {}));
+  assert.doesNotThrow(change((w) => { delete w.idle; }));
+  assert.doesNotThrow(change((w) => { for (const list of Object.values(w.idle.frames)) list.length = 1; }));
+  assert.doesNotThrow(change((w) => {
+    w.walk = Object.fromEntries(COMPASS_VIEWS.map((direction) => [
+      direction, new Array(4).fill(w.pictures[direction]),
+    ]));
+  }));
+
+  const fails = (message, edit) => assert.throws(change(edit), { message });
+  for (const idle of [[], null, 'sway']) {
+    fails("sprite walker has an idle that isn't an object", (w) => { w.idle = idle; });
+  }
+  fails('sprite walker/idle has an unknown field: speed', (w) => { w.idle.speed = 1; });
+  for (const frameMs of [undefined, 0, -250, 2.5, '250']) {
+    fails(
+      'sprite walker/idle needs a frameMs in whole milliseconds, 1 or more',
+      (w) => { w.idle.frameMs = frameMs; },
+    );
+  }
+  fails('sprite walker/idle has no frames', (w) => { delete w.idle.frames; });
+  fails('sprite walker/idle has no frames', (w) => { w.idle.frames = []; });
+  fails('sprite walker has an unknown idle direction: up', (w) => { w.idle.frames.up = []; });
+  fails('sprite walker has an unknown idle direction: any', (w, shrub) => { w.idle = shrub.idle; });
+  fails('sprite shrub has an unknown idle direction: N', (w, shrub) => { shrub.idle = w.idle; });
+  fails('sprite walker needs idle frames for NE', (w) => { delete w.idle.frames.NE; });
+  fails('sprite walker needs idle frames for NE', (w) => { w.idle.frames.NE = []; });
+  fails('sprite walker needs idle frames for NE', (w) => { w.idle.frames.NE = {}; });
+  fails('sprite shrub needs idle frames for any', (w, shrub) => { shrub.idle.frames = {}; });
+  fails('sprite walker needs as many idle frames for E as for N', (w) => { w.idle.frames.E.pop(); });
+  fails('sprite walker has pictures of different sizes', (w) => { w.idle.frames.N[2].height = 20; });
+  fails('sprite walker/idle N 1 references unknown spritesheet: nope', (w) => { w.idle.frames.N[1].sheet = 'nope'; });
+  fails('sprite walker/idle N 1 is outside sheet sprites', (w) => { w.idle.frames.N[1].x = 100; });
+});
+
+test('version 5 is no longer read', () => {
+  assert.throws(
+    () => validateManifest({ ...makeFixture(), version: 5 }), /unsupported manifest version: 5/,
+  );
 });
 
 // --- tileNames ---------------------------------------------------------

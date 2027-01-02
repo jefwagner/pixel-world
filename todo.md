@@ -27,7 +27,7 @@ and Rust versions. Branch `agent/zelda-art`, then a PR to `dev`, before the rele
 - [x] **2. Put the four NPCs in the village,** as `npc1` to `npc4`, in place of the four
   extra heroes and at the same positions. Zelda may name them later.
   - Each source is one row: S, SE, E, NE, N, NW, W, SW. Cropped, they fit 12 × 21.
-- [ ] **3. Let a sprite have idle frames:** manifest version 6, with an optional `idle`.
+- [x] **3. Let a sprite have idle frames:** manifest version 6, with an optional `idle`.
   - The hero has 4 frames for each direction, the tree and the bush 2.
   - JavaScript and Rust both read and check it, with the same error messages.
   - The picture doesn't change yet: every hash stays the same.
